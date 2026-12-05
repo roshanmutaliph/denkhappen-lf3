@@ -204,6 +204,127 @@ button:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
 .gesamt .gs b{color:var(--gelb)}
 .gesamt .lvl{font-size:15px;color:var(--leise);margin-top:2px}
 </style>
+<script>/* Design-Wahl (hell/dunkel) vor dem ersten Zeichnen setzen */
+try{var d=localStorage.getItem('denkhappen-design');if(d==='light'||d==='dark')document.documentElement.setAttribute('data-theme',d);}catch(e){}</script>
+<style>/* ===== Design 2026: Frosted Light / Smoked Glass ===== */
+:root{
+ --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI Variable","Segoe UI",Roboto,Inter,"Helvetica Neue",Arial,sans-serif;
+ --ease:cubic-bezier(.2,.8,.2,1);
+ --ink:#0d1a29;--leise:#4b5b6f;--blau:#0f4f78;--linie:rgba(13,40,70,.10);
+ --glas:rgba(255,255,255,.56);--glasrand:rgba(255,255,255,.72);
+ --feld:rgba(255,255,255,.62);--feldrand:rgba(15,55,95,.14);--pill:rgba(15,79,120,.10);
+ --schatten:inset 0 1px 0 rgba(255,255,255,.85),0 1px 2px rgba(16,40,70,.05),0 6px 14px rgba(16,40,70,.07),0 22px 48px rgba(16,40,70,.12);
+ --okbg:rgba(220,246,231,.88);--nobg:rgba(254,229,227,.9);--midbg:rgba(255,243,214,.9);
+ --kopfink:#0d1a29;--kopfleise:#4b5b6f;
+}
+.nacht{
+ --ink:#eef3f9;--leise:#a9b8c9;--blau:#8fd0ff;--linie:rgba(255,255,255,.10);
+ --glas:rgba(18,26,42,.52);--glasrand:rgba(255,255,255,.16);
+ --feld:rgba(255,255,255,.06);--feldrand:rgba(255,255,255,.16);--pill:rgba(143,208,255,.14);
+ --schatten:inset 0 1px 0 rgba(255,255,255,.08),0 1px 2px rgba(0,0,0,.25),0 8px 20px rgba(0,0,0,.28),0 26px 60px rgba(0,0,0,.38);
+ --okbg:rgba(20,84,54,.72);--nobg:rgba(104,30,30,.7);--midbg:rgba(92,64,12,.7);
+ --kopfink:#f3f7fb;--kopfleise:#b9c7d6;
+}
+html{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;background:#e9eff7}
+html.nacht{background:#070d18}
+body{font-family:var(--font);background:transparent;overscroll-behavior:none;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+/* Mesh-Gradient mit sanft treibenden Farbflächen */
+body::before{background:
+ radial-gradient(55% 45% at 12% 8%,rgba(98,160,232,.55),transparent 70%),
+ radial-gradient(45% 40% at 92% 14%,rgba(242,169,0,.30),transparent 70%),
+ radial-gradient(55% 50% at 86% 88%,rgba(150,120,236,.38),transparent 70%),
+ radial-gradient(55% 50% at 6% 92%,rgba(46,196,182,.30),transparent 70%),
+ linear-gradient(165deg,#eef4fb 0%,#e7edf8 45%,#f3eef7 100%)}
+.nacht body::before{background:
+ radial-gradient(55% 45% at 12% 8%,rgba(29,106,168,.55),transparent 70%),
+ radial-gradient(45% 40% at 92% 14%,rgba(242,169,0,.13),transparent 70%),
+ radial-gradient(55% 50% at 86% 88%,rgba(98,70,200,.38),transparent 70%),
+ radial-gradient(55% 50% at 6% 92%,rgba(16,140,140,.28),transparent 70%),
+ linear-gradient(165deg,#0a1322 0%,#070d18 55%,#0d0b1c 100%)}
+body::after{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+ background:radial-gradient(30% 25% at 30% 40%,rgba(98,160,232,.22),transparent 70%),radial-gradient(28% 24% at 70% 60%,rgba(242,169,0,.14),transparent 70%);
+ animation:treiben 28s ease-in-out infinite alternate}
+.nacht body::after{background:radial-gradient(30% 25% at 30% 40%,rgba(29,106,168,.28),transparent 70%),radial-gradient(28% 24% at 70% 60%,rgba(120,90,220,.18),transparent 70%)}
+@keyframes treiben{0%{transform:translate3d(-4%,-3%,0) scale(1)}100%{transform:translate3d(5%,4%,0) scale(1.12)}}
+
+/* Glas */
+.glas{background:var(--glas);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);border:1px solid var(--glasrand);border-radius:24px;box-shadow:var(--schatten)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glas{background:rgba(250,252,255,.94)}.nacht .glas{background:rgba(18,26,42,.95)}}
+
+/* App-Gefühl */
+button,.opt,.pk,.rk,.kachel,.korb,.thema,.dock,.wkarte{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{transition:transform .18s var(--ease),background-color .2s var(--ease),border-color .2s var(--ease),box-shadow .2s var(--ease),opacity .2s}
+button:active:not(:disabled){transform:scale(.97)}
+.thema:active{transform:scale(.97)}
+#app{padding:0 max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 104px) max(16px,env(safe-area-inset-left))}
+#app.ohne-dock{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
+#app>header,#app>main{animation:ansicht .42s var(--ease) both}
+#app>main{animation-delay:.04s}
+@keyframes ansicht{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes rein{from{transform:translateY(12px) scale(.985);opacity:0}}
+
+/* Kopf im iOS-Stil (Large Title) */
+.kopf{padding:calc(env(safe-area-inset-top) + 22px) 0 18px;color:var(--kopfink)}
+.kopf h1{font-size:clamp(32px,8.6vw,46px);font-weight:800;letter-spacing:-.03em}
+.unter{color:var(--kopfleise);font-size:17px}
+.zurueck{color:var(--blau);display:inline-flex;align-items:center;gap:2px;font-weight:600;min-height:44px;padding:10px 6px 10px 0}
+.zurueck svg{width:22px;height:22px}
+.pill{min-height:44px;padding:9px 16px;border-radius:999px;background:var(--glas);border:1px solid var(--glasrand);color:var(--ink);box-shadow:var(--schatten);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);font-weight:600}
+#info{display:none}
+.fuss{color:var(--leise)}
+
+/* Übersicht */
+.themen{gap:14px}
+.thema{padding:20px 20px 18px;border-radius:24px}
+.tt{font-size:21px;font-weight:700;letter-spacing:-.015em}
+.badge{border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700}
+.balken{background:var(--linie)}
+.gesamt{border-radius:24px}
+
+/* Themenseite */
+.heute,.panel,.ende{border-radius:24px}
+.panel h2{font-weight:700;letter-spacing:-.01em}
+.haupt{border-radius:18px;min-height:56px;font-weight:700;letter-spacing:-.01em;background:linear-gradient(180deg,#ffc22e,#f2a900);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 4px rgba(120,80,0,.18),0 10px 24px rgba(242,169,0,.35)}
+.haupt:active{transform:scale(.97)}
+.zweit{border-radius:18px;background:var(--feld);border:1px solid var(--feldrand);min-height:60px}
+.gross{color:var(--blau);letter-spacing:-.03em}
+
+/* Bottom-Sheet */
+.modal{background:rgba(5,14,26,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.sheet{border-radius:28px;padding:10px 22px 24px;position:relative;animation:sheet .38s var(--ease)}
+.sheet::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--feldrand);margin:0 auto 12px}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}}
+.x{border-radius:50%;background:var(--feld);border:1px solid var(--feldrand);color:var(--ink)}
+
+/* Runde: verglaste Kopfleiste */
+.rkopf{position:sticky;top:0;z-index:20;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;color:var(--ink);background:var(--glas);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);border:1px solid var(--glasrand);border-top:0;border-radius:0 0 22px 22px;box-shadow:var(--schatten);margin-bottom:14px}
+.zu{background:var(--feld);border:1px solid var(--feldrand);color:var(--ink);display:grid;place-items:center}
+.zu svg{width:20px;height:20px}
+.fort{background:var(--linie);height:8px}
+.fort i{background:linear-gradient(90deg,#f2a900,#ffc94a)}
+.karte{border-radius:26px;padding:20px 20px 24px}
+.typ{border-radius:999px;font-weight:700}
+.frage{font-weight:700;letter-spacing:-.02em}
+.fall,.loesung,.korbziel{border-radius:18px}
+.opt{border-radius:18px;min-height:56px;border-width:1px;box-shadow:0 1px 2px rgba(16,40,70,.05)}
+.pk,.rk{border-radius:16px;border-width:1px}
+.zwei button,.drei button{border-radius:16px;border-width:1px;min-height:56px}
+.korb{border-radius:20px}
+.kachel{min-height:48px}
+.slot{min-height:44px}
+.wkarte{border-radius:22px}
+.fb{border-radius:22px}
+.opt.gewaehlt,.pk.gewaehlt{box-shadow:inset 0 0 0 2px var(--blau)}
+
+/* Dock (schwebende Bottom-Navigation) */
+.dock{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:40;transform:translateX(-50%);width:min(440px,calc(100% - 24px));display:flex;gap:4px;padding:6px;border-radius:28px;transition:transform .35s var(--ease),opacity .25s}
+.dock.weg{transform:translate(-50%,150%);opacity:0;pointer-events:none}
+.dock button{flex:1;min-height:54px;min-width:44px;border:0;background:transparent;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--leise);letter-spacing:0}
+.dock button.aktiv{color:var(--blau);background:var(--pill)}
+.dock svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (min-width:1100px){.dock{width:520px}.dock button{font-size:13px}}
+@media (prefers-reduced-motion:reduce){body::after{animation:none}}
+</style>
 <style>/* Silbentrennung fuer lange Fachwoerter auf Handys */button,.chip,.kz,.wkarte,.fall,.frage{-webkit-hyphens:auto;hyphens:auto}.chip{overflow-wrap:anywhere}</style>
 </head>
 <body>
@@ -5834,6 +5955,46 @@ function rReihe(k, el, done){
   male();
 }
 const RENDER={blitz:rBlitz,wahl:rWahl,istdas:rWahl,folge:rWahl,wisch:rWisch,paare:rPaare,ausreisser:rAus,luecke:rLuecke,warum:rWarum,koerbe:rKoerbe,reihenfolge:rReihe};
+
+/* ===== Design 2026: Dock, Icons, Farbschema ===== */
+const ICON={
+ start:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ lernen:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+ hilfe:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+ mond:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+ sonne:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+ zurueck:'<path d="m15 18-6-6 6-6"/>',
+ x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'};
+const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
+const dunkel=()=>document.documentElement.classList.contains('nacht');
+const tipp=()=>{ try{ navigator.vibrate && navigator.vibrate(8); }catch(e){} };
+const dock=document.createElement('nav');
+dock.className='dock glas'; dock.setAttribute('aria-label','Navigation');
+document.body.appendChild(dock);
+function zeichneDock(){
+  dock.innerHTML=`<button data-d="start">${svg('start')}<span>Start</span></button><button data-d="lernen">${svg('lernen')}<span>Lernen</span></button><button data-d="hilfe">${svg('hilfe')}<span>Hilfe</span></button><button data-d="design" aria-label="${dunkel()?'Helles Design':'Dunkles Design'}">${svg(dunkel()?'sonne':'mond')}<span>${dunkel()?'Hell':'Dunkel'}</span></button>`;
+  aktualisiereDock();
+}
+function zuletztThema(){ try{ const id=localStorage.getItem('denkhappen-zuletzt-lf3'); return THEMEN.find(t=>t.id===id); }catch(e){ return null; } }
+dock.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; tipp(); const d=b.dataset.d;
+  if(d==='start'){ R=null; zeigeStart(); }
+  else if(d==='lernen'){ const z=zuletztThema(); const t=(z&&faellig(z).length)?z:(THEMEN.find(x=>faellig(x).length)||z||THEMEN[0]); if(faellig(t).length) starteRunde(t,false); else zeigeThema(t); }
+  else if(d==='hilfe'){ if(!$('#info')) { R=null; zeigeStart(); } $('#info').click(); }
+  else if(d==='design'){ const neu=dunkel()?'light':'dark'; document.documentElement.setAttribute('data-theme',neu); try{ localStorage.setItem('denkhappen-design',neu); }catch(e){} }
+});
+function aktualisiereDock(){
+  const runde=!!$('.rkopf')||!!$('.ende');
+  dock.classList.toggle('weg',runde); app.classList.toggle('ohne-dock',runde);
+  const start=!!$('.themen');
+  $$('button',dock).forEach(b=>b.classList.toggle('aktiv',b.dataset.d==='start'&&start));
+  const z=$('.zurueck'); if(z && !z.dataset.ic){ z.dataset.ic=1; z.innerHTML=svg('zurueck')+esc(z.textContent.replace(/^‹\s*/,'')); }
+  const x=$('#zu'); if(x && !x.dataset.ic){ x.dataset.ic=1; x.innerHTML=svg('x'); }
+  const h=location.hash.slice(1); if(h && THEMEN.find(t=>t.id===h)){ try{ localStorage.setItem('denkhappen-zuletzt-lf3',h); }catch(e){} }
+}
+new MutationObserver(aktualisiereDock).observe(app,{childList:true});
+const farbe=()=>{ const m=document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content',dunkel()?'#070d18':'#e9eff7'); zeichneDock(); };
+new MutationObserver(farbe).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+farbe();
 
 /* Start: #themen-id öffnet ein Thema direkt */
 const start=()=>{ const id=decodeURIComponent((location.hash||'').slice(1)); const t=THEMEN.find(x=>x.id===id); if (t) { if (!R || R.t!==t) zeigeThema(t); } else if (!id && R===null) zeigeStart(); };
