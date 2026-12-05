@@ -324,6 +324,21 @@ button:active:not(:disabled){transform:scale(.97)}
 .dock svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (min-width:1100px){.dock{width:520px}.dock button{font-size:13px}}
 @media (prefers-reduced-motion:reduce){body::after{animation:none}}
+
+/* Kann-Liste je Bereich */
+.tmz{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+.kannbtn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:999px;background:var(--pill);color:var(--blau);font-weight:700;font-size:14px;border:1px solid var(--feldrand);transition:transform .18s var(--ease)}
+.kannbtn:active{transform:scale(.95)}
+.kannbtn svg{width:18px;height:18px}
+.kliste{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.kliste li{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 14px;border-radius:16px;background:var(--feld);border:1px solid var(--feldrand);line-height:1.35}
+.kliste .code{grid-row:span 2;font-weight:800;color:var(--blau);min-width:2.4em}
+.kliste .balken{margin:6px 0 2px;height:6px}
+.kliste small{color:var(--leise);font-size:13px}
+.kzur{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:52px;margin-top:16px;border-radius:18px;border:1px solid var(--feldrand);background:var(--feld);color:var(--ink);font-weight:700}
+.kzur svg{width:20px;height:20px}
+.sheet .zurueck-oben{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--blau);font-weight:600;min-height:44px;padding:0 6px 0 0;margin-bottom:6px}
+.sheet .zurueck-oben svg{width:22px;height:22px}
 </style>
 <style>/* Silbentrennung fuer lange Fachwoerter auf Handys */button,.chip,.kz,.wkarte,.fall,.frage{-webkit-hyphens:auto;hyphens:auto}.chip{overflow-wrap:anywhere}</style>
 </head>
@@ -5964,7 +5979,8 @@ const ICON={
  mond:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
  sonne:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
  zurueck:'<path d="m15 18-6-6 6-6"/>',
- x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'};
+ x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ liste:'<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>'};
 const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 const dunkel=()=>document.documentElement.classList.contains('nacht');
 const tipp=()=>{ try{ navigator.vibrate && navigator.vibrate(8); }catch(e){} };
@@ -5982,7 +5998,22 @@ dock.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) re
   else if(d==='hilfe'){ if(!$('#info')) { R=null; zeigeStart(); } $('#info').click(); }
   else if(d==='design'){ const neu=dunkel()?'light':'dark'; document.documentElement.setAttribute('data-theme',neu); try{ localStorage.setItem('denkhappen-design',neu); }catch(e){} }
 });
+function zeigeKannListe(t){
+  const buch=(t.titel.match(/^[A-Z]/)||[''])[0];
+  fenster('Kann-Liste '+t.titel,`<button class="zurueck-oben" id="kz1">${svg('zurueck')}Zurück</button>
+  <ul class="kliste">${stand(t).map((s,i)=>`<li><span class="code">${buch}${i+1}</span><span>${esc(s.txt)}</span><span><span class="balken"><i style="width:${s.n?s.ges/s.n*100:0}%"></i></span><small>${s.ges} von ${s.n} Häppchen gesichert</small></span></li>`).join('')}</ul>
+  <button class="kzur" id="kz2">${svg('zurueck')}Zurück</button>`, m=>{ $('#kz1',m).onclick=schliesse; $('#kz2',m).onclick=schliesse; });
+}
+function kannKnoepfe(){
+  $$('.thema').forEach(b=>{ if($('.kannbtn',b)) return; const t=THEMEN[+b.dataset.i]; const tm=$('.tm',b); if(!t||!tm) return;
+    const z=document.createElement('span'); z.className='tmz'; tm.replaceWith(z); z.appendChild(tm);
+    const k=document.createElement('span'); k.className='kannbtn'; k.setAttribute('role','button'); k.tabIndex=0; k.setAttribute('aria-label','Kann-Liste '+t.titel); k.innerHTML=svg('liste')+'Kann-Liste';
+    const auf=e=>{ e.stopPropagation(); e.preventDefault(); tipp(); zeigeKannListe(t); };
+    k.addEventListener('click',auf); k.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' ') auf(e); });
+    z.appendChild(k); });
+}
 function aktualisiereDock(){
+  kannKnoepfe();
   const runde=!!$('.rkopf')||!!$('.ende');
   dock.classList.toggle('weg',runde); app.classList.toggle('ohne-dock',runde);
   const start=!!$('.themen');
