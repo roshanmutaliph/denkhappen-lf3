@@ -6,8 +6,22 @@
 <meta name="theme-color" content="#103f5d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Denkhappen">
-<title>Denkhappen</title>
+<meta name="apple-mobile-web-app-title" content="Denkhappen LF3">
+<title>Denkhappen LF3</title>
+<meta name="description" content="Lern-App für Lernfeld 3: Teile & Zubehör beschaffen und lagern (JDBK, Automobilkaufleute)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Denkhappen LF3">
+<meta property="og:description" content="Lern-App für Lernfeld 3: Teile & Zubehör beschaffen und lagern">
+<meta property="og:url" content="https://roshanmutaliph.github.io/denkhappen-lf3/">
+<meta property="og:image" content="https://roshanmutaliph.github.io/denkhappen-lf3/icons/vorschau.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://roshanmutaliph.github.io/denkhappen-lf3/icons/vorschau.png">
 <style>
 @font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2')}
@@ -169,6 +183,7 @@ button:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
 /* Große Displays (Smartboard, Beamer) */
 @media (min-width:1100px){body{font-size:19px}.wrap,.buehne,.rkopf{max-width:780px}.frage{font-size:34px}.opt,.rk,.pk{min-height:66px;font-size:21px}.lsatz{font-size:26px}.wkarte{font-size:28px;min-height:180px}.kz{font-size:28px}.haupt{min-height:66px;font-size:22px}.zwei button,.drei button{min-height:64px;font-size:20px}}
 </style>
+<style>/* Silbentrennung fuer lange Fachwoerter auf Handys */button,.chip,.kz,.wkarte,.fall,.frage{-webkit-hyphens:auto;hyphens:auto}.chip{overflow-wrap:anywhere}</style>
 </head>
 <body>
 <div id="app"><header class="kopf wrap"><h1>Denkhappen</h1><p class="unter">Wird geladen …</p></header></div>
@@ -345,8 +360,8 @@ const THEMEN = [
     "frage": "Was ist eine juristische Person?",
     "optionen": [
      "Eine Personenvereinigung oder Vermögensmasse mit eigener Rechtsfähigkeit",
-     "Ein Mensch, der Jura studiert hat",
-     "Jeder Mensch ab 18 Jahren"
+     "Ein Mensch, der beruflich als Jurist oder Anwalt arbeitet",
+     "Jeder volljährige Mensch, der Verträge abschließen darf"
     ],
     "richtig": 0,
     "erklaerung": "Juristische Personen sind vom Gesetz geschaffene Gebilde mit eigener Rechtsfähigkeit, z. B. GmbH, AG, e. V."
@@ -363,10 +378,10 @@ const THEMEN = [
     "id": "a07",
     "typ": "koerbe",
     "kann": 3,
-    "frage": "Öffentliches oder privates Recht?",
+    "frage": "Juristische Person des öffentlichen oder des privaten Rechts?",
     "koerbe": [
-     "jur. Person öffentl. Recht",
-     "jur. Person privates Recht"
+     "öffentliches Recht",
+     "privates Recht"
     ],
     "begriffe": [
      [
@@ -416,11 +431,11 @@ const THEMEN = [
     "frage": "Wodurch entstehen juristische Personen des öffentlichen Rechts?",
     "antwort": "Durch Gesetz bzw. staatlichen Hoheitsakt (z. B. Gemeinden, Kammern, Krankenkassen).",
     "kontrolle": {
-     "frage": "Wodurch entsteht dagegen eine GmbH?",
+     "frage": "Wodurch entsteht die Stadt Köln als juristische Person?",
      "optionen": [
-      "Durch Eintragung ins Handelsregister",
       "Durch Gesetz",
-      "Durch Geburt"
+      "Durch Eintragung ins Handelsregister",
+      "Durch einen Gründungsvertrag"
      ],
      "richtig": 0
     }
@@ -569,8 +584,8 @@ const THEMEN = [
     "frage": "Wie ist die Rechtslage?",
     "optionen": [
      "Wirksam nach dem Taschengeldparagrafen",
-     "Schwebend unwirksam",
-     "Nichtig"
+     "Schwebend unwirksam bis zur Genehmigung",
+     "Nichtig wegen Minderjährigkeit"
     ],
     "richtig": 0,
     "erklaerung": "§ 110: Mit eigenen Mitteln sofort voll bezahlt, ist der Vertrag wirksam."
@@ -649,8 +664,8 @@ const THEMEN = [
     "frage": "Was ist ein Angebot rechtlich?",
     "optionen": [
      "Eine verbindliche Willenserklärung an eine bestimmte Person",
-     "Eine unverbindliche Aufforderung zum Kauf",
-     "Ein bereits geschlossener Vertrag"
+     "Eine unverbindliche Aufforderung an die Allgemeinheit",
+     "Ein bereits geschlossener Vertrag zwischen zwei Seiten"
     ],
     "richtig": 0,
     "erklaerung": "Ein Angebot (Antrag) bindet den Anbieter (§ 145 BGB)."
@@ -688,13 +703,13 @@ const THEMEN = [
     "typ": "blitz",
     "kann": 8,
     "frage": "Welche Angaben muss ein Angebot mindestens enthalten?",
-    "antwort": "Art der Ware, Menge und Preis.",
+    "antwort": "Art der Ware, Menge und Preis. Fehlt die Lieferzeit, gilt: Lieferung sofort.",
     "kontrolle": {
-     "frage": "Was gilt, wenn die Lieferzeit fehlt?",
+     "frage": "Welche Angabe muss NICHT zwingend im Angebot stehen?",
      "optionen": [
-      "Lieferung sofort",
-      "Lieferung nach 14 Tagen",
-      "Kein Angebot"
+      "Lieferzeit",
+      "Preis",
+      "Menge"
      ],
      "richtig": 0
     }
@@ -774,29 +789,25 @@ const THEMEN = [
      "Keine Willenserklärung"
     ],
     "richtig": 0,
-    "erklaerung": "Das Regal ist nur Anpreisung, daher macht erst der Kunde den Antrag – die Kasse nimmt an."
+    "erklaerung": "Das Regal ist nur eine Anpreisung. Deshalb macht der Kunde den Antrag, der Verkäufer nimmt an der Kasse an."
    },
    {
     "id": "a32",
     "typ": "paare",
     "kann": 10,
-    "frage": "Wie lange gilt ein Angebot ohne Frist?",
+    "frage": "Wie lange ist man an ein Angebot gebunden?",
     "paare": [
      [
-      "unter Anwesenden",
-      "nur sofort"
+      "unter Anwesenden oder am Telefon",
+      "nur sofort (bis Gesprächsende)"
      ],
      [
-      "am Telefon",
-      "bis Ende des Gesprächs"
-     ],
-     [
-      "per Brief",
+      "per Brief ohne Frist",
       "solange Antwort üblich (ca. 1 Woche)"
      ],
      [
-      "mit Frist",
-      "bis Fristende"
+      "mit Fristangabe",
+      "bis die Frist abläuft"
      ]
     ]
    },
@@ -808,8 +819,8 @@ const THEMEN = [
     "frage": "Wie lange ist er gebunden?",
     "optionen": [
      "Bis zum Ende des Telefonats",
-     "24 Stunden",
-     "2 Wochen"
+     "24 Stunden nach dem Gespräch",
+     "2 Wochen ab dem Anruf"
     ],
     "richtig": 0,
     "erklaerung": "Telefonische Angebote gelten wie unter Anwesenden nur sofort (§ 147 Abs. 1)."
@@ -821,8 +832,8 @@ const THEMEN = [
     "frage": "Angebot per Brief ohne Frist: Wie lange besteht die Bindung?",
     "optionen": [
      "Solange unter regelmäßigen Umständen Antwort zu erwarten ist",
-     "Genau 14 Tage ab Briefdatum",
-     "Bis der Anbieter widerruft"
+     "Genau 14 Tage ab dem Datum des Briefes",
+     "Unbegrenzt, bis der Anbieter es widerruft"
     ],
     "richtig": 0,
     "erklaerung": "§ 147 Abs. 2 BGB: Postlaufzeit hin und zurück plus Überlegungszeit."
@@ -996,7 +1007,7 @@ const THEMEN = [
     "id": "a44",
     "typ": "folge",
     "kann": 13,
-    "fall": "Ein verbindliches Angebot geht am 03.02. ein, die Taxi-Zentrale bestellt am 04.02. zu genau diesen Bedingungen.",
+    "fall": "Ein verbindliches Angebot geht am 03.02. ein. Die Taxi-Zentrale bestellt am 04.02. rechtzeitig und ohne Änderungen.",
     "frage": "Wann ist der Kaufvertrag zustande gekommen?",
     "optionen": [
      "04.02.",
@@ -1061,8 +1072,8 @@ const THEMEN = [
     "frage": "Was geschieht beim Verpflichtungsgeschäft?",
     "optionen": [
      "Es entstehen Pflichten durch den Vertragsschluss",
-     "Das Eigentum geht über",
-     "Die Ware wird übergeben"
+     "Das Eigentum geht auf den Käufer über",
+     "Die Ware wird übergeben und bezahlt"
     ],
     "richtig": 0,
     "erklaerung": "Der Kaufvertrag verpflichtet nur – erfüllt wird erst danach."
@@ -1184,7 +1195,7 @@ const THEMEN = [
     "id": "a56",
     "typ": "paare",
     "kann": 17,
-    "frage": "Nichtig oder anfechtbar?",
+    "frage": "Ordne die Begriffe zu.",
     "paare": [
      [
       "nichtig",
@@ -1215,7 +1226,7 @@ const THEMEN = [
       0
      ],
      [
-      "Scherz: „Den Porsche gebe ich dir für 1 €.“",
+      "Erkennbarer Scherz: „Den Porsche gebe ich dir für 1 €.“",
       0
      ],
      [
@@ -1332,19 +1343,19 @@ const THEMEN = [
     "paare": [
      [
       "Erklärungsirrtum",
-      "versprochen, verschrieben"
+      "versprochen oder verschrieben"
      ],
      [
       "Inhaltsirrtum",
-      "falsche Bedeutung (1 Gros = 12?)"
+      "Wort richtig gesagt, Bedeutung falsch verstanden"
      ],
      [
       "Eigenschaftsirrtum",
-      "echter Diamant als Modeschmuck"
+      "Irrtum über wichtige Eigenschaft, z. B. Echtheit"
      ],
      [
       "Übermittlungsirrtum",
-      "Bote gibt falsch weiter"
+      "Bote gibt die Erklärung falsch weiter"
      ]
     ]
    },
@@ -1356,8 +1367,8 @@ const THEMEN = [
     "frage": "Bis wann muss er anfechten?",
     "optionen": [
      "Innerhalb eines Jahres ab Entdeckung",
-     "Unverzüglich",
-     "Innerhalb von 2 Wochen"
+     "Unverzüglich nach der Entdeckung",
+     "Innerhalb von 2 Wochen nach dem Kauf"
     ],
     "richtig": 0,
     "erklaerung": "Bei arglistiger Täuschung gilt 1 Jahr ab Entdeckung (§ 124), höchstens 10 Jahre."
@@ -1380,14 +1391,14 @@ const THEMEN = [
     "id": "a67",
     "typ": "blitz",
     "kann": 19,
-    "frage": "Welche Frist gilt bei Anfechtung wegen Irrtums?",
-    "antwort": "Unverzüglich, also ohne schuldhaftes Zögern (§ 121), höchstens 10 Jahre.",
+    "frage": "Welche Anfechtungsfristen gelten bei Irrtum und bei Täuschung oder Drohung?",
+    "antwort": "Irrtum: unverzüglich (§ 121). Täuschung/Drohung: 1 Jahr ab Entdeckung bzw. Ende der Drohung (§ 124). Höchstens 10 Jahre.",
     "kontrolle": {
-     "frage": "Und bei Täuschung oder Drohung?",
+     "frage": "Welche Frist gilt bei arglistiger Täuschung?",
      "optionen": [
       "1 Jahr ab Entdeckung",
       "Unverzüglich",
-      "3 Jahre"
+      "3 Jahre ab Vertragsschluss"
      ],
      "richtig": 0
     }
@@ -1396,7 +1407,7 @@ const THEMEN = [
     "id": "a68",
     "typ": "istdas",
     "kann": 19,
-    "fall": "Der Azubi soll telefonisch 20 Reifen bestellen und sagt dem Lieferer versehentlich 200.",
+    "fall": "Die Rhein-Mobil GmbH schickt einen Boten mit der Bestellung „20 Reifen“ zum Lieferer. Er richtet versehentlich 200 aus.",
     "frage": "Welcher Anfechtungsgrund liegt für die Rhein-Mobil GmbH vor?",
     "optionen": [
      "Übermittlungsirrtum",
@@ -1413,8 +1424,8 @@ const THEMEN = [
     "frage": "Was ist eine Bestellung rechtlich?",
     "optionen": [
      "Eine Willenserklärung des Käufers: Annahme oder Antrag",
-     "Immer eine unverbindliche Anfrage",
-     "Immer schon der Kaufvertrag"
+     "Immer nur eine unverbindliche Anfrage des Käufers",
+     "Immer schon der fertige Kaufvertrag"
     ],
     "richtig": 0,
     "erklaerung": "Folgt sie einem verbindlichen Angebot, ist sie Annahme, sonst Antrag."
@@ -1455,19 +1466,19 @@ const THEMEN = [
     "id": "a71",
     "typ": "warum",
     "kann": 20,
-    "frage": "Warum lässt man einen Kunden die Bestellung unterschreiben?",
+    "frage": "Muss eine Bestellung unterschrieben sein, um wirksam zu sein?",
     "optionen": [
-     "Zur Beweissicherung",
-     "Weil sie sonst ungültig ist"
+     "Nein",
+     "Ja"
     ],
     "richtig": 0,
     "gruende": [
-     "Die Unterschrift erhöht die Beweiskraft bei Streit",
-     "Das Gesetz schreibt sie vor",
-     "Der Kunde verzichtet damit auf Reklamationen"
+     "Bestellungen sind formfrei, die Unterschrift dient nur dem Beweis",
+     "Ohne Unterschrift entsteht kein Kaufvertrag",
+     "Das Gesetz schreibt sie für alle Käufe vor"
     ],
     "grundRichtig": 0,
-    "erklaerung": "Bestellungen sind formfrei, die Unterschrift dient nur dem Beweis."
+    "erklaerung": "Trotzdem lässt man Kunden unterschreiben: Das erhöht die Beweiskraft bei Streit."
    },
    {
     "id": "a72",
@@ -1496,8 +1507,8 @@ const THEMEN = [
     "frage": "Was bedeutet Abschlussfreiheit?",
     "optionen": [
      "Jeder entscheidet selbst, ob und mit wem er einen Vertrag schließt",
-     "Verträge dürfen jeden Inhalt haben",
-     "Verträge brauchen keine Form"
+     "Die Vertragspartner bestimmen frei, was im Vertrag steht",
+     "Verträge können ohne bestimmte Form geschlossen werden"
     ],
     "richtig": 0,
     "erklaerung": "Die Abschlussfreiheit ist ein Teil der Vertragsfreiheit."
@@ -1532,8 +1543,8 @@ const THEMEN = [
     "frage": "Welche Einschränkung ist das?",
     "optionen": [
      "Abschlusszwang (Kontrahierungszwang)",
-     "Formzwang",
-     "Sittenwidrigkeit"
+     "Formzwang (vorgeschriebene Form)",
+     "Sittenwidrigkeit (Wucher)"
     ],
     "richtig": 0,
     "erklaerung": "Bei Grundversorgern ist die Abschlussfreiheit eingeschränkt."
@@ -1635,8 +1646,8 @@ const THEMEN = [
     "frage": "Was sind AGB?",
     "optionen": [
      "Für viele Verträge vorformulierte Vertragsbedingungen",
-     "Gesetze aus dem BGB",
-     "Individuelle Absprachen im Einzelfall"
+     "Gesetzliche Regeln aus dem BGB für alle Käufe",
+     "Individuelle Absprachen für einen einzelnen Vertrag"
     ],
     "richtig": 0,
     "erklaerung": "AGB stellt eine Partei (Verwender) für viele Verträge im Voraus auf (§ 305 BGB)."
@@ -1804,7 +1815,7 @@ const THEMEN = [
     "kann": 27,
     "aussage": "Wer qualitativ gleichwertige Teile einbaut, verliert automatisch die Herstellergarantie.",
     "wahr": false,
-    "erklaerung": "Nach der Kfz-GVO bleibt die Garantie bei Originalteilen und gleichwertigen Teilen erhalten."
+    "erklaerung": "Die Kfz-GVO verbietet, die Garantie nur deshalb zu verweigern, weil gleichwertige Teile eingebaut wurden."
    },
    {
     "id": "a94",
@@ -1813,8 +1824,8 @@ const THEMEN = [
     "frage": "Warum unterscheidet man heute nicht mehr zwischen Original- und Identteilen?",
     "optionen": [
      "Identteile laufen vom gleichen Band und gelten als Originalteile",
-     "Identteile sind verboten",
-     "Originalteile gibt es nicht mehr"
+     "Identteile sind seit der Kfz-GVO in der EU verboten",
+     "Originalteile werden heute nicht mehr hergestellt"
     ],
     "richtig": 0,
     "erklaerung": "Nach Kfz-GVO sind Teile des Zulieferers nach Herstellervorgaben ebenfalls Originalersatzteile."
@@ -1824,7 +1835,7 @@ const THEMEN = [
     "typ": "blitz",
     "kann": 28,
     "frage": "Was ist ein Identteil?",
-    "antwort": "Ein Teil vom Zulieferer des Fahrzeugherstellers, gleich gefertigt, aber in eigener Verpackung verkauft.",
+    "antwort": "Ein Teil vom Zulieferer des Fahrzeugherstellers, gleich gefertigt, aber in eigener Verpackung. Es gilt heute als Originalersatzteil.",
     "kontrolle": {
      "frage": "Wie gilt ein Identteil heute?",
      "optionen": [
@@ -1852,7 +1863,7 @@ const THEMEN = [
     "id": "b01",
     "typ": "paare",
     "kann": 1,
-    "frage": "Ordne zu.",
+    "frage": "Besitz oder Eigentum: Ordne die Begriffe zu.",
     "paare": [
      [
       "Besitz",
@@ -1948,9 +1959,9 @@ const THEMEN = [
     "kann": 2,
     "frage": "Was bedeutet der einfache Eigentumsvorbehalt?",
     "optionen": [
-     "Die Ware bleibt bis zur vollständigen Zahlung Eigentum des Verkäufers",
-     "Der Verkäufer bleibt bis zur Zahlung Besitzer",
-     "Der Käufer muss vor der Lieferung zahlen"
+     "Verkäufer bleibt bis zur vollständigen Zahlung Eigentümer",
+     "Verkäufer bleibt bis zur vollständigen Zahlung Besitzer",
+     "Käufer muss vor der Lieferung vollständig zahlen"
     ],
     "richtig": 0,
     "erklaerung": "Der Käufer wird Besitzer, Eigentümer erst mit der letzten Zahlung."
@@ -1959,12 +1970,12 @@ const THEMEN = [
     "id": "b07",
     "typ": "folge",
     "kann": 2,
-    "fall": "Die Rhein-Mobil GmbH liefert Felgen unter einfachem Eigentumsvorbehalt. Die Werkstatt verkauft sie vor Zahlung an Herrn Wolff, der davon nichts weiß.",
+    "fall": "Die Rhein-Mobil GmbH liefert Felgen unter einfachem Eigentumsvorbehalt. Die Werkstatt verkauft und übergibt sie vor Zahlung an Herrn Wolff, der davon nichts weiß.",
     "frage": "Wer ist Eigentümer?",
     "optionen": [
      "Herr Wolff durch gutgläubigen Erwerb",
-     "Die Rhein-Mobil GmbH",
-     "Die Werkstatt"
+     "Die Rhein-Mobil GmbH wegen des Vorbehalts",
+     "Die Werkstatt bis zur Bezahlung"
     ],
     "richtig": 0,
     "erklaerung": "Gutgläubiger Erwerb (§ 932) lässt den einfachen Eigentumsvorbehalt erlöschen."
@@ -2007,9 +2018,9 @@ const THEMEN = [
     "kann": 3,
     "frage": "Was regelt der verlängerte Eigentumsvorbehalt?",
     "optionen": [
-     "Der Käufer tritt die Forderung aus dem Weiterverkauf im Voraus ab",
-     "Das Eigentum geht erst nach allen Rechnungen über",
-     "Die Ware darf nicht weiterverkauft werden"
+     "Käufer tritt die Forderung aus dem Weiterverkauf im Voraus ab",
+     "Eigentum geht erst nach Zahlung aller Rechnungen über",
+     "Käufer darf die Ware gar nicht weiterverkaufen"
     ],
     "richtig": 0,
     "erklaerung": "Statt der Ware sichert sich der Lieferer die Kaufpreisforderung gegen den Endkunden."
@@ -2195,13 +2206,13 @@ const THEMEN = [
     "kann": 2,
     "frage": "Was passt nicht? Inhalte einer bestimmten Anfrage:",
     "begriffe": [
-     "Unterschrift eines Notars",
+     "Verbindliche Kaufzusage",
      "Art und Menge der Ware",
      "Lieferzeit",
      "Preis und Zahlungsbedingungen"
     ],
     "richtig": 0,
-    "erklaerung": "Eine Anfrage ist formfrei, ein Notar ist nie nötig."
+    "erklaerung": "Eine Anfrage verpflichtet zu nichts – eine Kaufzusage gehört nicht hinein."
    },
    {
     "id": "c06",
@@ -2219,8 +2230,8 @@ const THEMEN = [
     "frage": "Was bedeutet das?",
     "optionen": [
      "Bei Zahlung in 10 Tagen 2 % Abzug, sonst voll in 30 Tagen",
-     "Bei Bestellung in 10 Tagen 2 % Rabatt",
-     "Nach 30 Tagen 2 % Verzugszinsen"
+     "Bei Bestellung in 10 Tagen 2 % Rabatt, sonst Listenpreis",
+     "Bei Zahlung nach 30 Tagen 2 % Verzugszinsen zusätzlich"
     ],
     "richtig": 0,
     "erklaerung": "Skonto ist ein Nachlass für schnelle Zahlung, „netto Kasse“ heißt ohne Abzug."
@@ -2457,7 +2468,7 @@ const THEMEN = [
      "48"
     ],
     "richtig": 0,
-    "erklaerung": "0,40 × 8 = 3,2 gewichtete Punkte."
+    "erklaerung": "Gewicht in Prozent × Punkte: 0,40 × 8 = 3,2 gewichtete Punkte."
    },
    {
     "id": "c21",
@@ -2529,16 +2540,17 @@ const THEMEN = [
   "karten": [
    {
     "id": "d01",
-    "typ": "wahl",
+    "typ": "folge",
     "kann": 1,
-    "frage": "Jahresbedarf 500 Stück. Bei welcher Bestellmenge sind die Gesamtkosten am niedrigsten?",
+    "frage": "Welche Bestellmenge ist optimal?",
     "optionen": [
-     "100 Stück (Gesamtkosten 500 €)",
-     "50 Stück (Gesamtkosten 625 €)",
-     "250 Stück (Gesamtkosten 725 €)"
+     "100 Stück",
+     "50 Stück",
+     "250 Stück"
     ],
     "richtig": 0,
-    "erklaerung": "Optimal ist die Menge mit den niedrigsten Gesamtkosten aus Bestell- und Lagerkosten."
+    "erklaerung": "Gesamtkosten: 625 €, 500 € und 725 € – am niedrigsten bei 100 Stück.",
+    "fall": "Bestellmenge 50: Bestellkosten 500 €, Lagerkosten 125 €. Bestellmenge 100: 250 € und 250 €. Bestellmenge 250: 100 € und 625 €."
    },
    {
     "id": "d02",
@@ -2677,8 +2689,8 @@ const THEMEN = [
     "frage": "Warum ermittelt man die optimale Bestellmenge?",
     "optionen": [
      "Um die Summe aus Bestell- und Lagerkosten zu minimieren",
-     "Um den Lagerbestand auf null zu senken",
-     "Um möglichst viele Rabatte zu bekommen"
+     "Um den Lagerbestand dauerhaft auf null zu senken",
+     "Um bei jedem Lieferer den höchsten Rabatt zu erhalten"
     ],
     "richtig": 0,
     "erklaerung": "Ziel ist das Kostenminimum zwischen den zwei gegenläufigen Kostenarten."
@@ -3043,7 +3055,7 @@ const THEMEN = [
     "id": "e17",
     "typ": "paare",
     "kann": 6,
-    "frage": "Ordne zu.",
+    "frage": "Ordne die Bestandsbegriffe zu.",
     "paare": [
      [
       "Soll-Bestand",
@@ -3185,8 +3197,8 @@ const THEMEN = [
     "id": "f03",
     "typ": "blitz",
     "kann": 1,
-    "frage": "Womit vergleichst du die gelieferte Ware beim Wareneingang?",
-    "antwort": "Mit Lieferschein und Bestellung: Art, Menge und Qualität.",
+    "frage": "Was prüfst du beim Wareneingang, und womit vergleichst du?",
+    "antwort": "Zuerst beim Fahrer: Anschrift und äußere Verpackung. Danach Art, Menge und Qualität mit Lieferschein und Bestellung vergleichen.",
     "kontrolle": {
      "frage": "Was prüfst du in Anwesenheit des Fahrers?",
      "optionen": [
@@ -3297,12 +3309,12 @@ const THEMEN = [
     "id": "f09",
     "typ": "istdas",
     "kann": 3,
-    "fall": "Schwere Bremsscheiben liegen unten, oft gebrauchte Teile nah an der Ausgabe.",
+    "fall": "Oft gebrauchte Ölfilter liegen direkt an der Teileausgabe, selten gebrauchte Teile ganz hinten.",
     "frage": "Welches Lagerprinzip ist das?",
     "optionen": [
      "Zweckmäßigkeit / Wirtschaftlichkeit",
-     "Sauberkeit",
-     "Geräumigkeit"
+     "Sauberkeit / Ordnung",
+     "Geräumigkeit / Platz"
     ],
     "richtig": 0,
     "erklaerung": "Kurze Wege und sinnvolle Anordnung sparen Zeit und Kosten."
@@ -3346,8 +3358,8 @@ const THEMEN = [
     "frage": "Welcher Nachteil gehört zur dezentralen Lagerhaltung?",
     "optionen": [
      "Höhere Bestände, weil Teile mehrfach gelagert werden",
-     "Lange Wege zu den Verbrauchsstellen",
-     "Abhängigkeit von einem einzigen Lager"
+     "Lange Wege von einem Lager zu allen Verbrauchsstellen",
+     "Abhängigkeit von einem einzigen großen Lager"
     ],
     "richtig": 0,
     "erklaerung": "Mehrere Lager bedeuten doppelte Bestände und mehr Kapitalbindung."
@@ -3364,7 +3376,7 @@ const THEMEN = [
     "id": "f13",
     "typ": "paare",
     "kann": 5,
-    "frage": "Ordne zu.",
+    "frage": "Ordne FiFo und LiFo zu.",
     "paare": [
      [
       "FiFo",
@@ -3428,7 +3440,7 @@ const THEMEN = [
     "id": "g01",
     "typ": "paare",
     "kann": 1,
-    "frage": "Ordne zu.",
+    "frage": "Ordne die Lagerformen zu.",
     "paare": [
      [
       "Eigenlagerung",
@@ -3514,8 +3526,8 @@ const THEMEN = [
     "frage": "Was bedeutet Just-in-Time?",
     "optionen": [
      "Teile werden genau dann geliefert, wenn sie gebraucht werden",
-     "Teile werden immer sofort bezahlt",
-     "Teile werden auf Vorrat eingekauft"
+     "Teile werden immer sofort bei Lieferung bezahlt",
+     "Teile werden in großen Mengen auf Vorrat gekauft"
     ],
     "richtig": 0,
     "erklaerung": "Ziel: Lagerbestände fast auf null senken."
@@ -3524,13 +3536,12 @@ const THEMEN = [
     "id": "g06",
     "typ": "luecke",
     "kann": 2,
-    "text": "Bei Just-in-Time übernimmt der {Lieferer} die Lagerhaltung.",
+    "text": "Bei Just-in-Time wird die Lagerhaltung auf den {Lieferer} und die Straße verlagert.",
     "ablenker": [
-     "Kunde",
-     "Staat",
-     "Spediteur des Kunden"
+     "Kunden",
+     "Staat"
     ],
-    "erklaerung": "Der Lieferer muss pünktlich und in kleinen Mengen liefern."
+    "erklaerung": "Der Lieferer muss pünktlich in kleinen Mengen liefern, viele Lkw sind unterwegs."
    },
    {
     "id": "g07",
@@ -3639,8 +3650,8 @@ const THEMEN = [
     "frage": "Welcher wirtschaftliche Nachteil hat ein Eigenlager?",
     "optionen": [
      "Hohe Fixkosten und viel gebundenes Kapital",
-     "Kein Zugriff auf die Ware",
-     "Abhängigkeit vom Lagerhalter"
+     "Kein direkter Zugriff auf die eigene Ware",
+     "Abhängigkeit vom fremden Lagerhalter"
     ],
     "richtig": 0,
     "erklaerung": "Gebäude, Personal und Bestand kosten auch, wenn wenig verkauft wird."
@@ -4121,7 +4132,7 @@ const THEMEN = [
     "id": "i01",
     "typ": "paare",
     "kann": 1,
-    "frage": "Ordne zu.",
+    "frage": "Ordne die Zahlungsarten zu.",
     "paare": [
      [
       "Dauerauftrag",
@@ -4129,7 +4140,11 @@ const THEMEN = [
      ],
      [
       "Lastschrift",
-      "Empfänger zieht Betrag vom Konto des Zahlers ein"
+      "Empfänger zieht den Betrag vom Konto des Zahlers ein"
+     ],
+     [
+      "Einzelüberweisung",
+      "einmalige Zahlung, vom Zahler ausgelöst"
      ]
     ]
    },
@@ -4367,7 +4382,7 @@ const THEMEN = [
     "id": "i14",
     "typ": "wahl",
     "kann": 6,
-    "frage": "Warum sollte man eine Rechnung nicht per Dauerauftrag bezahlen?",
+    "frage": "Warum zahlt man eine einmalige Lieferantenrechnung nicht per Dauerauftrag?",
     "optionen": [
      "Weil sie nur einmal anfällt",
      "Weil Daueraufträge verboten sind",
@@ -4380,7 +4395,7 @@ const THEMEN = [
     "id": "i15",
     "typ": "paare",
     "kann": 7,
-    "frage": "Ordne zu.",
+    "frage": "Ordne die SEPA-Begriffe zu.",
     "paare": [
      [
       "SEPA-Basislastschrift",
@@ -4422,7 +4437,7 @@ const THEMEN = [
     "id": "i18",
     "typ": "ausreisser",
     "kann": 7,
-    "frage": "Was passt nicht? Aktuelle Lastschriftverfahren:",
+    "frage": "Was passt nicht? Begriffe aus dem heutigen Lastschriftverkehr:",
     "begriffe": [
      "Abbuchungsauftrag",
      "SEPA-Basislastschrift",
@@ -4447,7 +4462,7 @@ const THEMEN = [
       0
      ],
      [
-      "mehrere Lieferantenrechnungen am Monatsende",
+      "mehrere Rechnungen am Monatsende",
       0
      ],
      [
@@ -4465,13 +4480,13 @@ const THEMEN = [
     "typ": "blitz",
     "kann": 8,
     "frage": "Was ist eine Echtzeitüberweisung?",
-    "antwort": "Eine Überweisung, die in Sekunden gutgeschrieben wird, rund um die Uhr. Seit Oktober 2025 nicht teurer als normal.",
+    "antwort": "Eine Überweisung, die in Sekunden gutgeschrieben wird, rund um die Uhr. Seit 09.10.2025 bei allen Banken möglich und nicht teurer als normal.",
     "kontrolle": {
-     "frage": "Was prüft die Bank seit 2025 zusätzlich?",
+     "frage": "Wann eignet sie sich besonders?",
      "optionen": [
-      "Ob Name und IBAN zusammenpassen",
-      "Ob der Empfänger Kaufmann ist",
-      "Ob die Rechnung stimmt"
+      "Wenn das Geld sofort ankommen muss",
+      "Für monatlich gleiche Mietzahlungen",
+      "Für wechselnde Stromabschläge"
      ],
      "richtig": 0
     }
@@ -4482,10 +4497,9 @@ const THEMEN = [
     "kann": 9,
     "frage": "Eine Überweisung ging an die falsche IBAN. Bringe die Schritte in eine sinnvolle Reihenfolge.",
     "schritte": [
-     "Fehler sofort bemerken und Bank anrufen",
-     "Bank um Rückruf der Zahlung bitten",
-     "Empfänger zur Rückzahlung auffordern",
-     "Zahlung an richtigen Empfänger erneut ausführen"
+     "Eigene Bank sofort informieren",
+     "Bank startet Rückruf über die Empfängerbank",
+     "Scheitert der Rückruf: Empfänger zur Rückzahlung auffordern"
     ]
    },
    {
@@ -4537,7 +4551,7 @@ const THEMEN = [
     "id": "j02",
     "typ": "luecke",
     "kann": 1,
-    "text": "Effektiver Jahreszins ≈ Skontosatz × 360 ÷ ({Zahlungsziel − Skontofrist}).",
+    "text": "Effektiver Jahreszins ≈ Skontosatz × 360 ÷ {Zahlungsziel − Skontofrist} (in Tagen).",
     "ablenker": [
      "Zahlungsziel + Skontofrist",
      "Skontofrist",
@@ -4607,15 +4621,16 @@ const THEMEN = [
    },
    {
     "id": "j07",
-    "typ": "reihenfolge",
+    "typ": "wahl",
     "kann": 2,
-    "frage": "Bringe den Buchungssatz in die richtige Reihenfolge (Soll vor Haben).",
-    "schritte": [
-     "Verbindlichkeiten a. LL (Soll)",
-     "an Bank (Haben)",
-     "an Bestand Teile (Haben, Skonto netto)",
-     "an Vorsteuer (Haben, Steueranteil)"
-    ]
+    "frage": "Welcher Buchungssatz ist bei Zahlung mit Skonto richtig?",
+    "optionen": [
+     "Verbindlichkeiten an Bank, Bestand Teile, Vorsteuer",
+     "Bank an Verbindlichkeiten, Bestand Teile, Vorsteuer",
+     "Verbindlichkeiten, Vorsteuer an Bank, Bestand Teile"
+    ],
+    "richtig": 0,
+    "erklaerung": "Die Schuld sinkt (Soll), Bank, Bestand Teile (Skonto netto) und Vorsteuer stehen im Haben."
    },
    {
     "id": "j08",
@@ -4624,8 +4639,8 @@ const THEMEN = [
     "frage": "Rechnung 1.190 € brutto, 2 % Skonto. Wie wird der Skonto gebucht?",
     "optionen": [
      "Bestand Teile 20,00 € und Vorsteuer 3,80 € im Haben",
-     "Bestand Teile 23,80 € im Soll",
-     "Bank 23,80 € im Soll"
+     "Bestand Teile 23,80 € im Soll, Vorsteuer bleibt",
+     "Bank 23,80 € im Soll, Bestand Teile bleibt"
     ],
     "richtig": 0,
     "erklaerung": "Skonto brutto 23,80 € = 20,00 € netto + 3,80 € Vorsteuerkorrektur."
@@ -4709,9 +4724,9 @@ const THEMEN = [
     "kann": 1,
     "frage": "Was ist eine Schlechtleistung?",
     "optionen": [
-     "Die Ware hat bei Gefahrübergang einen Sach- oder Rechtsmangel",
-     "Die Ware kommt zu spät",
-     "Der Käufer zahlt nicht"
+     "Die Ware ist bei der Übergabe mangelhaft",
+     "Die Ware kommt zu spät beim Käufer an",
+     "Der Käufer zahlt den Kaufpreis nicht"
     ],
     "richtig": 0,
     "erklaerung": "Der Verkäufer verletzt seine Pflicht, mangelfrei zu liefern (§ 433 Abs. 1)."
@@ -4763,7 +4778,7 @@ const THEMEN = [
       "subjektiv: vereinbarte Menge"
      ],
      [
-      "7 statt 5 Liter laut Werbung",
+      "Verbrauch 7 statt 5 Liter laut Werbung",
       "objektiv: Werbeaussage"
      ],
      [
@@ -4784,8 +4799,8 @@ const THEMEN = [
     "frage": "Welche Anforderung ist nicht erfüllt?",
     "optionen": [
      "Objektive Anforderung (übliche Beschaffenheit)",
-     "Montageanforderung",
-     "Keine – das ist kein Mangel"
+     "Montageanforderung (falsch eingebaut)",
+     "Keine – kleine Flecken sind kein Mangel"
     ],
     "richtig": 0,
     "erklaerung": "Ein Neuwagen hat üblicherweise einwandfreie Sitze."
@@ -4797,8 +4812,8 @@ const THEMEN = [
     "frage": "Was gilt seit 2022 für die Mangelfreiheit?",
     "optionen": [
      "Subjektive und objektive Anforderungen müssen zusammen erfüllt sein",
-     "Nur die vereinbarte Beschaffenheit zählt",
-     "Nur die Werbung zählt"
+     "Es reicht, wenn die vereinbarte Beschaffenheit stimmt",
+     "Es reicht, wenn die Ware der Werbung entspricht"
     ],
     "richtig": 0,
     "erklaerung": "Früher reichte die vereinbarte Beschaffenheit, heute braucht es beides plus Montage."
@@ -4835,7 +4850,7 @@ const THEMEN = [
     "id": "k09",
     "typ": "istdas",
     "kann": 3,
-    "fall": "Ein Steuergerät funktioniert erst nach zwei Wochen im Betrieb nicht mehr.",
+    "fall": "Ein neues Steuergerät fällt nach zwei Wochen Betrieb aus. Bei der Lieferung war nichts zu erkennen.",
     "frage": "Welche Mangelart ist das?",
     "optionen": [
      "Versteckter Mangel",
@@ -4847,17 +4862,33 @@ const THEMEN = [
    },
    {
     "id": "k10",
-    "typ": "paare",
+    "typ": "koerbe",
     "kann": 4,
-    "frage": "Ordne zu.",
-    "paare": [
+    "frage": "Erheblicher oder geringfügiger Mangel?",
+    "koerbe": [
+     "erheblich",
+     "geringfügig"
+    ],
+    "begriffe": [
      [
-      "erheblicher Mangel",
-      "beeinträchtigt die Nutzung deutlich"
+      "Motor springt nicht an",
+      0
      ],
      [
-      "geringfügiger Mangel",
-      "kleiner Mangel, z. B. winziger Kratzer"
+      "Navi fällt komplett aus",
+      0
+     ],
+     [
+      "Bremse zieht einseitig",
+      0
+     ],
+     [
+      "winziger Kratzer am Einstiegsblech",
+      1
+     ],
+     [
+      "Fußmatte sitzt leicht schief",
+      1
      ]
     ]
    },
@@ -4886,15 +4917,19 @@ const THEMEN = [
     "id": "k13",
     "typ": "paare",
     "kann": 5,
-    "frage": "Ordne zu.",
+    "frage": "Ordne die Käuferpflichten zu.",
     "paare": [
      [
       "Prüfpflicht",
-      "Ware untersuchen"
+      "Ware nach der Lieferung untersuchen"
      ],
      [
       "Rügepflicht",
       "Mangel dem Verkäufer anzeigen"
+     ],
+     [
+      "Frist beim zweiseitigen Handelskauf",
+      "unverzüglich"
      ]
     ]
    },
@@ -4926,7 +4961,7 @@ const THEMEN = [
      ],
      [
       "einseitiger Handelskauf",
-      "nur einer ist Kaufmann"
+      "nur einer ist Kaufmann, z. B. Privatmann verkauft an Händler"
      ],
      [
       "bürgerlicher Kauf",
@@ -5047,7 +5082,7 @@ const THEMEN = [
     "id": "k23",
     "typ": "paare",
     "kann": 9,
-    "frage": "Ordne zu.",
+    "frage": "Gewährleistung, Garantie, Beweislast: Ordne zu.",
     "paare": [
      [
       "Gewährleistung",
@@ -5152,6 +5187,10 @@ const THEMEN = [
      [
       "Ersatzlieferung",
       "mangelfreie neue Sache wird geliefert"
+     ],
+     [
+      "Wahlrecht",
+      "liegt grundsätzlich beim Käufer"
      ]
     ]
    },
@@ -5230,7 +5269,7 @@ const THEMEN = [
     "id": "k34",
     "typ": "paare",
     "kann": 13,
-    "frage": "Ordne zu.",
+    "frage": "Ordne die Rechte des Käufers zu.",
     "paare": [
      [
       "Schadensersatz",
@@ -5239,6 +5278,10 @@ const THEMEN = [
      [
       "Ersatz vergeblicher Aufwendungen",
       "Ersatz von Ausgaben, die nutzlos wurden"
+     ],
+     [
+      "Minderung",
+      "Kaufpreis wird herabgesetzt"
      ]
     ]
    },
@@ -5246,12 +5289,12 @@ const THEMEN = [
     "id": "k35",
     "typ": "istdas",
     "kann": 13,
-    "fall": "Herr Wolff lässt für das mangelhafte Auto eine Anhängerkupplung montieren. Er tritt zurück.",
+    "fall": "Herr Wolff lässt an das mangelhafte Auto eine Anhängerkupplung montieren. Der Händler hat den Mangel verschuldet, Herr Wolff tritt zurück.",
     "frage": "Was verlangt er für die Kupplung?",
     "optionen": [
      "Ersatz vergeblicher Aufwendungen",
-     "Minderung",
-     "Nacherfüllung"
+     "Minderung des Kaufpreises",
+     "Nacherfüllung durch den Händler"
     ],
     "richtig": 0,
     "erklaerung": "Die Kupplung ist für ihn nutzlos geworden (§ 284 BGB)."
@@ -5296,12 +5339,12 @@ const THEMEN = [
     "id": "k39",
     "typ": "folge",
     "kann": 14,
-    "fall": "Der Händler hat einen Unfallschaden arglistig verschwiegen. Herr Wolff entdeckt ihn nach 3 Jahren.",
+    "fall": "Der Händler hat einen Unfallschaden arglistig verschwiegen. Herr Wolff entdeckt ihn 3 Jahre nach dem Kauf.",
     "frage": "Sind seine Rechte verjährt?",
     "optionen": [
      "Nein, 3 Jahre ab Ende des Jahres der Kenntnis",
-     "Ja, nach 2 Jahren",
-     "Ja, nach 1 Jahr"
+     "Ja, die Frist beträgt 2 Jahre ab Übergabe",
+     "Ja, die Frist beträgt 1 Jahr ab Übergabe"
     ],
     "richtig": 0,
     "erklaerung": "Bei Arglist gilt die regelmäßige Verjährung (§§ 438 Abs. 3, 195, 199)."
@@ -5330,7 +5373,7 @@ const THEMEN = [
      "Verschulden des Verkäufers"
     ],
     "richtig": 0,
-    "erklaerung": "Ein Mangel führt zur Schlechtleistung, nicht zum Lieferungsverzug."
+    "erklaerung": "Ein Mangel führt zur Schlechtleistung. Für den Verzug zählen Fälligkeit, Mahnung (falls nötig) und Verschulden."
    },
    {
     "id": "l02",
@@ -5340,8 +5383,8 @@ const THEMEN = [
     "frage": "Ist eine Mahnung nötig?",
     "optionen": [
      "Nein, der Termin ist kalendermäßig bestimmt",
-     "Ja, immer",
-     "Ja, aber erst nach 30 Tagen"
+     "Ja, ohne Mahnung gibt es nie einen Verzug",
+     "Ja, aber erst 30 Tage nach dem Termin"
     ],
     "richtig": 0,
     "erklaerung": "§ 286 Abs. 2 Nr. 1: Bei festem Kalendertermin ist die Mahnung entbehrlich."
@@ -5415,15 +5458,15 @@ const THEMEN = [
     "id": "l06",
     "typ": "wisch",
     "kann": 2,
-    "aussage": "Für den Rücktritt wegen Lieferungsverzug braucht der Verkäufer kein Verschulden.",
+    "aussage": "Für den Rücktritt nach erfolgloser Nachfrist kommt es auf ein Verschulden des Verkäufers nicht an.",
     "wahr": true,
-    "erklaerung": "Rücktritt ist verschuldensunabhängig, Schadensersatz nicht."
+    "erklaerung": "Rücktritt (§ 323) braucht Fälligkeit und erfolglose Nachfrist, Schadensersatz zusätzlich Verschulden."
    },
    {
     "id": "l07",
     "typ": "paare",
     "kann": 3,
-    "frage": "Ordne zu.",
+    "frage": "Ordne die Schadensarten zu.",
     "paare": [
      [
       "konkreter Schaden",
