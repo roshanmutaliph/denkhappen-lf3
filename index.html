@@ -183,6 +183,27 @@ button:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
 /* Große Displays (Smartboard, Beamer) */
 @media (min-width:1100px){body{font-size:19px}.wrap,.buehne,.rkopf{max-width:780px}.frage{font-size:34px}.opt,.rk,.pk{min-height:66px;font-size:21px}.lsatz{font-size:26px}.wkarte{font-size:28px;min-height:180px}.kz{font-size:28px}.haupt{min-height:66px;font-size:22px}.zwei button,.drei button{min-height:64px;font-size:20px}}
 </style>
+<style>/* Gamification: Sterne und Prozent */
+.fz{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 2px}
+.pz{font-weight:700;font-size:18px;color:var(--ink);white-space:nowrap}
+.sterne{display:inline-flex;gap:3px;font-size:22px;line-height:1;white-space:nowrap}
+.st{color:rgba(16,63,93,.16);display:inline-block}
+.nacht .st{color:rgba(255,255,255,.18)}
+.st.an{color:var(--gelb);text-shadow:0 1px 2px rgba(120,80,0,.35)}
+.st.neu{animation:sternpop 1s ease 2}
+@keyframes sternpop{0%{transform:scale(1)}40%{transform:scale(1.8) rotate(18deg)}100%{transform:scale(1)}}
+.balken.lade{height:14px;margin:8px 0 6px;background:var(--linie)}
+.balken.lade i{background-color:var(--gelb);background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.35) 0 8px,transparent 8px 16px);background-size:23px 23px;animation:ladestreifen 1.2s linear infinite;min-width:0}
+@keyframes ladestreifen{from{background-position:0 0}to{background-position:23px 0}}
+@media (prefers-reduced-motion:reduce){.balken.lade i,.st.neu{animation:none}}
+.gesamt{padding:18px 20px;margin-bottom:16px;color:var(--ink)}
+.gesamt h2{margin:0;font-size:18px}
+.gesamt .gz{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:6px}
+.gesamt .gp{font-size:34px;font-weight:700;line-height:1}
+.gesamt .gs{font-size:18px;font-weight:700;white-space:nowrap}
+.gesamt .gs b{color:var(--gelb)}
+.gesamt .lvl{font-size:15px;color:var(--leise);margin-top:2px}
+</style>
 <style>/* Silbentrennung fuer lange Fachwoerter auf Handys */button,.chip,.kz,.wkarte,.fall,.frage{-webkit-hyphens:auto;hyphens:auto}.chip{overflow-wrap:anywhere}</style>
 </head>
 <body>
@@ -5566,19 +5587,33 @@ function fenster(titel, inhalt, binde){
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') schliesse(); });
 
+/* Gamification: Fortschritt in Prozent und Sterne */
+const STERN_GRENZEN=[10,25,50,75,100];
+function prozent(t){ const st=lade(t.id), ks=karten(t); const box=k=>(st.karten[k._id]||{}).box||0; const n=ks.length; if(!n) return 0; const p=ks.reduce((a,k)=>a+(box(k)>=2?1:box(k)>=1?0.5:0),0)/n*100; return Math.floor(p); }
+function sterneVon(p){ return STERN_GRENZEN.filter(x=>p>=x).length; }
+function sternSpeicher(){ try{ return JSON.parse(localStorage.getItem('denkhappen-sterne-lf3'))||{}; }catch(e){ return {}; } }
+function sternMerken(id,s){ try{ const m=sternSpeicher(); m[id]=s; localStorage.setItem('denkhappen-sterne-lf3',JSON.stringify(m)); }catch(e){} }
+function sternHTML(t,p){ const s=sterneVon(p), alt=sternSpeicher()[t.id]; const vorher=(alt===undefined)?s:alt; if(s!==alt) sternMerken(t.id,s);
+  return `<span class="sterne" role="img" aria-label="${s} von 5 Sternen">${STERN_GRENZEN.map((x,i)=>`<span class="st${i<s?' an':''}${i<s&&i>=vorher?' neu':''}">★</span>`).join('')}</span>`; }
+function fortschrittHTML(t){ const p=prozent(t); return `<span class="fz"><span class="pz">${p} % geschafft</span>${sternHTML(t,p)}</span><span class="balken lade"><i style="width:${p}%"></i></span>`; }
+function gesamtHTML(){ const ps=THEMEN.map(prozent), p=Math.floor(ps.reduce((a,b)=>a+b,0)/ps.length), s=ps.reduce((a,b)=>a+sterneVon(b),0), max=THEMEN.length*5;
+  const lvl=p>=100?'LF3-Profi: alles geschafft! 🏆':p>=75?'Fast am Ziel – weiter so!':p>=50?'Halbzeit! Mehr als die Hälfte geschafft.':p>=25?'Guter Lauf – bleib dran!':p>=10?'Der Anfang ist gemacht.':'Starte mit einer Runde – jeder Stern zählt.';
+  return `<section class="glas gesamt" aria-label="Gesamtfortschritt"><h2>Dein LF3-Fortschritt</h2><div class="gz"><span class="gp">${p} %</span><span class="gs"><b>★</b> ${s} von ${max} Sternen</span></div><span class="balken lade"><i style="width:${p}%"></i></span><div class="lvl">${lvl}</div></section>`; }
+
 /* Übersicht */
 function zeigeStart(){
   schliesse(); R=null; setzeHash('');
   if (!THEMEN.length) { app.innerHTML = `<header class="kopf wrap"><h1>Denkhappen</h1><p class="unter">Kurz denken. Antippen. Behalten.</p></header><main class="wrap"><section class="glas panel"><h2>Noch keine Themen</h2><p style="margin:0">Trage Themen im Block BAUKASTEN oben im Code ein.</p></section></main>`; return; }
   app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><h1>Denkhappen</h1><button class="pill" id="info">So geht's</button></div><p class="unter">Kurz denken. Antippen. Behalten.</p></header>
-  <main class="wrap"><div class="themen">${THEMEN.map((t,i)=>{ const s=stand(t), n=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0), f=faellig(t).length;
-    return `<button class="thema glas" data-i="${i}"><span class="tkopf"><span class="tt">${esc(t.titel)}</span>${f?`<span class="badge">${f} fällig</span>`:'<span class="badge leer">erledigt</span>'}</span><span class="tb">${esc(t.beschreibung||'')}</span><span class="balken"><i style="width:${n?g/n*100:0}%"></i></span><span class="tm">${g} von ${n} Häppchen gesichert</span></button>`; }).join('')}</div>
+  <main class="wrap">${gesamtHTML()}<div class="themen">${THEMEN.map((t,i)=>{ const s=stand(t), n=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0), f=faellig(t).length;
+    return `<button class="thema glas" data-i="${i}"><span class="tkopf"><span class="tt">${esc(t.titel)}</span>${f?`<span class="badge">${f} fällig</span>`:'<span class="badge leer">erledigt</span>'}</span><span class="tb">${esc(t.beschreibung||'')}</span>${fortschrittHTML(t)}<span class="tm">${g} von ${n} Häppchen gesichert</span></button>`; }).join('')}</div>
   <p class="fuss">Dein Fortschritt bleibt auf diesem Gerät in diesem Browser.</p></main>`;
   $$('.thema').forEach(b=>b.onclick=()=>zeigeThema(THEMEN[+b.dataset.i]));
   $('#info').onclick=()=>fenster('So funktioniert Denkhappen',`<ul class="infol">
     <li><b>Abrufen statt lesen.</b> Wer sich erinnern muss, behält länger als nach erneutem Lesen.</li>
     <li><b>Mit Pausen wiederholen.</b> Karten kommen nach 1, 3 und 7 Tagen wieder.</li>
     <li><b>Sicher oder geraten?</b> Fehler, bei denen du dir sicher warst, merkst du dir nach der Korrektur besonders gut.</li>
+    <li><b>Sterne sammeln.</b> Ein Häppchen zählt halb, wenn du es einmal richtig hattest, und ganz, wenn es gesichert ist. Sterne gibt es bei 10, 25, 50, 75 und 100 %.</li>
     <li><b>Fehler sind erlaubt.</b> Nach jeder Runde kannst du die falschen Häppchen gleich noch einmal üben, bis sie sitzen.</li></ul>`);
 }
 
@@ -5589,7 +5624,7 @@ function zeigeThema(t){
   const f=faellig(t).length, n=Math.min(f,E.rundeGroesse), nx=naechste(t), s=stand(t), tot=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0);
   app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><button class="zurueck" id="zur">‹ Alle Themen</button><button class="pill" id="opt">Optionen</button></div><h1>${esc(t.titel)}</h1>${t.beschreibung?`<p class="unter">${esc(t.beschreibung)}</p>`:''}</header>
   <main class="wrap stapel"><section class="glas heute">${n?`<p class="gross">${n}</p><p class="heute-t">Häppchen für heute · etwa ${Math.max(2,Math.round(n*0.45))} Minuten</p><button class="haupt" id="los">Runde starten</button>`:`<p class="fett">Für heute alles geschafft.</p><p class="leise" style="margin:0">${nx?'Nächste Wiederholung '+nx+'.':'Alle Häppchen sind gesichert.'}</p>`}</section>
-  <section class="glas panel"><h2>Deine Kann-Sätze <span class="leise">${g}/${tot} gesichert</span></h2>${ksListe(t)}</section></main>`;
+  <section class="glas panel"><h2>Deine Kann-Sätze <span class="leise">${g}/${tot} gesichert</span></h2>${fortschrittHTML(t)}${ksListe(t)}</section></main>`;
   $('#zur').onclick=zeigeStart;
   if ($('#los')) $('#los').onclick=()=>starteRunde(t,false);
   $('#opt').onclick=()=>{
