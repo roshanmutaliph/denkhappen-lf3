@@ -1,0 +1,5768 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#103f5d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Denkhappen">
+<title>Denkhappen</title>
+<style>
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2')}
+</style>
+<style>
+/* VOICE  Lernen im Alltag: ruhig, aufgeräumt, ermutigend
+   IDEA   Glaskarten über einem ruhigen JDBK-Blau: eine Karte = eine Aufgabe
+   PICTURE Die aktuelle Aufgabenkarte, groß und mittig
+   COLOUR JDBK-Dunkelblau #103f5d als Verlauf, Milchglas-Flächen, JDBK-Gelb #f2a900 für die Hauptaktion; Grün/Orange/Rot nur für Rückmeldung
+   TYPE   Atkinson Hyperlegible (für Lesbarkeit entwickelt), vier Größen
+   LAYOUT Eine Spalte (620px, auf großen Displays 780px); Handy: volle Breite, daumengroße Knöpfe */
+:root{--h1:#103f5d;--h2:#0a2c43;--h3:#1d6a94;--blau:#103f5d;--glas:rgba(255,255,255,.86);--glasrand:rgba(255,255,255,.8);--ink:#14202b;--leise:#47566a;--linie:rgba(16,63,93,.13);--gelb:#f2a900;--ok:#0b6b3e;--okbg:rgba(222,245,232,.96);--no:#b3261e;--nobg:rgba(253,231,230,.96);--mid:#8a4f00;--midbg:rgba(255,242,214,.96);--feld:rgba(255,255,255,.72);--feldrand:rgba(16,63,93,.24);--pill:rgba(16,63,93,.09);--schatten:inset 0 1px 0 rgba(255,255,255,.7),0 20px 44px rgba(3,20,33,.3)}
+.nacht{--h1:#0b2536;--h2:#051320;--h3:#134262;--blau:#9ad0ef;--glas:rgba(17,42,61,.74);--glasrand:rgba(255,255,255,.14);--ink:#eef4f8;--leise:#b6c6d3;--linie:rgba(255,255,255,.12);--ok:#74deaa;--okbg:rgba(18,78,50,.78);--no:#ffa29c;--nobg:rgba(98,28,28,.75);--mid:#ffc872;--midbg:rgba(88,62,12,.75);--feld:rgba(255,255,255,.06);--feldrand:rgba(255,255,255,.22);--pill:rgba(154,208,239,.14);--schatten:inset 0 1px 0 rgba(255,255,255,.07),0 20px 44px rgba(0,0,0,.5)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--h2);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(900px 620px at 88% -12%,var(--h3),transparent 62%),radial-gradient(760px 560px at -12% 108%,rgba(46,128,168,.38),transparent 62%),linear-gradient(165deg,var(--h1),var(--h2))}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{min-height:100%;display:flex;flex-direction:column;padding:0 max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wrap,.buehne,.rkopf{width:100%;max-width:620px;margin:0 auto}
+.glas{background:var(--glas);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);border:1px solid var(--glasrand);border-radius:22px;box-shadow:var(--schatten)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glas{background:#e6eef3}.nacht .glas{background:#122c40}}
+.leise{color:var(--leise);font-weight:400}
+.stapel{display:grid;gap:16px}
+
+/* Kopf */
+.kopf{padding:max(26px,env(safe-area-inset-top)) 0 20px;color:#fff}
+.kopfzeile{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.kopf h1{font-size:clamp(34px,8vw,50px);line-height:1.05;letter-spacing:-.02em;margin:6px 0 0}
+.unter{margin:8px 0 0;font-size:18px;color:rgba(255,255,255,.88)}
+.zurueck{background:none;border:0;color:#fff;padding:10px 0;min-height:44px;font-weight:700}
+.pill{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-weight:700;font-size:15px}
+
+/* Übersicht */
+.themen{display:grid;gap:14px}
+.thema{display:block;width:100%;text-align:left;padding:20px 20px 18px;color:var(--ink);transition:transform .15s}
+.thema:active{transform:scale(.985)}
+.tkopf{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.tt{font-weight:700;font-size:23px;line-height:1.2}
+.badge{flex:none;font-size:14px;font-weight:700;padding:4px 11px;border-radius:999px;background:var(--gelb);color:#1a1a1a;white-space:nowrap}
+.badge.leer{background:var(--okbg);color:var(--ok)}
+.tb{display:block;color:var(--leise);margin-top:4px}
+.balken{display:block;height:8px;border-radius:5px;background:var(--linie);margin:14px 0 6px;overflow:hidden}
+.balken i{display:block;height:100%;background:var(--ok);border-radius:5px;transition:width .4s}
+.tm{font-size:15px;color:var(--leise)}
+.fuss{color:rgba(255,255,255,.8);font-size:14px;margin:18px 0 0;text-align:center}
+
+/* Themenseite */
+.heute{padding:24px 22px;text-align:center}
+.heute .gross{margin:0}
+.heute-t{margin:4px 0 18px;font-size:18px}
+.fett{font-weight:700;font-size:21px;margin:4px 0 6px}
+.panel{padding:20px 20px 22px}
+.panel h2{font-size:19px;margin:0 0 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ks{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.ks li{font-size:16px;line-height:1.4;padding-top:14px;border-top:1px solid var(--linie)}
+.ks li:first-child{border-top:0;padding-top:0}
+.ks .balken{margin:8px 0 3px;height:6px}
+.ks small{font-size:14px;color:var(--leise)}
+.haupt{display:block;width:100%;min-height:58px;border:0;border-radius:16px;background:var(--gelb);color:#1a1a1a;font-weight:700;font-size:19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px rgba(120,80,0,.3)}
+.haupt:active{transform:translateY(1px)}
+.zweit{display:grid;gap:2px;width:100%;text-align:left;min-height:56px;padding:12px 16px;border-radius:14px;border:1.5px solid var(--feldrand);background:var(--feld);color:var(--ink)}
+.zweit span{font-size:14px;color:var(--leise);overflow-wrap:anywhere}
+.zweit.gefahr b{color:var(--no)}
+.optliste{display:grid;gap:10px}
+
+/* Fenster */
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:end center;padding:16px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(3,15,25,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:ein .2s ease-out}
+.sheet{width:100%;max-width:540px;max-height:86vh;overflow:auto;padding:20px 22px 22px;animation:rein .22s ease-out}
+.sheetkopf{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sheetkopf h2{font-size:22px;margin:0}
+.x{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--feldrand);background:var(--feld);font-size:18px}
+.infol{margin:0;padding-left:20px}.infol li{margin-bottom:10px}
+@keyframes ein{from{opacity:0}}
+@media (min-width:700px){.modal{place-items:center}}
+
+/* Runde */
+.rkopf{display:flex;align-items:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) 0 14px;color:#fff}
+.zu{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-size:18px;line-height:1}
+.fort{flex:1;height:10px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden}
+.fort i{display:block;height:100%;background:var(--gelb);border-radius:6px;transition:width .35s}
+.zahl{flex:none;font-variant-numeric:tabular-nums;font-weight:700;min-width:3.2em;text-align:right}
+.karte{padding:18px 20px 22px;animation:rein .28s ease-out}
+@keyframes rein{from{transform:translateY(14px);opacity:0}}
+.karte.zu-ende #inhalt{pointer-events:none}
+.kmeta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--leise);margin-bottom:14px}
+.typ{display:inline-flex;padding:4px 11px;border-radius:999px;background:var(--pill);color:var(--blau);font-weight:700;font-size:14px}
+.rate{background:rgba(242,169,0,.18);border:1px solid rgba(242,169,0,.55);border-radius:12px;padding:8px 12px;font-size:15px;margin:0 0 14px}
+.nochmal{font-size:14px;color:var(--mid);font-weight:700;margin:0 0 8px}
+.frage{font-size:clamp(22px,5.4vw,28px);line-height:1.25;margin:0 0 18px;letter-spacing:-.01em}
+.fall{background:var(--feld);border:1px solid var(--feldrand);border-radius:14px;padding:12px 15px;margin:0 0 14px}
+.hinweis{color:var(--leise);font-size:15px;margin:-8px 0 14px}
+.opts{display:grid;gap:10px}
+.opt,.pk,.rk,.kachel,.zwei button,.drei button{border:1.5px solid var(--feldrand);background:var(--feld);color:var(--ink);transition:border-color .15s,background .15s}
+.opt{display:block;width:100%;text-align:left;min-height:56px;padding:13px 16px;border-radius:14px;line-height:1.3}
+@media (hover:hover){.opt:hover,.pk:hover,.rk:hover,.kachel:hover,.korb:hover{border-color:var(--blau)}}
+.opt.gewaehlt,.pk.gewaehlt{border-color:var(--blau);box-shadow:inset 0 0 0 2px var(--blau)}
+.ok{border-color:var(--ok)!important;background:var(--okbg)!important;box-shadow:none!important}
+.nein{border-color:var(--no)!important;background:var(--nobg)!important;box-shadow:none!important}
+.sicher{margin-top:18px;padding-top:16px;border-top:1px solid var(--linie)}.sicher p{margin:0 0 10px;font-weight:700}
+.zwei{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.zwei button,.drei button{min-height:56px;border-radius:14px;font-weight:700;padding:8px 6px;line-height:1.2}
+.drei [data-r=richtig],.ja-b{color:var(--ok)!important;border-color:var(--ok)!important}
+.drei [data-r=halb]{color:var(--mid)!important}
+.drei [data-r=falsch],.nein-b{color:var(--no)!important;border-color:var(--no)!important}
+.denk{color:var(--leise);margin:-8px 0 18px}
+.loesung{font-size:20px;font-weight:700;background:var(--feld);border:1px solid var(--feldrand);border-radius:14px;padding:13px 15px;margin:0 0 16px}
+.selbst{font-weight:700;margin:0 0 10px}
+.wischfeld{overflow:hidden;padding:4px 10px 16px;margin:0 -10px}
+.wkarte{background:var(--feld);border:1.5px solid var(--feldrand);border-radius:18px;padding:24px 20px;font-size:22px;font-weight:700;line-height:1.3;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;min-height:140px;display:flex;align-items:center;box-shadow:0 8px 20px rgba(3,20,33,.12)}
+.paare{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:10px}
+.sp{display:grid;gap:8px;align-content:start}
+.pk{min-height:56px;text-align:left;padding:10px 12px;border-radius:14px;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.wackel{animation:wackel .4s;border-color:var(--no)!important}
+@keyframes wackel{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.raster{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.raster .opt{min-height:80px;text-align:center;display:flex;align-items:center;justify-content:center}
+.lsatz{font-size:21px;line-height:2.2;margin:0 0 18px}
+.slot{display:inline-block;min-width:5.5em;min-height:42px;vertical-align:middle;border:0;border-bottom:3px solid var(--blau);background:var(--feld);border-radius:10px 10px 0 0;padding:2px 10px;font-weight:700;font-size:19px;line-height:1.4;color:var(--ink)}
+.kacheln{display:flex;flex-wrap:wrap;gap:10px}
+.kachel{min-height:48px;padding:8px 18px;border-radius:999px;font-weight:700}
+.kachel:disabled{opacity:.28}
+.warum{font-size:20px;margin:20px 0 10px;padding-top:16px;border-top:1px solid var(--linie)}
+.korbziel{text-align:center;padding:18px 12px;border:2px dashed var(--feldrand);border-radius:16px;margin-bottom:14px;background:var(--feld)}
+.kz{font-size:23px;font-weight:700;margin:0;line-height:1.25}
+.kn{font-size:14px;color:var(--leise);margin:4px 0 0}
+.koerbe{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.korb{min-height:128px;border-radius:16px;border:2px solid var(--feldrand);background:var(--feld);color:var(--ink);padding:12px 8px;display:flex;flex-direction:column;gap:8px;text-align:center}
+.korb b{font-size:17px;line-height:1.2;color:var(--blau)}
+.inh{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.chip{font-size:13px;padding:3px 8px;border-radius:10px;border:1px solid}
+.reihe{display:grid;gap:10px}
+.rk{display:flex;align-items:center;gap:12px;text-align:left;min-height:58px;padding:10px 14px;border-radius:14px;line-height:1.3}
+.nr{flex:none;width:32px;height:32px;border-radius:50%;border:2px dashed var(--feldrand);display:grid;place-items:center;font-weight:700}
+.rk.gesetzt .nr{background:var(--blau);border:0;color:#fff}
+.nacht .rk.gesetzt .nr{color:#051320}
+
+/* Rückmeldung */
+#rueck{margin-top:14px}
+.fb{padding:18px 20px;animation:rein .22s ease-out}
+.fb.richtig{background:var(--okbg)}.fb.halb{background:var(--midbg)}.fb.falsch{background:var(--nobg)}
+.ft{font-size:23px;font-weight:700;margin:0 0 6px;line-height:1.2}
+.richtig .ft{color:var(--ok)}.halb .ft{color:var(--mid)}.falsch .ft{color:var(--no)}
+.fl{font-weight:700;margin:0 0 6px}.fe{margin:0 0 6px}.fw{font-size:15px;color:var(--leise);margin:0 0 6px}
+.ub{background:var(--gelb);color:#1a1a1a;font-weight:700;border-radius:12px;padding:9px 13px;margin:0 0 12px}
+.fb .haupt{margin-top:14px}
+
+/* Ende */
+.ende{padding:26px 22px;text-align:center}
+.gross{font-size:clamp(58px,16vw,84px);font-weight:700;line-height:1;margin:10px 0 4px;color:var(--blau);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ende h2{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:0}
+.ende p{margin:8px 0}
+.ende .ks{text-align:left;margin-top:20px}
+
+/* Große Displays (Smartboard, Beamer) */
+@media (min-width:1100px){body{font-size:19px}.wrap,.buehne,.rkopf{max-width:780px}.frage{font-size:34px}.opt,.rk,.pk{min-height:66px;font-size:21px}.lsatz{font-size:26px}.wkarte{font-size:28px;min-height:180px}.kz{font-size:28px}.haupt{min-height:66px;font-size:22px}.zwei button,.drei button{min-height:64px;font-size:20px}}
+</style>
+</head>
+<body>
+<div id="app"><header class="kopf wrap"><h1>Denkhappen</h1><p class="unter">Wird geladen …</p></header></div>
+
+<script>
+/* =====================================================================
+   BAUKASTEN – HIER WERDEN THEMEN EINGETRAGEN
+   =====================================================================
+   Jedes Thema hat:
+     id            kurzer Name ohne Leerzeichen (z. B. "kaufvertrag").
+                   Link direkt zum Thema: Adresse + #kaufvertrag
+     titel, beschreibung
+     kannSaetze    Liste der Kann-Sätze (Nummer 1, 2, 3 …)
+     karten        Liste der Häppchen. "kann" = Nummer des Kann-Satzes.
+                   Optional "id": dann bleibt der Lernstand erhalten,
+                   auch wenn du später Karten umsortierst.
+
+   KARTENTYPEN (typ) UND IHRE FELDER
+   blitz        frage, antwort, kontrolle:{frage?, optionen:[3], richtig:0}
+   wahl         frage, optionen:[3], richtig (0 = erste Option), erklaerung
+   istdas       fall, frage, optionen:[2–3], richtig, erklaerung
+   folge        fall, frage, optionen:[3], richtig, erklaerung
+   wisch        aussage, wahr:true/false, erklaerung
+   paare        frage, paare:[["Begriff","Erklärung"], …]   (3–4 Paare)
+   ausreisser   frage, begriffe:[4], richtig (= der Ausreißer), erklaerung
+   luecke       text mit {Lösungswort} in Klammern, ablenker:[…], erklaerung
+   warum        frage, optionen:[2–3], richtig, gruende:[3], grundRichtig, erklaerung
+   koerbe       frage, koerbe:["Korb A","Korb B"], begriffe:[["Text",0 oder 1], …]
+   reihenfolge  frage, schritte:[in richtiger Reihenfolge]
+   Faustregel: höchstens 15 Wörter pro Frage, Erklärung in einem Satz.
+   ===================================================================== */
+
+const EINSTELLUNGEN = {
+  rundeGroesse: 12,    // Häppchen pro Runde
+  kontrollQuote: 0.4,  // Anteil der Kontrollfragen nach "Gewusst" (0 bis 1)
+  rateFragen: 2        // Rate-Fragen in der allerersten Runde eines Themas
+};
+
+const THEMEN = [
+ {
+  "id": "recht",
+  "titel": "A Rechtliche Rahmenbedingungen (LS 3.1)",
+  "beschreibung": "KA 1 am 20.01.: Personen, Geschäftsfähigkeit, Angebot, Kaufvertrag, Nichtigkeit, Anfechtung, Form, AGB, Ersatzteile. Kann-Satz 1 = A1.",
+  "kannSaetze": [
+   "Ich kann zwischen Rechtssubjekten und Rechtsobjekten unterscheiden.",
+   "Ich kann zwischen juristischen und natürlichen Personen unterscheiden.",
+   "Ich kann zwischen juristischen Personen des öffentlichen und des privaten Rechtes unterscheiden.",
+   "Ich kann den Begriff „Rechtsfähigkeit“ erklären.",
+   "Ich kann den Begriff „Geschäftsfähigkeit“ erklären.",
+   "Ich kann zwischen Geschäftsunfähigkeit, beschränkter Geschäftsfähigkeit und voller Geschäftsfähigkeit unterscheiden.",
+   "Ich kann den Begriff Anfrage erläutern sowie wesentliche Inhalte nennen.",
+   "Ich kann erläutern, was ein Angebot ist und welche rechtlichen Wirkungen es hat.",
+   "Ich kann die Anpreisung vom Angebot abgrenzen.",
+   "Ich kann die Fristen zur Annahme eines Angebotes nennen.",
+   "Ich kann die Bedeutung der Freizeichnungsklauseln erläutern.",
+   "Ich kann zwischen Arten von Rechtsgeschäften unterscheiden.",
+   "Ich kann erläutern, wie ein Kaufvertrag zustande kommt.",
+   "Ich kann zwischen Verpflichtungs- und Erfüllungsgeschäft unterscheiden.",
+   "Ich kann die aus einem Kaufvertrag entstehenden Pflichten eines Verkäufers nennen.",
+   "Ich kann die aus einem Kaufvertrag entstehenden Pflichten eines Käufers nennen.",
+   "Ich kann zwischen nichtigen und anfechtbaren Rechtsgeschäften unterscheiden.",
+   "Ich kann alle Gründe für die Nichtigkeit eines Rechtsgeschäftes aufzählen.",
+   "Ich kann alle Gründe für die Anfechtung eines Rechtsgeschäftes aufzählen.",
+   "Ich kann den Begriff Bestellung und ihre rechtliche Bedeutung erläutern.",
+   "Ich kann den Begriff Vertragsfreiheit erläutern.",
+   "Ich kann die Einschränkungen der Vertragsfreiheit nennen.",
+   "Ich kann die drei unterschiedlichen Formvorschriften für Rechtsgeschäfte unterscheiden.",
+   "Ich kann erläutern, was man unter AGB versteht.",
+   "Ich kann erläutern, welche Inhalte in den AGB geregelt sind.",
+   "Ich kann erläutern, welche Bedeutung AGB für das Wirtschaftsleben haben.",
+   "Ich kann zwischen Originalersatzteilen, qualitativ gleichwertigen und qualitativ unterschiedlichen Ersatzteilen unterscheiden.",
+   "Ich kann erläutern, warum keine Unterscheidung mehr zwischen Originalteilen und Identteilen gemacht wird."
+  ],
+  "karten": [
+   {
+    "id": "a01",
+    "typ": "koerbe",
+    "kann": 1,
+    "frage": "Rechtssubjekt oder Rechtsobjekt?",
+    "koerbe": [
+     "Rechtssubjekt",
+     "Rechtsobjekt"
+    ],
+    "begriffe": [
+     [
+      "Rhein-Mobil GmbH",
+      0
+     ],
+     [
+      "Azubi Lena",
+      0
+     ],
+     [
+      "Stadt Köln",
+      0
+     ],
+     [
+      "Vorführwagen",
+      1
+     ],
+     [
+      "Lizenz für Diagnose-Software",
+      1
+     ],
+     [
+      "Patent",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a02",
+    "typ": "wahl",
+    "kann": 1,
+    "frage": "Was ist ein Rechtsobjekt?",
+    "optionen": [
+     "Eine Sache oder ein Recht, über das verfügt wird",
+     "Jede Person, die Verträge schließen darf",
+     "Eine Firma, die im Register steht"
+    ],
+    "richtig": 0,
+    "erklaerung": "Rechtsobjekte sind Sachen (z. B. Auto) und Rechte (z. B. Lizenz), Rechtssubjekte sind Personen."
+   },
+   {
+    "id": "a03",
+    "typ": "istdas",
+    "kann": 1,
+    "fall": "Die Rhein-Mobil GmbH kauft die Lizenz für eine neue Diagnose-Software.",
+    "frage": "Was ist die Lizenz?",
+    "optionen": [
+     "Rechtsobjekt (Recht)",
+     "Rechtsobjekt (Sache)",
+     "Rechtssubjekt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Eine Lizenz ist ein Recht, kein greifbarer Gegenstand, also ein Rechtsobjekt."
+   },
+   {
+    "id": "a04",
+    "typ": "koerbe",
+    "kann": 2,
+    "frage": "Natürliche oder juristische Person?",
+    "koerbe": [
+     "natürliche Person",
+     "juristische Person"
+    ],
+    "begriffe": [
+     [
+      "Kfz-Meister Herr Wolff",
+      0
+     ],
+     [
+      "Azubi Jonas, 16 Jahre",
+      0
+     ],
+     [
+      "Rhein-Mobil GmbH",
+      1
+     ],
+     [
+      "Reifen Nord AG",
+      1
+     ],
+     [
+      "Taxi-Zentrale Köln eG",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a05",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Was ist eine juristische Person?",
+    "optionen": [
+     "Eine Personenvereinigung oder Vermögensmasse mit eigener Rechtsfähigkeit",
+     "Ein Mensch, der Jura studiert hat",
+     "Jeder Mensch ab 18 Jahren"
+    ],
+    "richtig": 0,
+    "erklaerung": "Juristische Personen sind vom Gesetz geschaffene Gebilde mit eigener Rechtsfähigkeit, z. B. GmbH, AG, e. V."
+   },
+   {
+    "id": "a06",
+    "typ": "wisch",
+    "kann": 2,
+    "aussage": "Eine OHG ist eine juristische Person.",
+    "wahr": false,
+    "erklaerung": "OHG, KG und GbR sind rechtsfähige Personengesellschaften, aber keine juristischen Personen."
+   },
+   {
+    "id": "a07",
+    "typ": "koerbe",
+    "kann": 3,
+    "frage": "Öffentliches oder privates Recht?",
+    "koerbe": [
+     "jur. Person öffentl. Recht",
+     "jur. Person privates Recht"
+    ],
+    "begriffe": [
+     [
+      "Stadt Köln",
+      0
+     ],
+     [
+      "IHK Köln",
+      0
+     ],
+     [
+      "AOK",
+      0
+     ],
+     [
+      "Rhein-Mobil GmbH",
+      1
+     ],
+     [
+      "Autofreunde Köln e. V.",
+      1
+     ],
+     [
+      "Taxi-Zentrale Köln eG",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a08",
+    "typ": "istdas",
+    "kann": 3,
+    "fall": "Die Stadt Köln bestellt 20 Sätze Kompletträder bei der Rhein-Mobil GmbH.",
+    "frage": "Wie handelt die Stadt?",
+    "optionen": [
+     "Als juristische Person des öffentlichen Rechts",
+     "Als juristische Person des privaten Rechts",
+     "Als natürliche Person, vertreten durch den Bürgermeister"
+    ],
+    "richtig": 0,
+    "erklaerung": "Die Stadt ist eine Körperschaft des öffentlichen Rechts und kann im eigenen Namen kaufen."
+   },
+   {
+    "id": "a09",
+    "typ": "blitz",
+    "kann": 3,
+    "frage": "Wodurch entstehen juristische Personen des öffentlichen Rechts?",
+    "antwort": "Durch Gesetz bzw. staatlichen Hoheitsakt (z. B. Gemeinden, Kammern, Krankenkassen).",
+    "kontrolle": {
+     "frage": "Wodurch entsteht dagegen eine GmbH?",
+     "optionen": [
+      "Durch Eintragung ins Handelsregister",
+      "Durch Gesetz",
+      "Durch Geburt"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "a10",
+    "typ": "wahl",
+    "kann": 4,
+    "frage": "Was bedeutet Rechtsfähigkeit?",
+    "optionen": [
+     "Träger von Rechten und Pflichten sein können",
+     "Verträge selbstständig wirksam schließen können",
+     "Für Schäden haften müssen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Rechtsfähig ist, wer Rechte und Pflichten haben kann, z. B. erben oder Eigentümer sein."
+   },
+   {
+    "id": "a11",
+    "typ": "luecke",
+    "kann": 4,
+    "text": "Die Rechtsfähigkeit eines Menschen beginnt mit der Vollendung der {Geburt}.",
+    "ablenker": [
+     "Volljährigkeit",
+     "Schulpflicht",
+     "Zeugung"
+    ],
+    "erklaerung": "§ 1 BGB: Schon ein Baby ist rechtsfähig und kann z. B. erben."
+   },
+   {
+    "id": "a12",
+    "typ": "paare",
+    "kann": 4,
+    "frage": "Wann beginnt die Rechtsfähigkeit?",
+    "paare": [
+     [
+      "Mensch",
+      "mit Vollendung der Geburt"
+     ],
+     [
+      "GmbH",
+      "mit Eintragung ins Handelsregister"
+     ],
+     [
+      "eingetragener Verein",
+      "mit Eintragung ins Vereinsregister"
+     ],
+     [
+      "Stadt",
+      "durch Gesetz"
+     ]
+    ]
+   },
+   {
+    "id": "a13",
+    "typ": "wahl",
+    "kann": 5,
+    "frage": "Was bedeutet Geschäftsfähigkeit?",
+    "optionen": [
+     "Rechtsgeschäfte selbst wirksam abschließen können",
+     "Träger von Rechten und Pflichten sein",
+     "Ein Gewerbe anmelden dürfen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Geschäftsfähig ist, wer selbst wirksame Willenserklärungen abgeben kann."
+   },
+   {
+    "id": "a14",
+    "typ": "warum",
+    "kann": 5,
+    "frage": "Ist ein Neugeborenes, das ein Auto erbt, Eigentümer?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Es ist rechtsfähig, Geschäftsfähigkeit braucht man zum Erben nicht",
+     "Es ist voll geschäftsfähig",
+     "Die Eltern werden Eigentümer"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Erben setzt nur Rechtsfähigkeit voraus, die mit der Geburt beginnt."
+   },
+   {
+    "id": "a15",
+    "typ": "wisch",
+    "kann": 5,
+    "aussage": "Jeder geschäftsfähige Mensch ist auch rechtsfähig.",
+    "wahr": true,
+    "erklaerung": "Rechtsfähigkeit hat jeder Mensch ab Geburt, Geschäftsfähigkeit kommt erst mit dem Alter dazu."
+   },
+   {
+    "id": "a16",
+    "typ": "paare",
+    "kann": 6,
+    "frage": "Ordne die Stufen der Geschäftsfähigkeit zu.",
+    "paare": [
+     [
+      "0 bis 6 Jahre",
+      "geschäftsunfähig"
+     ],
+     [
+      "7 bis 17 Jahre",
+      "beschränkt geschäftsfähig"
+     ],
+     [
+      "ab 18 Jahre",
+      "voll geschäftsfähig"
+     ]
+    ]
+   },
+   {
+    "id": "a17",
+    "typ": "folge",
+    "kann": 6,
+    "fall": "Jonas (16) kauft ohne Wissen der Eltern einen Motorroller für 1.400 € auf Raten.",
+    "frage": "Wie ist die Rechtslage?",
+    "optionen": [
+     "Schwebend unwirksam bis zur Genehmigung der Eltern",
+     "Nichtig, weil Jonas geschäftsunfähig ist",
+     "Wirksam, weil er vom Taschengeld zahlt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ratenkäufe fallen nicht unter den Taschengeldparagrafen (§ 110), also gilt § 108."
+   },
+   {
+    "id": "a18",
+    "typ": "folge",
+    "kann": 6,
+    "fall": "Ein 6-jähriges Kind kauft im Autohaus-Shop ein Modellauto für 25 €.",
+    "frage": "Wie ist die Rechtslage?",
+    "optionen": [
+     "Der Vertrag ist nichtig",
+     "Der Vertrag ist schwebend unwirksam",
+     "Der Vertrag ist wirksam (Taschengeld)"
+    ],
+    "richtig": 0,
+    "erklaerung": "Kinder unter 7 sind geschäftsunfähig, ihre Willenserklärung ist nichtig (§ 105)."
+   },
+   {
+    "id": "a19",
+    "typ": "folge",
+    "kann": 6,
+    "fall": "Mia (15) kauft von ihrem Taschengeld eine Handyhalterung für 15 € und zahlt sofort bar.",
+    "frage": "Wie ist die Rechtslage?",
+    "optionen": [
+     "Wirksam nach dem Taschengeldparagrafen",
+     "Schwebend unwirksam",
+     "Nichtig"
+    ],
+    "richtig": 0,
+    "erklaerung": "§ 110: Mit eigenen Mitteln sofort voll bezahlt, ist der Vertrag wirksam."
+   },
+   {
+    "id": "a20",
+    "typ": "ausreisser",
+    "kann": 6,
+    "frage": "Was passt nicht? Ausnahmen, in denen Minderjährige allein wirksam handeln:",
+    "begriffe": [
+     "Kauf auf Raten",
+     "Taschengeld, sofort bezahlt",
+     "Geschenk ohne Nachteile annehmen",
+     "Geschäfte im erlaubten Arbeitsverhältnis"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ratenkäufe sind keine Ausnahme, alle anderen sind gesetzliche Ausnahmen (§§ 107, 110, 113)."
+   },
+   {
+    "id": "a21",
+    "typ": "wahl",
+    "kann": 7,
+    "frage": "Welche rechtliche Bedeutung hat eine Anfrage?",
+    "optionen": [
+     "Sie ist rechtlich unverbindlich",
+     "Sie ist ein verbindlicher Antrag",
+     "Sie verpflichtet zum Angebot"
+    ],
+    "richtig": 0,
+    "erklaerung": "Eine Anfrage dient der Information und verpflichtet niemanden – egal ob schriftlich oder mündlich."
+   },
+   {
+    "id": "a22",
+    "typ": "koerbe",
+    "kann": 7,
+    "frage": "Allgemeine oder bestimmte Anfrage?",
+    "koerbe": [
+     "allgemeine Anfrage",
+     "bestimmte Anfrage"
+    ],
+    "begriffe": [
+     [
+      "Bitte um Katalog",
+      0
+     ],
+     [
+      "Bitte um Preisliste",
+      0
+     ],
+     [
+      "Bitte um Vertreterbesuch",
+      0
+     ],
+     [
+      "Preis für 80 Winterreifen 205/55 R16?",
+      1
+     ],
+     [
+      "Lieferzeit für 12 Sätze Kompletträder?",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a23",
+    "typ": "wisch",
+    "kann": 7,
+    "aussage": "Eine schriftliche Anfrage ist verbindlich.",
+    "wahr": false,
+    "erklaerung": "Jede Anfrage ist unverbindlich, auch per Brief oder E-Mail."
+   },
+   {
+    "id": "a24",
+    "typ": "wahl",
+    "kann": 8,
+    "frage": "Was ist ein Angebot rechtlich?",
+    "optionen": [
+     "Eine verbindliche Willenserklärung an eine bestimmte Person",
+     "Eine unverbindliche Aufforderung zum Kauf",
+     "Ein bereits geschlossener Vertrag"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein Angebot (Antrag) bindet den Anbieter (§ 145 BGB)."
+   },
+   {
+    "id": "a25",
+    "typ": "ausreisser",
+    "kann": 8,
+    "frage": "Was passt nicht? Die Bindung an ein Angebot erlischt bei …",
+    "begriffe": [
+     "Eingang einer Anfrage",
+     "Ablehnung durch den Kunden",
+     "verspäteter Bestellung",
+     "Bestellung mit Änderungen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Verspätete oder geänderte Annahme gilt als neuer Antrag (§ 150), eine Anfrage hat damit nichts zu tun."
+   },
+   {
+    "id": "a26",
+    "typ": "folge",
+    "kann": 8,
+    "fall": "Die Rhein-Mobil GmbH schickt ein Angebot per Brief, will es aber am nächsten Tag zurückziehen.",
+    "frage": "Wie gelingt der Widerruf?",
+    "optionen": [
+     "Er muss vor oder mit dem Angebot zugehen",
+     "Er ist jederzeit bis zur Bestellung möglich",
+     "Er ist nur schriftlich möglich"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein Widerruf wirkt nur, wenn er spätestens gleichzeitig mit dem Angebot zugeht (§ 130), z. B. per Anruf oder E-Mail."
+   },
+   {
+    "id": "a27",
+    "typ": "blitz",
+    "kann": 8,
+    "frage": "Welche Angaben muss ein Angebot mindestens enthalten?",
+    "antwort": "Art der Ware, Menge und Preis.",
+    "kontrolle": {
+     "frage": "Was gilt, wenn die Lieferzeit fehlt?",
+     "optionen": [
+      "Lieferung sofort",
+      "Lieferung nach 14 Tagen",
+      "Kein Angebot"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "a28",
+    "typ": "wahl",
+    "kann": 9,
+    "frage": "Ein Prospekt „Winterräder ab 499 €“ ist …",
+    "optionen": [
+     "eine Anpreisung",
+     "ein Angebot",
+     "eine Annahme"
+    ],
+    "richtig": 0,
+    "erklaerung": "Anpreisungen richten sich an die Allgemeinheit und sind nur eine Aufforderung, ein Angebot abzugeben."
+   },
+   {
+    "id": "a29",
+    "typ": "koerbe",
+    "kann": 9,
+    "frage": "Angebot oder Anpreisung?",
+    "koerbe": [
+     "Angebot",
+     "Anpreisung"
+    ],
+    "begriffe": [
+     [
+      "Verkäufer: „Diesen Satz verkaufe ich Ihnen für 560 €.“",
+      0
+     ],
+     [
+      "Brief an die Taxi-Zentrale mit Preis",
+      0
+     ],
+     [
+      "Schaufenster mit Preisschild",
+      1
+     ],
+     [
+      "Online-Shop",
+      1
+     ],
+     [
+      "Zeitungsanzeige",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a30",
+    "typ": "warum",
+    "kann": 9,
+    "frage": "Ist die Ware im Schaufenster ein Angebot?",
+    "optionen": [
+     "Nein",
+     "Ja"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Sonst müsste der Händler an beliebig viele Kunden verkaufen",
+     "Preisschilder sind immer unverbindlich",
+     "Nur schriftliche Angebote binden"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Der Händler will nicht an unbegrenzt viele Personen gebunden sein, deshalb nur Anpreisung."
+   },
+   {
+    "id": "a31",
+    "typ": "folge",
+    "kann": 9,
+    "fall": "Im Shop nimmt ein Kunde ein T-Shirt aus dem Regal: „Ich nehme das für 19,95 €.“",
+    "frage": "Was ist diese Aussage?",
+    "optionen": [
+     "Antrag",
+     "Annahme",
+     "Keine Willenserklärung"
+    ],
+    "richtig": 0,
+    "erklaerung": "Das Regal ist nur Anpreisung, daher macht erst der Kunde den Antrag – die Kasse nimmt an."
+   },
+   {
+    "id": "a32",
+    "typ": "paare",
+    "kann": 10,
+    "frage": "Wie lange gilt ein Angebot ohne Frist?",
+    "paare": [
+     [
+      "unter Anwesenden",
+      "nur sofort"
+     ],
+     [
+      "am Telefon",
+      "bis Ende des Gesprächs"
+     ],
+     [
+      "per Brief",
+      "solange Antwort üblich (ca. 1 Woche)"
+     ],
+     [
+      "mit Frist",
+      "bis Fristende"
+     ]
+    ]
+   },
+   {
+    "id": "a33",
+    "typ": "folge",
+    "kann": 10,
+    "fall": "Ein Lieferer macht am Telefon ein Angebot über 100 Flaschen Kühlerfrostschutz. Über eine Frist wird nicht gesprochen.",
+    "frage": "Wie lange ist er gebunden?",
+    "optionen": [
+     "Bis zum Ende des Telefonats",
+     "24 Stunden",
+     "2 Wochen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Telefonische Angebote gelten wie unter Anwesenden nur sofort (§ 147 Abs. 1)."
+   },
+   {
+    "id": "a34",
+    "typ": "wahl",
+    "kann": 10,
+    "frage": "Angebot per Brief ohne Frist: Wie lange besteht die Bindung?",
+    "optionen": [
+     "Solange unter regelmäßigen Umständen Antwort zu erwarten ist",
+     "Genau 14 Tage ab Briefdatum",
+     "Bis der Anbieter widerruft"
+    ],
+    "richtig": 0,
+    "erklaerung": "§ 147 Abs. 2 BGB: Postlaufzeit hin und zurück plus Überlegungszeit."
+   },
+   {
+    "id": "a35",
+    "typ": "paare",
+    "kann": 11,
+    "frage": "Ordne die Freizeichnungsklausel ihrer Bedeutung zu.",
+    "paare": [
+     [
+      "Solange der Vorrat reicht",
+      "Menge unverbindlich"
+     ],
+     [
+      "Preise freibleibend",
+      "Preis unverbindlich"
+     ],
+     [
+      "Lieferzeit freibleibend",
+      "Lieferzeit unverbindlich"
+     ],
+     [
+      "Unverbindlich / freibleibend",
+      "ganzes Angebot unverbindlich"
+     ]
+    ]
+   },
+   {
+    "id": "a36",
+    "typ": "wahl",
+    "kann": 11,
+    "frage": "Wozu dienen Freizeichnungsklauseln?",
+    "optionen": [
+     "Sie schränken die Bindung an das Angebot ein",
+     "Sie verlängern die Annahmefrist",
+     "Sie machen eine Anfrage verbindlich"
+    ],
+    "richtig": 0,
+    "erklaerung": "Mit Freizeichnungsklauseln schließt der Anbieter die Bindung ganz oder teilweise aus."
+   },
+   {
+    "id": "a37",
+    "typ": "folge",
+    "kann": 11,
+    "fall": "Die Rhein-Mobil GmbH macht ein „freibleibendes“ Angebot. Die Taxi-Zentrale bestellt darauf.",
+    "frage": "Was ist die Bestellung?",
+    "optionen": [
+     "Ein Antrag",
+     "Eine Annahme",
+     "Eine Anfrage"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein freibleibendes Angebot bindet nicht, deshalb ist erst die Bestellung der Antrag."
+   },
+   {
+    "id": "a38",
+    "typ": "koerbe",
+    "kann": 12,
+    "frage": "Einseitiges oder zweiseitiges Rechtsgeschäft?",
+    "koerbe": [
+     "einseitig",
+     "zweiseitig (Vertrag)"
+    ],
+    "begriffe": [
+     [
+      "Kündigung",
+      0
+     ],
+     [
+      "Testament",
+      0
+     ],
+     [
+      "Mahnung",
+      0
+     ],
+     [
+      "Kaufvertrag",
+      1
+     ],
+     [
+      "Mietvertrag",
+      1
+     ],
+     [
+      "Schenkung",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a39",
+    "typ": "wahl",
+    "kann": 12,
+    "frage": "Die Rhein-Mobil GmbH kündigt den Mietvertrag für ein Außenlager. Das ist …",
+    "optionen": [
+     "einseitig, empfangsbedürftig",
+     "einseitig, nicht empfangsbedürftig",
+     "zweiseitig, einseitig verpflichtend"
+    ],
+    "richtig": 0,
+    "erklaerung": "Eine Kündigung wird erst wirksam, wenn sie dem Vermieter zugeht."
+   },
+   {
+    "id": "a40",
+    "typ": "paare",
+    "kann": 12,
+    "frage": "Ordne das Beispiel der Art des Rechtsgeschäfts zu.",
+    "paare": [
+     [
+      "Testament",
+      "einseitig, nicht empfangsbedürftig"
+     ],
+     [
+      "Kündigung",
+      "einseitig, empfangsbedürftig"
+     ],
+     [
+      "Schenkung",
+      "zweiseitig, einseitig verpflichtend"
+     ],
+     [
+      "Kaufvertrag",
+      "zweiseitig, zweiseitig verpflichtend"
+     ]
+    ]
+   },
+   {
+    "id": "a41",
+    "typ": "istdas",
+    "kann": 12,
+    "fall": "Die Stadt Köln bestellt 20 Sätze Kompletträder, die Rhein-Mobil GmbH bestätigt die Bestellung.",
+    "frage": "Welche Art von Rechtsgeschäft ist das?",
+    "optionen": [
+     "Zweiseitig, zweiseitig verpflichtend",
+     "Zweiseitig, einseitig verpflichtend",
+     "Einseitig, empfangsbedürftig"
+    ],
+    "richtig": 0,
+    "erklaerung": "Beim Kaufvertrag haben beide Seiten Pflichten: liefern und zahlen."
+   },
+   {
+    "id": "a42",
+    "typ": "reihenfolge",
+    "kann": 13,
+    "frage": "Bringe den Ablauf in die richtige Reihenfolge.",
+    "schritte": [
+     "Anfrage des Kunden",
+     "Freibleibendes Angebot",
+     "Bestellung (Antrag)",
+     "Auftragsbestätigung (Annahme) – Kaufvertrag",
+     "Lieferung und Zahlung"
+    ]
+   },
+   {
+    "id": "a43",
+    "typ": "folge",
+    "kann": 13,
+    "fall": "01.02. Anfrage, 03.02. freibleibendes Angebot, 04.02. Bestellung, 05.02. Auftragsbestätigung, 10.02. Lieferung.",
+    "frage": "Wann ist der Kaufvertrag zustande gekommen?",
+    "optionen": [
+     "05.02.",
+     "04.02.",
+     "10.02."
+    ],
+    "richtig": 0,
+    "erklaerung": "Freibleibendes Angebot = keine Bindung, also Bestellung = Antrag und Auftragsbestätigung = Annahme."
+   },
+   {
+    "id": "a44",
+    "typ": "folge",
+    "kann": 13,
+    "fall": "Ein verbindliches Angebot geht am 03.02. ein, die Taxi-Zentrale bestellt am 04.02. zu genau diesen Bedingungen.",
+    "frage": "Wann ist der Kaufvertrag zustande gekommen?",
+    "optionen": [
+     "04.02.",
+     "03.02.",
+     "Erst mit der Auftragsbestätigung"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei verbindlichem Angebot ist die Bestellung schon die Annahme."
+   },
+   {
+    "id": "a45",
+    "typ": "luecke",
+    "kann": 13,
+    "text": "Ein Kaufvertrag kommt durch zwei übereinstimmende {Willenserklärungen} zustande: Antrag und Annahme.",
+    "ablenker": [
+     "Unterschriften",
+     "Zahlungen",
+     "Anfragen"
+    ],
+    "erklaerung": "Der Kaufvertrag braucht Antrag und Annahme mit gleichem Inhalt."
+   },
+   {
+    "id": "a46",
+    "typ": "wisch",
+    "kann": 13,
+    "aussage": "Schweigen auf ein Angebot gilt unter Privatleuten als Annahme.",
+    "wahr": false,
+    "erklaerung": "Schweigen ist grundsätzlich keine Willenserklärung, also keine Annahme."
+   },
+   {
+    "id": "a47",
+    "typ": "koerbe",
+    "kann": 14,
+    "frage": "Verpflichtungs- oder Erfüllungsgeschäft?",
+    "koerbe": [
+     "Verpflichtungsgeschäft",
+     "Erfüllungsgeschäft"
+    ],
+    "begriffe": [
+     [
+      "Bestellung und Auftragsbestätigung",
+      0
+     ],
+     [
+      "Einigung über Preis und Liefertermin",
+      0
+     ],
+     [
+      "Übergabe und Übereignung der Räder",
+      1
+     ],
+     [
+      "Bezahlung des Kaufpreises",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a48",
+    "typ": "wahl",
+    "kann": 14,
+    "frage": "Was geschieht beim Verpflichtungsgeschäft?",
+    "optionen": [
+     "Es entstehen Pflichten durch den Vertragsschluss",
+     "Das Eigentum geht über",
+     "Die Ware wird übergeben"
+    ],
+    "richtig": 0,
+    "erklaerung": "Der Kaufvertrag verpflichtet nur – erfüllt wird erst danach."
+   },
+   {
+    "id": "a49",
+    "typ": "warum",
+    "kann": 14,
+    "frage": "Wird der Käufer schon mit Abschluss des Kaufvertrags Eigentümer?",
+    "optionen": [
+     "Nein",
+     "Ja"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Eigentum geht erst mit Einigung und Übergabe über (Erfüllungsgeschäft)",
+     "Eigentum geht erst mit der Rechnung über",
+     "Der Kaufvertrag überträgt sofort das Eigentum"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Trennungsprinzip: Verpflichtung (§ 433) und Erfüllung (§ 929) sind getrennte Geschäfte."
+   },
+   {
+    "id": "a50",
+    "typ": "koerbe",
+    "kann": 15,
+    "frage": "Pflicht des Verkäufers oder des Käufers?",
+    "koerbe": [
+     "Verkäufer",
+     "Käufer"
+    ],
+    "begriffe": [
+     [
+      "Ware übergeben",
+      0
+     ],
+     [
+      "Eigentum verschaffen",
+      0
+     ],
+     [
+      "Frei von Sach- und Rechtsmängeln liefern",
+      0
+     ],
+     [
+      "Kaufpreis zahlen",
+      1
+     ],
+     [
+      "Ware abnehmen",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a51",
+    "typ": "ausreisser",
+    "kann": 15,
+    "frage": "Was passt nicht? Pflichten des Verkäufers (§ 433 BGB):",
+    "begriffe": [
+     "Kaufpreis annehmen",
+     "Ware übergeben",
+     "Eigentum verschaffen",
+     "mangelfrei liefern"
+    ],
+    "richtig": 0,
+    "erklaerung": "Die „Annahme des Kaufpreises“ ist keine gesetzliche Pflicht des Verkäufers."
+   },
+   {
+    "id": "a52",
+    "typ": "blitz",
+    "kann": 15,
+    "frage": "Nenne die drei Pflichten des Verkäufers.",
+    "antwort": "Ware übergeben, Eigentum verschaffen, frei von Sach- und Rechtsmängeln liefern.",
+    "kontrolle": {
+     "frage": "Welche gehört NICHT dazu?",
+     "optionen": [
+      "Ware abnehmen",
+      "Eigentum verschaffen",
+      "Ware übergeben"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "a53",
+    "typ": "wahl",
+    "kann": 16,
+    "frage": "Welche zwei Pflichten hat der Käufer?",
+    "optionen": [
+     "Kaufpreis zahlen und Ware abnehmen",
+     "Ware annehmen und Eigentum verschaffen",
+     "Ware prüfen und versichern"
+    ],
+    "richtig": 0,
+    "erklaerung": "§ 433 Abs. 2 BGB: zahlen und abnehmen."
+   },
+   {
+    "id": "a54",
+    "typ": "luecke",
+    "kann": 16,
+    "text": "Der Käufer muss den Kaufpreis zahlen und die Ware {abnehmen}.",
+    "ablenker": [
+     "annehmen",
+     "verpacken",
+     "versichern"
+    ],
+    "erklaerung": "Im Gesetz steht „abnehmen“, nicht „annehmen“."
+   },
+   {
+    "id": "a55",
+    "typ": "wisch",
+    "kann": 16,
+    "aussage": "Der Käufer muss die Ware mangelfrei übergeben.",
+    "wahr": false,
+    "erklaerung": "Mangelfrei übergeben muss der Verkäufer, der Käufer zahlt und nimmt ab."
+   },
+   {
+    "id": "a56",
+    "typ": "paare",
+    "kann": 17,
+    "frage": "Nichtig oder anfechtbar?",
+    "paare": [
+     [
+      "nichtig",
+      "von Anfang an unwirksam"
+     ],
+     [
+      "anfechtbar",
+      "gültig, bis angefochten wird"
+     ],
+     [
+      "schwebend unwirksam",
+      "wartet auf Genehmigung"
+     ]
+    ]
+   },
+   {
+    "id": "a57",
+    "typ": "koerbe",
+    "kann": 17,
+    "frage": "Nichtig oder anfechtbar?",
+    "koerbe": [
+     "nichtig",
+     "anfechtbar"
+    ],
+    "begriffe": [
+     [
+      "6-Jähriger kauft Modellauto",
+      0
+     ],
+     [
+      "Scherz: „Den Porsche gebe ich dir für 1 €.“",
+      0
+     ],
+     [
+      "Unfallschaden bewusst verschwiegen",
+      1
+     ],
+     [
+      "100 statt 10 Ölfilter vertippt",
+      1
+     ],
+     [
+      "Grundstückskauf nur per Handschlag",
+      0
+     ]
+    ]
+   },
+   {
+    "id": "a58",
+    "typ": "folge",
+    "kann": 17,
+    "fall": "Ein Kunde kauft Winterreifen, weil er viel Schnee erwartet. Der Winter bleibt mild.",
+    "frage": "Wie ist der Kaufvertrag?",
+    "optionen": [
+     "Voll wirksam, nicht anfechtbar",
+     "Anfechtbar wegen Irrtums",
+     "Nichtig"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein Irrtum über den Beweggrund (Motivirrtum) berechtigt nicht zur Anfechtung."
+   },
+   {
+    "id": "a59",
+    "typ": "warum",
+    "kann": 17,
+    "frage": "Ist ein anfechtbares Geschäft zunächst wirksam?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Es wird erst durch die Anfechtung rückwirkend nichtig (§ 142)",
+     "Es ist immer von Anfang an nichtig",
+     "Es gilt nur für 2 Wochen"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Wer nicht anficht, bleibt an den Vertrag gebunden."
+   },
+   {
+    "id": "a60",
+    "typ": "ausreisser",
+    "kann": 18,
+    "frage": "Was passt nicht? Gründe für Nichtigkeit:",
+    "begriffe": [
+     "Arglistige Täuschung",
+     "Geschäftsunfähigkeit",
+     "Scherzgeschäft",
+     "Formmangel"
+    ],
+    "richtig": 0,
+    "erklaerung": "Arglistige Täuschung macht ein Geschäft nur anfechtbar (§ 123)."
+   },
+   {
+    "id": "a61",
+    "typ": "paare",
+    "kann": 18,
+    "frage": "Ordne den Nichtigkeitsgrund zu.",
+    "paare": [
+     [
+      "Scheingeschäft",
+      "§ 117 – nur zum Schein, z. B. Preis im Vertrag zu niedrig"
+     ],
+     [
+      "Scherzgeschäft",
+      "§ 118 – erkennbar nicht ernst gemeint"
+     ],
+     [
+      "Formmangel",
+      "§ 125 – vorgeschriebene Form fehlt"
+     ],
+     [
+      "Wucher",
+      "§ 138 – sittenwidrig, Notlage ausgenutzt"
+     ]
+    ]
+   },
+   {
+    "id": "a62",
+    "typ": "istdas",
+    "kann": 18,
+    "fall": "Ein Kunde kauft in einer Hinterhof-Werkstatt Drogen, die dort „nebenbei“ verkauft werden.",
+    "frage": "Welcher Nichtigkeitsgrund liegt vor?",
+    "optionen": [
+     "Verstoß gegen ein gesetzliches Verbot",
+     "Sittenwidrigkeit (Wucher)",
+     "Scheingeschäft"
+    ],
+    "richtig": 0,
+    "erklaerung": "Verträge gegen ein gesetzliches Verbot sind nichtig (§ 134 BGB)."
+   },
+   {
+    "id": "a63",
+    "typ": "wisch",
+    "kann": 18,
+    "aussage": "Ein Vertrag mit einem Betrunkenen kann nichtig sein.",
+    "wahr": true,
+    "erklaerung": "Bei vorübergehender Störung der Geistestätigkeit ist die Willenserklärung nichtig (§ 105 Abs. 2)."
+   },
+   {
+    "id": "a64",
+    "typ": "paare",
+    "kann": 19,
+    "frage": "Ordne den Anfechtungsgrund zu.",
+    "paare": [
+     [
+      "Erklärungsirrtum",
+      "versprochen, verschrieben"
+     ],
+     [
+      "Inhaltsirrtum",
+      "falsche Bedeutung (1 Gros = 12?)"
+     ],
+     [
+      "Eigenschaftsirrtum",
+      "echter Diamant als Modeschmuck"
+     ],
+     [
+      "Übermittlungsirrtum",
+      "Bote gibt falsch weiter"
+     ]
+    ]
+   },
+   {
+    "id": "a65",
+    "typ": "folge",
+    "kann": 19,
+    "fall": "Ein Kunde entdeckt, dass der Verkäufer einen Unfallschaden bewusst verschwiegen hat.",
+    "frage": "Bis wann muss er anfechten?",
+    "optionen": [
+     "Innerhalb eines Jahres ab Entdeckung",
+     "Unverzüglich",
+     "Innerhalb von 2 Wochen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei arglistiger Täuschung gilt 1 Jahr ab Entdeckung (§ 124), höchstens 10 Jahre."
+   },
+   {
+    "id": "a66",
+    "typ": "istdas",
+    "kann": 19,
+    "fall": "Eine Mitarbeiterin bestellt 100.000 statt 10.000 Blatt Papier, weil sie sich vertippt.",
+    "frage": "Welcher Fall liegt vor?",
+    "optionen": [
+     "Erklärungsirrtum – anfechtbar",
+     "Nichtig wegen Irrtums",
+     "Motivirrtum – nicht anfechtbar"
+    ],
+    "richtig": 0,
+    "erklaerung": "Verschreiben ist ein Erklärungsirrtum, die Anfechtung muss unverzüglich erfolgen."
+   },
+   {
+    "id": "a67",
+    "typ": "blitz",
+    "kann": 19,
+    "frage": "Welche Frist gilt bei Anfechtung wegen Irrtums?",
+    "antwort": "Unverzüglich, also ohne schuldhaftes Zögern (§ 121), höchstens 10 Jahre.",
+    "kontrolle": {
+     "frage": "Und bei Täuschung oder Drohung?",
+     "optionen": [
+      "1 Jahr ab Entdeckung",
+      "Unverzüglich",
+      "3 Jahre"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "a68",
+    "typ": "istdas",
+    "kann": 19,
+    "fall": "Der Azubi soll telefonisch 20 Reifen bestellen und sagt dem Lieferer versehentlich 200.",
+    "frage": "Welcher Anfechtungsgrund liegt für die Rhein-Mobil GmbH vor?",
+    "optionen": [
+     "Übermittlungsirrtum",
+     "Inhaltsirrtum",
+     "Arglistige Täuschung"
+    ],
+    "richtig": 0,
+    "erklaerung": "Der Azubi ist hier Bote und gibt die Erklärung falsch weiter (§ 120)."
+   },
+   {
+    "id": "a69",
+    "typ": "wahl",
+    "kann": 20,
+    "frage": "Was ist eine Bestellung rechtlich?",
+    "optionen": [
+     "Eine Willenserklärung des Käufers: Annahme oder Antrag",
+     "Immer eine unverbindliche Anfrage",
+     "Immer schon der Kaufvertrag"
+    ],
+    "richtig": 0,
+    "erklaerung": "Folgt sie einem verbindlichen Angebot, ist sie Annahme, sonst Antrag."
+   },
+   {
+    "id": "a70",
+    "typ": "koerbe",
+    "kann": 20,
+    "frage": "Ist die Bestellung Annahme oder Antrag?",
+    "koerbe": [
+     "Annahme (Kaufvertrag)",
+     "Antrag"
+    ],
+    "begriffe": [
+     [
+      "rechtzeitig, auf verbindliches Angebot",
+      0
+     ],
+     [
+      "ohne vorheriges Angebot",
+      1
+     ],
+     [
+      "auf freibleibendes Angebot",
+      1
+     ],
+     [
+      "zu spät eingegangen",
+      1
+     ],
+     [
+      "mit geändertem Preis",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a71",
+    "typ": "warum",
+    "kann": 20,
+    "frage": "Warum lässt man einen Kunden die Bestellung unterschreiben?",
+    "optionen": [
+     "Zur Beweissicherung",
+     "Weil sie sonst ungültig ist"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Die Unterschrift erhöht die Beweiskraft bei Streit",
+     "Das Gesetz schreibt sie vor",
+     "Der Kunde verzichtet damit auf Reklamationen"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Bestellungen sind formfrei, die Unterschrift dient nur dem Beweis."
+   },
+   {
+    "id": "a72",
+    "typ": "paare",
+    "kann": 21,
+    "frage": "Ordne die Teile der Vertragsfreiheit zu.",
+    "paare": [
+     [
+      "Abschlussfreiheit",
+      "ob und mit wem"
+     ],
+     [
+      "Inhaltsfreiheit",
+      "was vereinbart wird"
+     ],
+     [
+      "Formfreiheit",
+      "in welcher Form"
+     ]
+    ]
+   },
+   {
+    "id": "a73",
+    "typ": "wahl",
+    "kann": 21,
+    "frage": "Was bedeutet Abschlussfreiheit?",
+    "optionen": [
+     "Jeder entscheidet selbst, ob und mit wem er einen Vertrag schließt",
+     "Verträge dürfen jeden Inhalt haben",
+     "Verträge brauchen keine Form"
+    ],
+    "richtig": 0,
+    "erklaerung": "Die Abschlussfreiheit ist ein Teil der Vertragsfreiheit."
+   },
+   {
+    "id": "a74",
+    "typ": "wisch",
+    "kann": 21,
+    "aussage": "Die meisten Verträge können formfrei, also auch mündlich geschlossen werden.",
+    "wahr": true,
+    "erklaerung": "Grundsatz der Formfreiheit: Nur wenige Verträge brauchen eine bestimmte Form."
+   },
+   {
+    "id": "a75",
+    "typ": "ausreisser",
+    "kann": 22,
+    "frage": "Was passt nicht? Einschränkungen der Vertragsfreiheit:",
+    "begriffe": [
+     "Taschengeldparagraf",
+     "Gesetzliche Formvorschriften",
+     "Verbot sittenwidriger Verträge",
+     "AGB-Recht"
+    ],
+    "richtig": 0,
+    "erklaerung": "Der Taschengeldparagraf erweitert die Möglichkeiten von Minderjährigen, er schränkt nichts ein."
+   },
+   {
+    "id": "a76",
+    "typ": "istdas",
+    "kann": 22,
+    "fall": "Ein Stromversorger muss jeden Haushalt in seinem Gebiet beliefern.",
+    "frage": "Welche Einschränkung ist das?",
+    "optionen": [
+     "Abschlusszwang (Kontrahierungszwang)",
+     "Formzwang",
+     "Sittenwidrigkeit"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei Grundversorgern ist die Abschlussfreiheit eingeschränkt."
+   },
+   {
+    "id": "a77",
+    "typ": "blitz",
+    "kann": 22,
+    "frage": "Nenne drei Einschränkungen der Vertragsfreiheit.",
+    "antwort": "Z. B. Formvorschriften, gesetzliche Verbote, Sittenwidrigkeit, Abschlusszwang, AGB-Recht, Verbraucherschutz.",
+    "kontrolle": {
+     "frage": "Welche Einschränkung betrifft die Form?",
+     "optionen": [
+      "Notarielle Beurkundung beim Grundstückskauf",
+      "Abschlusszwang der Bahn",
+      "Verbot von Wucher"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "a78",
+    "typ": "paare",
+    "kann": 23,
+    "frage": "Ordne die Formvorschrift zu.",
+    "paare": [
+     [
+      "Schriftform",
+      "eigenhändige Unterschrift"
+     ],
+     [
+      "öffentliche Beglaubigung",
+      "Notar bestätigt die Echtheit der Unterschrift"
+     ],
+     [
+      "notarielle Beurkundung",
+      "Notar beurkundet den ganzen Inhalt"
+     ]
+    ]
+   },
+   {
+    "id": "a79",
+    "typ": "folge",
+    "kann": 23,
+    "fall": "Die Rhein-Mobil GmbH kauft ein Grundstück für ein neues Reifenlager.",
+    "frage": "Welche Form ist vorgeschrieben?",
+    "optionen": [
+     "Notarielle Beurkundung",
+     "Öffentliche Beglaubigung",
+     "Schriftform"
+    ],
+    "richtig": 0,
+    "erklaerung": "§ 311b BGB: Grundstückskaufverträge müssen notariell beurkundet werden."
+   },
+   {
+    "id": "a80",
+    "typ": "koerbe",
+    "kann": 23,
+    "frage": "Welche Form ist vorgeschrieben?",
+    "koerbe": [
+     "Schriftform",
+     "notarielle Beurkundung"
+    ],
+    "begriffe": [
+     [
+      "Kündigung eines Arbeitsvertrags",
+      0
+     ],
+     [
+      "Bürgschaft eines Privatmanns",
+      0
+     ],
+     [
+      "Grundstückskauf",
+      1
+     ],
+     [
+      "Schenkungsversprechen",
+      1
+     ],
+     [
+      "Gründung einer GmbH",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a81",
+    "typ": "wisch",
+    "kann": 23,
+    "aussage": "Bei der öffentlichen Beglaubigung prüft der Notar den Inhalt des Vertrags.",
+    "wahr": false,
+    "erklaerung": "Der Notar bestätigt nur die Echtheit der Unterschrift, den Inhalt beurkundet er nicht."
+   },
+   {
+    "id": "a82",
+    "typ": "wahl",
+    "kann": 24,
+    "frage": "Was sind AGB?",
+    "optionen": [
+     "Für viele Verträge vorformulierte Vertragsbedingungen",
+     "Gesetze aus dem BGB",
+     "Individuelle Absprachen im Einzelfall"
+    ],
+    "richtig": 0,
+    "erklaerung": "AGB stellt eine Partei (Verwender) für viele Verträge im Voraus auf (§ 305 BGB)."
+   },
+   {
+    "id": "a83",
+    "typ": "wahl",
+    "kann": 24,
+    "frage": "Welche Aussage zu AGB ist richtig?",
+    "optionen": [
+     "Individuelle Vereinbarungen haben Vorrang vor den AGB",
+     "AGB haben immer Vorrang vor Absprachen",
+     "AGB gelten nur mit Unterschrift"
+    ],
+    "richtig": 0,
+    "erklaerung": "§ 305b BGB: Was persönlich vereinbart wurde, geht den AGB vor."
+   },
+   {
+    "id": "a84",
+    "typ": "ausreisser",
+    "kann": 24,
+    "frage": "Was passt nicht? AGB werden Vertragsbestandteil, wenn …",
+    "begriffe": [
+     "der Kunde sie vollständig gelesen hat",
+     "ausdrücklich auf sie hingewiesen wird",
+     "der Kunde sie zumutbar einsehen kann",
+     "der Kunde einverstanden ist"
+    ],
+    "richtig": 0,
+    "erklaerung": "Lesen muss der Kunde sie nicht, er muss nur die Möglichkeit dazu haben."
+   },
+   {
+    "id": "a85",
+    "typ": "wisch",
+    "kann": 24,
+    "aussage": "Überraschende Klauseln in AGB werden nicht Vertragsbestandteil.",
+    "wahr": true,
+    "erklaerung": "§ 305c BGB schützt vor Klauseln, mit denen niemand rechnen muss."
+   },
+   {
+    "id": "a86",
+    "typ": "ausreisser",
+    "kann": 25,
+    "frage": "Was passt nicht? Typische Inhalte von AGB:",
+    "begriffe": [
+     "Name des Kunden",
+     "Lieferbedingungen",
+     "Zahlungsbedingungen",
+     "Eigentumsvorbehalt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Persönliche Daten stehen im Einzelvertrag, AGB regeln allgemeine Bedingungen."
+   },
+   {
+    "id": "a87",
+    "typ": "blitz",
+    "kann": 25,
+    "frage": "Nenne vier typische Inhalte von AGB.",
+    "antwort": "Z. B. Liefer- und Zahlungsbedingungen, Eigentumsvorbehalt, Erfüllungsort, Gerichtsstand, Gewährleistung, Verpackungskosten.",
+    "kontrolle": {
+     "frage": "Was gehört in die AGB?",
+     "optionen": [
+      "Erfüllungsort und Gerichtsstand",
+      "Der Preis eines einzelnen Reifens",
+      "Die Telefonnummer des Kunden"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "a88",
+    "typ": "warum",
+    "kann": 26,
+    "frage": "Lohnen sich AGB für ein Autohaus?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Viele Verträge zu gleichen Bedingungen sparen Zeit und schaffen Sicherheit",
+     "Mit AGB muss man keine Gesetze mehr beachten",
+     "AGB ersetzen den Kaufvertrag"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "AGB rationalisieren den Massenverkehr und vereinheitlichen Verträge."
+   },
+   {
+    "id": "a89",
+    "typ": "koerbe",
+    "kann": 26,
+    "frage": "Vorteil oder Risiko von AGB?",
+    "koerbe": [
+     "Vorteil für den Verwender",
+     "Risiko für den Kunden"
+    ],
+    "begriffe": [
+     [
+      "Zeitersparnis bei vielen Verträgen",
+      0
+     ],
+     [
+      "einheitliche Bedingungen",
+      0
+     ],
+     [
+      "Rechtssicherheit",
+      0
+     ],
+     [
+      "Kleingedrucktes wird nicht gelesen",
+      1
+     ],
+     [
+      "Klauseln benachteiligen einseitig",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "a90",
+    "typ": "wisch",
+    "kann": 26,
+    "aussage": "Damit AGB den Kunden nicht unangemessen benachteiligen, regelt das BGB in §§ 305 ff. ihre Grenzen.",
+    "wahr": true,
+    "erklaerung": "Unwirksame Klauseln fallen weg, dann gilt das Gesetz (§ 306)."
+   },
+   {
+    "id": "a91",
+    "typ": "paare",
+    "kann": 27,
+    "frage": "Ordne die Ersatzteilart zu.",
+    "paare": [
+     [
+      "Originalersatzteil",
+      "vom Fahrzeughersteller oder nach seinen Vorgaben gefertigt"
+     ],
+     [
+      "qualitativ gleichwertig",
+      "andere Marke, aber gleiche Qualität wie das Original"
+     ],
+     [
+      "qualitativ unterschiedlich",
+      "geringere Qualität, z. B. Billignachbau"
+     ]
+    ]
+   },
+   {
+    "id": "a92",
+    "typ": "istdas",
+    "kann": 27,
+    "fall": "Eine Werkstatt baut Bremsbeläge eines freien Herstellers ein, die nachweislich die Qualität der Originalteile erreichen.",
+    "frage": "Welche Ersatzteilart ist das?",
+    "optionen": [
+     "Qualitativ gleichwertiges Ersatzteil",
+     "Originalersatzteil",
+     "Qualitativ unterschiedliches Ersatzteil"
+    ],
+    "richtig": 0,
+    "erklaerung": "Gleichwertig heißt: anderer Hersteller, aber mindestens gleiche Qualität."
+   },
+   {
+    "id": "a93",
+    "typ": "wisch",
+    "kann": 27,
+    "aussage": "Wer qualitativ gleichwertige Teile einbaut, verliert automatisch die Herstellergarantie.",
+    "wahr": false,
+    "erklaerung": "Nach der Kfz-GVO bleibt die Garantie bei Originalteilen und gleichwertigen Teilen erhalten."
+   },
+   {
+    "id": "a94",
+    "typ": "wahl",
+    "kann": 28,
+    "frage": "Warum unterscheidet man heute nicht mehr zwischen Original- und Identteilen?",
+    "optionen": [
+     "Identteile laufen vom gleichen Band und gelten als Originalteile",
+     "Identteile sind verboten",
+     "Originalteile gibt es nicht mehr"
+    ],
+    "richtig": 0,
+    "erklaerung": "Nach Kfz-GVO sind Teile des Zulieferers nach Herstellervorgaben ebenfalls Originalersatzteile."
+   },
+   {
+    "id": "a95",
+    "typ": "blitz",
+    "kann": 28,
+    "frage": "Was ist ein Identteil?",
+    "antwort": "Ein Teil vom Zulieferer des Fahrzeugherstellers, gleich gefertigt, aber in eigener Verpackung verkauft.",
+    "kontrolle": {
+     "frage": "Wie gilt ein Identteil heute?",
+     "optionen": [
+      "Als Originalersatzteil",
+      "Als qualitativ unterschiedliches Teil",
+      "Als Nachbau"
+     ],
+     "richtig": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "eigentum",
+  "titel": "B Besitz & Eigentum (LS 3.2)",
+  "beschreibung": "KA 1 am 20.01.: Besitz, Eigentum, guter Glaube und die drei Eigentumsvorbehalte. Kann-Satz 1 = B1.",
+  "kannSaetze": [
+   "Ich kann Besitz und Eigentum unterscheiden.",
+   "Ich kann den einfachen Eigentumsvorbehalt an einem Beispiel erläutern.",
+   "Ich kann den verlängerten Eigentumsvorbehalt an einem Beispiel erläutern.",
+   "Ich kann den erweiterten Eigentumsvorbehalt an einem Beispiel erläutern."
+  ],
+  "karten": [
+   {
+    "id": "b01",
+    "typ": "paare",
+    "kann": 1,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "Besitz",
+      "tatsächliche Herrschaft über eine Sache"
+     ],
+     [
+      "Eigentum",
+      "rechtliche Herrschaft über eine Sache"
+     ],
+     [
+      "Besitzer",
+      "hat die Sache bei sich"
+     ],
+     [
+      "Eigentümer",
+      "der Sache „gehört“ sie"
+     ]
+    ]
+   },
+   {
+    "id": "b02",
+    "typ": "folge",
+    "kann": 1,
+    "fall": "Während der Inspektion leiht die Rhein-Mobil GmbH Frau Schmitz einen Ersatzwagen.",
+    "frage": "Wer ist was?",
+    "optionen": [
+     "Frau Schmitz Besitzerin, Rhein-Mobil Eigentümerin",
+     "Frau Schmitz Eigentümerin, Rhein-Mobil Besitzerin",
+     "Frau Schmitz Besitzerin und Eigentümerin"
+    ],
+    "richtig": 0,
+    "erklaerung": "Wer die Sache nutzt, ist Besitzer – Eigentümer bleibt der Verleiher."
+   },
+   {
+    "id": "b03",
+    "typ": "koerbe",
+    "kann": 1,
+    "frage": "Ist die Person Besitzer oder Eigentümer des Autos?",
+    "koerbe": [
+     "nur Besitzer",
+     "Eigentümer"
+    ],
+    "begriffe": [
+     [
+      "Mieter eines Mietwagens",
+      0
+     ],
+     [
+      "Dieb eines Autos",
+      0
+     ],
+     [
+      "Werkstatt während der Reparatur",
+      0
+     ],
+     [
+      "Käufer nach Bezahlung und Übergabe",
+      1
+     ],
+     [
+      "Leasinggeber",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "b04",
+    "typ": "wisch",
+    "kann": 1,
+    "aussage": "Wer ein Auto stiehlt, wird Besitzer, aber nicht Eigentümer.",
+    "wahr": true,
+    "erklaerung": "Der Dieb hat die tatsächliche Herrschaft, aber kein Recht an der Sache."
+   },
+   {
+    "id": "b05",
+    "typ": "blitz",
+    "kann": 1,
+    "frage": "Wie erwirbt man Eigentum an einer beweglichen Sache?",
+    "antwort": "Durch Einigung über den Eigentumsübergang und Übergabe (§ 929 BGB).",
+    "kontrolle": {
+     "frage": "Was reicht dafür NICHT?",
+     "optionen": [
+      "Nur der Abschluss des Kaufvertrags",
+      "Einigung und Übergabe",
+      "Übergabe mit Einigung beim Kauf im Laden"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "b06",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Was bedeutet der einfache Eigentumsvorbehalt?",
+    "optionen": [
+     "Die Ware bleibt bis zur vollständigen Zahlung Eigentum des Verkäufers",
+     "Der Verkäufer bleibt bis zur Zahlung Besitzer",
+     "Der Käufer muss vor der Lieferung zahlen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Der Käufer wird Besitzer, Eigentümer erst mit der letzten Zahlung."
+   },
+   {
+    "id": "b07",
+    "typ": "folge",
+    "kann": 2,
+    "fall": "Die Rhein-Mobil GmbH liefert Felgen unter einfachem Eigentumsvorbehalt. Die Werkstatt verkauft sie vor Zahlung an Herrn Wolff, der davon nichts weiß.",
+    "frage": "Wer ist Eigentümer?",
+    "optionen": [
+     "Herr Wolff durch gutgläubigen Erwerb",
+     "Die Rhein-Mobil GmbH",
+     "Die Werkstatt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Gutgläubiger Erwerb (§ 932) lässt den einfachen Eigentumsvorbehalt erlöschen."
+   },
+   {
+    "id": "b08",
+    "typ": "ausreisser",
+    "kann": 2,
+    "frage": "Was passt nicht? Der einfache Eigentumsvorbehalt erlischt bei …",
+    "begriffe": [
+     "Zahlung der ersten Rate",
+     "Weiterverkauf an Gutgläubige",
+     "Verarbeitung der Ware",
+     "fester Verbindung mit einem Gebäude"
+    ],
+    "richtig": 0,
+    "erklaerung": "Erst die vollständige Zahlung macht den Käufer zum Eigentümer – eine Rate reicht nicht."
+   },
+   {
+    "id": "b09",
+    "typ": "warum",
+    "kann": 2,
+    "frage": "Lohnt sich der einfache Eigentumsvorbehalt, wenn der Käufer insolvent wird?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Der Verkäufer kann seine noch vorhandene Ware herausverlangen",
+     "Er bekommt dann den vollen Kaufpreis vom Staat",
+     "Die Ware gehört dann der Bank"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Solange die Ware noch beim Käufer ist, gehört sie dem Verkäufer (Aussonderung)."
+   },
+   {
+    "id": "b10",
+    "typ": "wahl",
+    "kann": 3,
+    "frage": "Was regelt der verlängerte Eigentumsvorbehalt?",
+    "optionen": [
+     "Der Käufer tritt die Forderung aus dem Weiterverkauf im Voraus ab",
+     "Das Eigentum geht erst nach allen Rechnungen über",
+     "Die Ware darf nicht weiterverkauft werden"
+    ],
+    "richtig": 0,
+    "erklaerung": "Statt der Ware sichert sich der Lieferer die Kaufpreisforderung gegen den Endkunden."
+   },
+   {
+    "id": "b11",
+    "typ": "folge",
+    "kann": 3,
+    "fall": "Wie kann sich die Rhein-Mobil GmbH absichern, wenn Werkstätten die Felgen schnell weiterverkaufen?",
+    "frage": "Was ist die beste Lösung?",
+    "optionen": [
+     "Verlängerter Eigentumsvorbehalt",
+     "Einfacher Eigentumsvorbehalt",
+     "Erweiterter Eigentumsvorbehalt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Beim Weiterverkauf erlischt das Eigentum, daher sichert man die Forderung gegen den Kunden."
+   },
+   {
+    "id": "b12",
+    "typ": "luecke",
+    "kann": 3,
+    "text": "Beim verlängerten Eigentumsvorbehalt tritt der Käufer die {Kaufpreisforderung} aus dem Weiterverkauf an den Lieferer ab.",
+    "ablenker": [
+     "Eigentumsurkunde",
+     "Lieferung",
+     "Gewährleistung"
+    ],
+    "erklaerung": "Abgetreten wird die Forderung, nicht das Eigentum."
+   },
+   {
+    "id": "b13",
+    "typ": "wahl",
+    "kann": 4,
+    "frage": "Was bedeutet der erweiterte Eigentumsvorbehalt?",
+    "optionen": [
+     "Eigentum erst nach Zahlung aller offenen Rechnungen",
+     "Eigentum geht mit der ersten Rate über",
+     "Lieferer erhält die Forderung gegen den Endkunden"
+    ],
+    "richtig": 0,
+    "erklaerung": "Er sichert alle offenen Rechnungen, nicht nur die eine Lieferung."
+   },
+   {
+    "id": "b14",
+    "typ": "istdas",
+    "kann": 4,
+    "fall": "Klausel: „Die Ware bleibt unser Eigentum, bis alle Forderungen aus der Geschäftsverbindung beglichen sind.“",
+    "frage": "Welcher Eigentumsvorbehalt ist das?",
+    "optionen": [
+     "Erweiterter",
+     "Verlängerter",
+     "Einfacher"
+    ],
+    "richtig": 0,
+    "erklaerung": "„Alle Forderungen“ ist das Kennzeichen des erweiterten Eigentumsvorbehalts."
+   },
+   {
+    "id": "b15",
+    "typ": "paare",
+    "kann": 4,
+    "frage": "Ordne die Klausel dem Eigentumsvorbehalt zu.",
+    "paare": [
+     [
+      "bis zur vollständigen Bezahlung",
+      "einfacher"
+     ],
+     [
+      "Forderung aus Weiterverkauf wird abgetreten",
+      "verlängerter"
+     ],
+     [
+      "bis alle Rechnungen bezahlt sind",
+      "erweiterter"
+     ]
+    ]
+   },
+   {
+    "id": "b16",
+    "typ": "wisch",
+    "kann": 4,
+    "aussage": "Der erweiterte Eigentumsvorbehalt wird vor allem zwischen Unternehmen vereinbart.",
+    "wahr": true,
+    "erklaerung": "Gegenüber Verbrauchern ist er in AGB problematisch, im B2B-Bereich üblich."
+   }
+  ]
+ },
+ {
+  "id": "angebotsvergleich",
+  "titel": "C Angebotsvergleich (LS 3.3)",
+  "beschreibung": "KA 1 am 20.01.: Bezugsquellen, Anfrage, Zahlungsbedingungen, Bezugskalkulation und Scoring. Kann-Satz 1 = C1.",
+  "kannSaetze": [
+   "Ich kann Möglichkeiten der Bezugsquellenermittlung nennen.",
+   "Ich kann den Begriff Anfrage erläutern sowie wesentliche Inhalte nennen.",
+   "Ich kann verschiedene Zahlungsbedingungen erläutern.",
+   "Ich kann einen quantitativen Angebotsvergleich durchführen.",
+   "Ich kann einen qualitativen Angebotsvergleich anhand geeigneter Kriterien durchführen.",
+   "Ich kann Vor- und Nachteile eines qualitativen Angebotsvergleichs nennen."
+  ],
+  "karten": [
+   {
+    "id": "c01",
+    "typ": "koerbe",
+    "kann": 1,
+    "frage": "Interne oder externe Bezugsquelle?",
+    "koerbe": [
+     "intern",
+     "extern"
+    ],
+    "begriffe": [
+     [
+      "Liefererdatei",
+      0
+     ],
+     [
+      "Einkaufsstatistik",
+      0
+     ],
+     [
+      "frühere Angebote im Archiv",
+      0
+     ],
+     [
+      "Fachmesse",
+      1
+     ],
+     [
+      "B2B-Plattform im Internet",
+      1
+     ],
+     [
+      "Fachzeitschrift",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "c02",
+    "typ": "ausreisser",
+    "kann": 1,
+    "frage": "Was passt nicht? Geeignete Bezugsquellen für Fußmatten:",
+    "begriffe": [
+     "Statistik über Anteil weiblicher Autofahrer",
+     "Liefererdatei",
+     "Messekatalog",
+     "Internetauftritt der Lieferer"
+    ],
+    "richtig": 0,
+    "erklaerung": "Eine Kundenstatistik nennt keine Lieferer – keine Bezugsquelle."
+   },
+   {
+    "id": "c03",
+    "typ": "blitz",
+    "kann": 1,
+    "frage": "Nenne zwei interne und zwei externe Bezugsquellen.",
+    "antwort": "Intern: Liefererdatei, Artikeldatei, Einkaufsstatistik. Extern: Messen, Internet, Fachzeitschriften, Kataloge, Vertreter.",
+    "kontrolle": {
+     "frage": "Welche Quelle ist intern?",
+     "optionen": [
+      "Artikeldatei im Warenwirtschaftssystem",
+      "Fachmesse",
+      "Branchenverzeichnis"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "c04",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Die Rhein-Mobil GmbH schickt eine schriftliche Anfrage über 80 Winterreifen. Bedeutung?",
+    "optionen": [
+     "Rechtlich unverbindlich",
+     "Verbindlicher Antrag",
+     "Verbindlich, weil schriftlich"
+    ],
+    "richtig": 0,
+    "erklaerung": "Anfragen sind immer unverbindlich – der Lieferer muss auch kein Angebot abgeben."
+   },
+   {
+    "id": "c05",
+    "typ": "ausreisser",
+    "kann": 2,
+    "frage": "Was passt nicht? Inhalte einer bestimmten Anfrage:",
+    "begriffe": [
+     "Unterschrift eines Notars",
+     "Art und Menge der Ware",
+     "Lieferzeit",
+     "Preis und Zahlungsbedingungen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Eine Anfrage ist formfrei, ein Notar ist nie nötig."
+   },
+   {
+    "id": "c06",
+    "typ": "wisch",
+    "kann": 2,
+    "aussage": "Eine Anfrage verpflichtet den Lieferer, ein Angebot abzugeben.",
+    "wahr": false,
+    "erklaerung": "Die Anfrage bindet weder den Anfragenden noch den Lieferer."
+   },
+   {
+    "id": "c07",
+    "typ": "folge",
+    "kann": 3,
+    "fall": "„Zahlbar innerhalb 10 Tagen mit 2 % Skonto, innerhalb 30 Tagen netto Kasse.“",
+    "frage": "Was bedeutet das?",
+    "optionen": [
+     "Bei Zahlung in 10 Tagen 2 % Abzug, sonst voll in 30 Tagen",
+     "Bei Bestellung in 10 Tagen 2 % Rabatt",
+     "Nach 30 Tagen 2 % Verzugszinsen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Skonto ist ein Nachlass für schnelle Zahlung, „netto Kasse“ heißt ohne Abzug."
+   },
+   {
+    "id": "c08",
+    "typ": "paare",
+    "kann": 3,
+    "frage": "Ordne die Zahlungsbedingung zu.",
+    "paare": [
+     [
+      "Vorauszahlung",
+      "Zahlung vor der Lieferung"
+     ],
+     [
+      "netto Kasse",
+      "ohne Abzug zahlen"
+     ],
+     [
+      "Zahlungsziel 30 Tage",
+      "Zahlung bis 30 Tage nach Rechnung"
+     ],
+     [
+      "Skonto",
+      "Abzug bei Zahlung innerhalb einer Frist"
+     ]
+    ]
+   },
+   {
+    "id": "c09",
+    "typ": "ausreisser",
+    "kann": 3,
+    "frage": "Was passt nicht? Zahlungsbedingungen:",
+    "begriffe": [
+     "frei Haus",
+     "2 % Skonto",
+     "Ziel 30 Tage",
+     "Anzahlung 20 %"
+    ],
+    "richtig": 0,
+    "erklaerung": "„Frei Haus“ ist eine Lieferbedingung: Der Lieferer trägt die Transportkosten."
+   },
+   {
+    "id": "c10",
+    "typ": "koerbe",
+    "kann": 3,
+    "frage": "Zahlungs- oder Lieferbedingung?",
+    "koerbe": [
+     "Zahlungsbedingung",
+     "Lieferbedingung"
+    ],
+    "begriffe": [
+     [
+      "netto Kasse",
+      0
+     ],
+     [
+      "3 % Skonto",
+      0
+     ],
+     [
+      "Ratenzahlung",
+      0
+     ],
+     [
+      "ab Werk",
+      1
+     ],
+     [
+      "frei Haus",
+      1
+     ],
+     [
+      "Lieferung sofort",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "c11",
+    "typ": "reihenfolge",
+    "kann": 4,
+    "frage": "Bringe das Kalkulationsschema in die richtige Reihenfolge.",
+    "schritte": [
+     "Listeneinkaufspreis",
+     "− Rabatt = Zieleinkaufspreis",
+     "− Skonto = Bareinkaufspreis",
+     "+ Bezugskosten = Bezugspreis"
+    ]
+   },
+   {
+    "id": "c12",
+    "typ": "wahl",
+    "kann": 4,
+    "frage": "LEP 200 €, 10 % Rabatt, 2 % Skonto, 5 € Bezugskosten. Bezugspreis?",
+    "optionen": [
+     "181,40 €",
+     "176,40 €",
+     "185,00 €"
+    ],
+    "richtig": 0,
+    "erklaerung": "200 − 20 = 180; − 3,60 = 176,40; + 5 = 181,40 €."
+   },
+   {
+    "id": "c13",
+    "typ": "luecke",
+    "kann": 4,
+    "text": "Listeneinkaufspreis minus Rabatt ergibt den {Zieleinkaufspreis}.",
+    "ablenker": [
+     "Bareinkaufspreis",
+     "Bezugspreis",
+     "Verkaufspreis"
+    ],
+    "erklaerung": "Erst danach wird Skonto abgezogen."
+   },
+   {
+    "id": "c14",
+    "typ": "folge",
+    "kann": 4,
+    "fall": "80 Reifen à 82 €, 10 % Rabatt, 2 % Skonto, 120 € Bezugskosten.",
+    "frage": "Wie hoch ist der Bezugspreis?",
+    "optionen": [
+     "5.905,92 €",
+     "5.785,92 €",
+     "6.025,92 €"
+    ],
+    "richtig": 0,
+    "erklaerung": "6.560 − 656 = 5.904; − 118,08 = 5.785,92; + 120 = 5.905,92 €."
+   },
+   {
+    "id": "c15",
+    "typ": "warum",
+    "kann": 4,
+    "frage": "Rechnet man Skonto vom Listeneinkaufspreis?",
+    "optionen": [
+     "Nein",
+     "Ja"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Skonto wird vom Zieleinkaufspreis (nach Rabatt) berechnet",
+     "Skonto wird immer vom Bezugspreis berechnet",
+     "Skonto ist ein fester Eurobetrag"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Reihenfolge: erst Rabatt, dann Skonto, dann Bezugskosten."
+   },
+   {
+    "id": "c16",
+    "typ": "blitz",
+    "kann": 4,
+    "frage": "Fußmatte 13,45 €, unter 20 Stück 5 % Aufschlag, 3 € Bezugskosten je Stück. Bezugspreis für 25 Stück?",
+    "antwort": "25 × (13,45 + 3,00) = 411,25 € (kein Aufschlag, da ab 20 Stück).",
+    "kontrolle": {
+     "frage": "Was gilt bei 10 Stück je Matte?",
+     "optionen": [
+      "13,45 × 1,05 + 3,00 = 17,12 €",
+      "13,45 + 3,00 = 16,45 €",
+      "13,45 × 0,95 + 3,00 = 15,78 €"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "c17",
+    "typ": "wahl",
+    "kann": 5,
+    "frage": "Welches Kriterium ist quantitativ?",
+    "optionen": [
+     "Niedrigster Bezugspreis",
+     "Zuverlässigkeit des Lieferers",
+     "Kundenservice"
+    ],
+    "richtig": 0,
+    "erklaerung": "Quantitativ = in Zahlen messbar, vor allem der Preis."
+   },
+   {
+    "id": "c18",
+    "typ": "koerbe",
+    "kann": 5,
+    "frage": "Quantitatives oder qualitatives Kriterium?",
+    "koerbe": [
+     "quantitativ",
+     "qualitativ"
+    ],
+    "begriffe": [
+     [
+      "Bezugspreis",
+      0
+     ],
+     [
+      "Rabatt",
+      0
+     ],
+     [
+      "Testsieger-Qualität",
+      1
+     ],
+     [
+      "Termintreue",
+      1
+     ],
+     [
+      "Montageservice",
+      1
+     ],
+     [
+      "Umweltbewusstsein",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "c19",
+    "typ": "reihenfolge",
+    "kann": 5,
+    "frage": "Bringe die Schritte der Scoring-Methode in die richtige Reihenfolge.",
+    "schritte": [
+     "Kriterien festlegen",
+     "Kriterien gewichten (Summe 100 %)",
+     "Punkte je Lieferer vergeben",
+     "Gewicht × Punkte rechnen und addieren",
+     "Lieferer mit höchster Summe wählen"
+    ]
+   },
+   {
+    "id": "c20",
+    "typ": "wahl",
+    "kann": 5,
+    "frage": "Kriterium Qualität: Gewicht 40 %, Lieferer A erhält 8 Punkte. Gewichtete Punkte?",
+    "optionen": [
+     "3,2",
+     "8,4",
+     "48"
+    ],
+    "richtig": 0,
+    "erklaerung": "0,40 × 8 = 3,2 gewichtete Punkte."
+   },
+   {
+    "id": "c21",
+    "typ": "koerbe",
+    "kann": 6,
+    "frage": "Vorteil oder Nachteil des qualitativen Vergleichs?",
+    "koerbe": [
+     "Vorteil",
+     "Nachteil"
+    ],
+    "begriffe": [
+     [
+      "Qualität und Service zählen mit",
+      0
+     ],
+     [
+      "Zuverlässigkeit wird berücksichtigt",
+      0
+     ],
+     [
+      "Gewichtung ist subjektiv",
+      1
+     ],
+     [
+      "Punktvergabe ist subjektiv",
+      1
+     ],
+     [
+      "Aufwendig",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "c22",
+    "typ": "folge",
+    "kann": 6,
+    "fall": "West ist 45 € billiger, liefert aber in 10 statt 3 Tagen und hatte zwei Reklamationen. Nord war Testsieger.",
+    "frage": "Welche Empfehlung ist begründet?",
+    "optionen": [
+     "Bei Nord bestellen, Qualität überwiegt",
+     "Bei West bestellen, Preis entscheidet immer",
+     "Bei keinem bestellen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein Preisunterschied unter 1 % wiegt Qualität und Lieferzeit nicht auf."
+   },
+   {
+    "id": "c23",
+    "typ": "wisch",
+    "kann": 6,
+    "aussage": "Der qualitative Angebotsvergleich liefert ein völlig objektives Ergebnis.",
+    "wahr": false,
+    "erklaerung": "Gewichtung und Punkte vergibt der Einkäufer selbst, das Ergebnis ist subjektiv."
+   }
+  ]
+ },
+ {
+  "id": "bestellmenge",
+  "titel": "D Optimale Bestellmenge (LS 3.4)",
+  "beschreibung": "KA 2 am 03.03.: Bestell- und Lagerkosten, Tabelle, Andler-Formel, Lagerkosten, Lagerfunktionen. Kann-Satz 1 = D1.",
+  "kannSaetze": [
+   "Ich kann die optimale Bestellmenge anhand einer Übersichtstabelle ermitteln.",
+   "Ich kann die optimale Bestellmenge zeichnerisch & rechnerisch bestimmen / ermitteln.",
+   "Ich kann erläutern, warum es sinnvoll ist, die optimale Bestellmenge zu ermitteln.",
+   "Ich kann Beispiele für die drei Arten von Lagerkosten nennen.",
+   "Ich kann die fünf Funktionen des Lagers erläutern."
+  ],
+  "karten": [
+   {
+    "id": "d01",
+    "typ": "wahl",
+    "kann": 1,
+    "frage": "Jahresbedarf 500 Stück. Bei welcher Bestellmenge sind die Gesamtkosten am niedrigsten?",
+    "optionen": [
+     "100 Stück (Gesamtkosten 500 €)",
+     "50 Stück (Gesamtkosten 625 €)",
+     "250 Stück (Gesamtkosten 725 €)"
+    ],
+    "richtig": 0,
+    "erklaerung": "Optimal ist die Menge mit den niedrigsten Gesamtkosten aus Bestell- und Lagerkosten."
+   },
+   {
+    "id": "d02",
+    "typ": "luecke",
+    "kann": 1,
+    "text": "Bestellkosten = Anzahl der Bestellungen × {Kosten je Bestellung}.",
+    "ablenker": [
+     "Einstandspreis je Stück",
+     "Lagerkostensatz",
+     "Bestellmenge"
+    ],
+    "erklaerung": "Je mehr Bestellungen, desto höher die Bestellkosten."
+   },
+   {
+    "id": "d03",
+    "typ": "blitz",
+    "kann": 1,
+    "frage": "Wie berechnest du die Lagerkosten in der Tabelle?",
+    "antwort": "Ø Lagerbestand (Bestellmenge ÷ 2) × Einstandspreis × Lagerkostensatz.",
+    "kontrolle": {
+     "frage": "Bestellmenge 100, EP 25 €, 20 %. Lagerkosten?",
+     "optionen": [
+      "250 €",
+      "500 €",
+      "125 €"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "d04",
+    "typ": "folge",
+    "kann": 1,
+    "fall": "Jahresbedarf 600 Stück, 120 € je Bestellung. Die Rhein-Mobil GmbH bestellt 100 Stück auf einmal.",
+    "frage": "Wie hoch sind die Bestellkosten im Jahr?",
+    "optionen": [
+     "720 €",
+     "120 €",
+     "12.000 €"
+    ],
+    "richtig": 0,
+    "erklaerung": "600 ÷ 100 = 6 Bestellungen × 120 € = 720 €."
+   },
+   {
+    "id": "d05",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Wo liegt die optimale Bestellmenge in der Zeichnung?",
+    "optionen": [
+     "Im Tiefpunkt der Gesamtkostenkurve",
+     "Im Hochpunkt der Lagerkostenkurve",
+     "Am Nullpunkt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Dort ist die Summe aus Bestell- und Lagerkosten am kleinsten – hier schneiden sich Bestell- und Lagerkosten."
+   },
+   {
+    "id": "d06",
+    "typ": "koerbe",
+    "kann": 2,
+    "frage": "Wie verläuft die Kurve, wenn die Bestellmenge steigt?",
+    "koerbe": [
+     "steigt",
+     "fällt"
+    ],
+    "begriffe": [
+     [
+      "Lagerkosten",
+      0
+     ],
+     [
+      "Ø Lagerbestand",
+      0
+     ],
+     [
+      "Bestellkosten",
+      1
+     ],
+     [
+      "Anzahl der Bestellungen",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "d07",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Andler-Formel: Jahresbedarf 500, Bestellkosten 50 €, EP 25 €, Lagerkostensatz 20 %. Optimale Menge?",
+    "optionen": [
+     "100 Stück",
+     "50 Stück",
+     "200 Stück"
+    ],
+    "richtig": 0,
+    "erklaerung": "√(200 × 500 × 50 ÷ (25 × 20)) = √10.000 = 100 Stück."
+   },
+   {
+    "id": "d08",
+    "typ": "blitz",
+    "kann": 2,
+    "frage": "Wie lautet die Andler-Formel?",
+    "antwort": "Bestellmenge opt. = √(200 × Jahresbedarf × Bestellkosten ÷ (Einstandspreis × Lagerkostensatz)).",
+    "kontrolle": {
+     "frage": "Was steht unter dem Bruchstrich?",
+     "optionen": [
+      "Einstandspreis × Lagerkostensatz",
+      "Jahresbedarf × Bestellkosten",
+      "200 × Bestellkosten"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "d09",
+    "typ": "warum",
+    "kann": 3,
+    "frage": "Ist es sinnvoll, immer sehr große Mengen zu bestellen?",
+    "optionen": [
+     "Nein",
+     "Ja"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Hohe Lagerkosten und viel gebundenes Kapital",
+     "Große Mengen senken immer alle Kosten",
+     "Lieferer liefern sonst nicht"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Große Mengen sparen Bestellkosten, erhöhen aber die Lagerkosten."
+   },
+   {
+    "id": "d10",
+    "typ": "wahl",
+    "kann": 3,
+    "frage": "Warum ermittelt man die optimale Bestellmenge?",
+    "optionen": [
+     "Um die Summe aus Bestell- und Lagerkosten zu minimieren",
+     "Um den Lagerbestand auf null zu senken",
+     "Um möglichst viele Rabatte zu bekommen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ziel ist das Kostenminimum zwischen den zwei gegenläufigen Kostenarten."
+   },
+   {
+    "id": "d11",
+    "typ": "wisch",
+    "kann": 3,
+    "aussage": "Kleine Bestellmengen senken die Lagerkosten, erhöhen aber die Bestellkosten.",
+    "wahr": true,
+    "erklaerung": "Bestell- und Lagerkosten verlaufen gegenläufig."
+   },
+   {
+    "id": "d12",
+    "typ": "paare",
+    "kann": 4,
+    "frage": "Ordne das Beispiel der Lagerkostenart zu.",
+    "paare": [
+     [
+      "Miete für die Halle",
+      "Kosten des Lagerraums"
+     ],
+     [
+      "Zinsen für gebundenes Kapital",
+      "Kosten der Lagervorräte"
+     ],
+     [
+      "Gehalt des Lageristen",
+      "Kosten der Lagerverwaltung"
+     ]
+    ]
+   },
+   {
+    "id": "d13",
+    "typ": "ausreisser",
+    "kann": 4,
+    "frage": "Was passt nicht? Kosten der Lagervorräte:",
+    "begriffe": [
+     "Strom für die Beleuchtung",
+     "Zinsen für gebundenes Kapital",
+     "Schwund und Verderb",
+     "Versicherung der Ware"
+    ],
+    "richtig": 0,
+    "erklaerung": "Strom gehört zu den Kosten des Lagerraums, nicht der Vorräte."
+   },
+   {
+    "id": "d14",
+    "typ": "koerbe",
+    "kann": 4,
+    "frage": "Kosten des Lagerraums oder der Lagerverwaltung?",
+    "koerbe": [
+     "Lagerraum",
+     "Lagerverwaltung"
+    ],
+    "begriffe": [
+     [
+      "Abschreibung Regale",
+      0
+     ],
+     [
+      "Heizung",
+      0
+     ],
+     [
+      "Personalkosten",
+      1
+     ],
+     [
+      "Lagersoftware, Büromaterial",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "d15",
+    "typ": "paare",
+    "kann": 5,
+    "frage": "Ordne die Lagerfunktion zu.",
+    "paare": [
+     [
+      "Sicherung",
+      "Vorrat gegen Lieferausfall"
+     ],
+     [
+      "Überbrückung",
+      "Zeit zwischen Einkauf und Verkauf ausgleichen"
+     ],
+     [
+      "Spekulation",
+      "vor Preiserhöhung günstig einkaufen"
+     ],
+     [
+      "Umformung",
+      "große Gebinde in kleine Mengen aufteilen"
+     ]
+    ]
+   },
+   {
+    "id": "d16",
+    "typ": "istdas",
+    "kann": 5,
+    "fall": "Die Rhein-Mobil GmbH kauft im Sommer Winterreifen ein, die erst im Oktober verkauft werden.",
+    "frage": "Welche Lagerfunktion ist das?",
+    "optionen": [
+     "Überbrückungsfunktion",
+     "Veredelungsfunktion",
+     "Umformungsfunktion"
+    ],
+    "richtig": 0,
+    "erklaerung": "Das Lager überbrückt die Zeit zwischen Einkauf und Saison."
+   },
+   {
+    "id": "d17",
+    "typ": "istdas",
+    "kann": 5,
+    "fall": "Öl kommt im 200-Liter-Fass und wird in 1-Liter-Flaschen abgefüllt.",
+    "frage": "Welche Lagerfunktion ist das?",
+    "optionen": [
+     "Umformungsfunktion",
+     "Sicherungsfunktion",
+     "Spekulationsfunktion"
+    ],
+    "richtig": 0,
+    "erklaerung": "Umformen (Manipulation): Mengen werden aufgeteilt, umgepackt oder sortiert."
+   },
+   {
+    "id": "d18",
+    "typ": "blitz",
+    "kann": 5,
+    "frage": "Nenne die fünf Lagerfunktionen.",
+    "antwort": "Sicherung, Überbrückung (Zeitausgleich), Spekulation, Umformung, Veredelung.",
+    "kontrolle": {
+     "frage": "Welche Funktion verändert die Qualität der Ware, z. B. Reifung?",
+     "optionen": [
+      "Veredelung",
+      "Umformung",
+      "Sicherung"
+     ],
+     "richtig": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "bestellzeitpunkt",
+  "titel": "E Optimaler Bestellzeitpunkt (LS 3.5)",
+  "beschreibung": "KA 2 am 03.03.: Mindest-, Melde- und Höchstbestand, Soll/Ist, Bestellverfahren. Kann-Satz 1 = E1.",
+  "kannSaetze": [
+   "Ich kann den optimalen Bestellzeitpunkt zeichnerisch ermitteln.",
+   "Ich kann den Begriff Mindestbestand erläutern.",
+   "Ich kann den Begriff Meldebestand erläutern und diesen Wert rechnerisch ermitteln.",
+   "Ich kann den Begriff Höchstbestand erläutern und diesen Wert rechnerisch ermitteln.",
+   "Ich kann weitere Berechnungen zum optimalen Bestellzeitpunkt durchführen.",
+   "Ich kann zwischen den Begriffen Soll- und Ist-Bestand unterscheiden.",
+   "Ich kann zwischen Bestellrhythmus- und Bestellzeitpunktverfahren unterscheiden."
+  ],
+  "karten": [
+   {
+    "id": "e01",
+    "typ": "wahl",
+    "kann": 1,
+    "frage": "Woran liest du im Diagramm den Bestellzeitpunkt ab?",
+    "optionen": [
+     "Wo die Bestandslinie den Meldebestand erreicht",
+     "Wo der Bestand null ist",
+     "Wo der Höchstbestand erreicht ist"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei Erreichen des Meldebestands wird bestellt, die Ware kommt, bevor der Mindestbestand angegriffen wird."
+   },
+   {
+    "id": "e02",
+    "typ": "reihenfolge",
+    "kann": 1,
+    "frage": "Bringe den Ablauf im Lagerdiagramm in die richtige Reihenfolge.",
+    "schritte": [
+     "Höchstbestand nach Lieferung",
+     "Bestand sinkt durch Verkauf",
+     "Meldebestand erreicht: bestellen",
+     "Lieferzeit läuft",
+     "Lieferung kommt bei Mindestbestand"
+    ]
+   },
+   {
+    "id": "e03",
+    "typ": "wisch",
+    "kann": 1,
+    "aussage": "Im Idealfall trifft die Lieferung genau dann ein, wenn der Mindestbestand erreicht ist.",
+    "wahr": true,
+    "erklaerung": "Dann bleibt die eiserne Reserve unberührt."
+   },
+   {
+    "id": "e04",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Was ist der Mindestbestand?",
+    "optionen": [
+     "Eiserne Reserve für unvorhergesehene Fälle",
+     "Bestand, bei dem bestellt wird",
+     "Größte Menge, die ins Lager passt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Der Mindestbestand darf nur bei Störungen angegriffen werden."
+   },
+   {
+    "id": "e05",
+    "typ": "wisch",
+    "kann": 2,
+    "aussage": "Der Meldebestand wird auch eiserne Reserve genannt.",
+    "wahr": false,
+    "erklaerung": "Eiserne Reserve ist der Mindestbestand."
+   },
+   {
+    "id": "e06",
+    "typ": "ausreisser",
+    "kann": 2,
+    "frage": "Was passt nicht? Gründe für einen Mindestbestand:",
+    "begriffe": [
+     "Niedrigere Lagerkosten",
+     "Lieferverzögerung",
+     "Unerwartet hohe Nachfrage",
+     "Falsch gelieferte Ware"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein Mindestbestand erhöht die Lagerkosten – er dient der Sicherheit."
+   },
+   {
+    "id": "e07",
+    "typ": "luecke",
+    "kann": 3,
+    "text": "Meldebestand = Mindestbestand + Tagesverbrauch × {Lieferzeit}.",
+    "ablenker": [
+     "Bestellmenge",
+     "Höchstbestand",
+     "Lagerdauer"
+    ],
+    "erklaerung": "Der Vorrat muss die Lieferzeit überbrücken."
+   },
+   {
+    "id": "e08",
+    "typ": "wahl",
+    "kann": 3,
+    "frage": "Mindestbestand 15, Tagesverbrauch 2 Ölfilter, Lieferzeit 5 Tage. Meldebestand?",
+    "optionen": [
+     "25 Stück",
+     "17 Stück",
+     "85 Stück"
+    ],
+    "richtig": 0,
+    "erklaerung": "15 + 2 × 5 = 25 Stück."
+   },
+   {
+    "id": "e09",
+    "typ": "folge",
+    "kann": 3,
+    "fall": "Der Tagesabsatz sinkt von 2 auf 1 Kofferraumwanne. Mindestbestand 3, Lieferzeit 2 Tage.",
+    "frage": "Wie hoch ist der neue Meldebestand?",
+    "optionen": [
+     "5 Stück",
+     "7 Stück",
+     "3 Stück"
+    ],
+    "richtig": 0,
+    "erklaerung": "3 + 1 × 2 = 5 Stück (vorher 3 + 2 × 2 = 7)."
+   },
+   {
+    "id": "e10",
+    "typ": "folge",
+    "kann": 3,
+    "fall": "Bei Kofferraumwannen gab es zuletzt mehrfach Lieferengpässe.",
+    "frage": "Welche Größe solltest du verändern?",
+    "optionen": [
+     "Meldebestand erhöhen",
+     "Höchstbestand senken",
+     "Mindestbestand senken"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein höherer Meldebestand löst die Bestellung früher aus."
+   },
+   {
+    "id": "e11",
+    "typ": "wahl",
+    "kann": 4,
+    "frage": "Wie berechnet man den Höchstbestand?",
+    "optionen": [
+     "Mindestbestand + Bestellmenge",
+     "Meldebestand + Bestellmenge",
+     "Tagesverbrauch × Lieferzeit"
+    ],
+    "richtig": 0,
+    "erklaerung": "Kommt die Lieferung bei Mindestbestand, steigt der Bestand auf Mindestbestand + Bestellmenge."
+   },
+   {
+    "id": "e12",
+    "typ": "blitz",
+    "kann": 4,
+    "frage": "Mindestbestand 20 Stück, Bestellmenge 200 Stück. Höchstbestand?",
+    "antwort": "20 + 200 = 220 Stück.",
+    "kontrolle": {
+     "frage": "Wann wird der Höchstbestand erreicht?",
+     "optionen": [
+      "Direkt nach Eingang der Lieferung",
+      "Beim Erreichen des Meldebestands",
+      "Bei der Inventur"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "e13",
+    "typ": "wisch",
+    "kann": 4,
+    "aussage": "Der Höchstbestand sollte möglichst überschritten werden.",
+    "wahr": false,
+    "erklaerung": "Über dem Höchstbestand steigen Lagerkosten und Kapitalbindung unnötig."
+   },
+   {
+    "id": "e14",
+    "typ": "wahl",
+    "kann": 5,
+    "frage": "Meldebestand 35, Lieferzeit 2 Tage, Tagesverbrauch 7. Mindestbestand?",
+    "optionen": [
+     "21 Stück",
+     "49 Stück",
+     "28 Stück"
+    ],
+    "richtig": 0,
+    "erklaerung": "35 − 7 × 2 = 21 Stück."
+   },
+   {
+    "id": "e15",
+    "typ": "folge",
+    "kann": 5,
+    "fall": "Meldebestand 60, Mindestbestand 20, Lieferzeit 5 Tage.",
+    "frage": "Wie hoch ist der Tagesverbrauch?",
+    "optionen": [
+     "8 Stück",
+     "12 Stück",
+     "4 Stück"
+    ],
+    "richtig": 0,
+    "erklaerung": "(60 − 20) ÷ 5 = 8 Stück pro Tag."
+   },
+   {
+    "id": "e16",
+    "typ": "blitz",
+    "kann": 5,
+    "frage": "Höchstbestand 250, Mindestbestand 30. Wie groß ist die Bestellmenge?",
+    "antwort": "250 − 30 = 220 Stück.",
+    "kontrolle": {
+     "frage": "Welche Formel steckt dahinter?",
+     "optionen": [
+      "Bestellmenge = Höchstbestand − Mindestbestand",
+      "Bestellmenge = Meldebestand − Mindestbestand",
+      "Bestellmenge = Höchstbestand + Mindestbestand"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "e17",
+    "typ": "paare",
+    "kann": 6,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "Soll-Bestand",
+      "Bestand laut Lagerdatei (Buchbestand)"
+     ],
+     [
+      "Ist-Bestand",
+      "tatsächlich gezählter Bestand"
+     ],
+     [
+      "Inventurdifferenz",
+      "Abweichung zwischen beiden"
+     ]
+    ]
+   },
+   {
+    "id": "e18",
+    "typ": "istdas",
+    "kann": 6,
+    "fall": "Laut Warenwirtschaft sind 48 Bremsscheiben da, bei der Inventur zählt der Azubi 45.",
+    "frage": "Was sind die 45 Stück?",
+    "optionen": [
+     "Ist-Bestand",
+     "Soll-Bestand",
+     "Mindestbestand"
+    ],
+    "richtig": 0,
+    "erklaerung": "Gezählt = Ist, laut System = Soll."
+   },
+   {
+    "id": "e19",
+    "typ": "warum",
+    "kann": 6,
+    "frage": "Ist ein Ist-Bestand unter dem Soll-Bestand ein Problem?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Es deutet auf Schwund, Diebstahl oder Buchungsfehler hin",
+     "Die Inventur ist dann ungültig",
+     "Der Lieferer muss nachliefern"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Abweichungen müssen geklärt und korrigiert werden."
+   },
+   {
+    "id": "e20",
+    "typ": "koerbe",
+    "kann": 7,
+    "frage": "Bestellrhythmus- oder Bestellpunktverfahren?",
+    "koerbe": [
+     "Bestellrhythmus",
+     "Bestellpunkt (Meldebestand)"
+    ],
+    "begriffe": [
+     [
+      "Bestellung immer am Monatsersten",
+      0
+     ],
+     [
+      "feste Zeitabstände",
+      0
+     ],
+     [
+      "Bestellung bei Erreichen des Meldebestands",
+      1
+     ],
+     [
+      "Zeitpunkt richtet sich nach Verbrauch",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "e21",
+    "typ": "wahl",
+    "kann": 7,
+    "frage": "Wann passt das Bestellrhythmusverfahren am besten?",
+    "optionen": [
+     "Bei gleichmäßigem Verbrauch",
+     "Bei stark schwankendem Verbrauch",
+     "Bei Einzelanfertigungen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Feste Termine funktionieren nur, wenn der Verbrauch gut planbar ist."
+   },
+   {
+    "id": "e22",
+    "typ": "wisch",
+    "kann": 7,
+    "aussage": "Beim Bestellpunktverfahren wird in festen Abständen bestellt.",
+    "wahr": false,
+    "erklaerung": "Hier löst der Meldebestand die Bestellung aus, die Abstände schwanken."
+   }
+  ]
+ },
+ {
+  "id": "lagerorganisation",
+  "titel": "F Lagerprinzipien & Lagerorganisation (LS 3.6)",
+  "beschreibung": "KA 2 am 03.03.: Wareneingang, Fest-/Freiplatz, Lagerprinzipien, zentral/dezentral, FiFo/LiFo. Kann-Satz 1 = F1.",
+  "kannSaetze": [
+   "Ich kann den Ablauf der Wareneingangskontrolle erläutern.",
+   "Ich kann zwischen Festplatz und Freiplatzsystem (chaotische Lagerhaltung) unterscheiden.",
+   "Ich kann die Lagerprinzipien nennen.",
+   "Ich kann Vor- und Nachteile zentraler und dezentraler Lagerhaltung nennen.",
+   "Ich kann zwischen dem LiFo- & FiFo-System unterscheiden."
+  ],
+  "karten": [
+   {
+    "id": "f01",
+    "typ": "reihenfolge",
+    "kann": 1,
+    "frage": "Bringe die Wareneingangskontrolle in die richtige Reihenfolge.",
+    "schritte": [
+     "Empfängeranschrift prüfen",
+     "Pakete auf äußere Schäden prüfen",
+     "Waren auspacken",
+     "Waren auf offene Mängel prüfen",
+     "Waren auszeichnen und einsortieren"
+    ]
+   },
+   {
+    "id": "f02",
+    "typ": "folge",
+    "kann": 1,
+    "fall": "Beim Eingang ist ein Karton deutlich eingedrückt. Der Fahrer steht noch da.",
+    "frage": "Was tust du?",
+    "optionen": [
+     "Schaden auf dem Lieferschein bestätigen lassen",
+     "Annehmen und später prüfen",
+     "Karton ohne Vermerk zurückschicken"
+    ],
+    "richtig": 0,
+    "erklaerung": "Äußere Schäden lässt man sofort vom Frachtführer bestätigen."
+   },
+   {
+    "id": "f03",
+    "typ": "blitz",
+    "kann": 1,
+    "frage": "Womit vergleichst du die gelieferte Ware beim Wareneingang?",
+    "antwort": "Mit Lieferschein und Bestellung: Art, Menge und Qualität.",
+    "kontrolle": {
+     "frage": "Was prüfst du in Anwesenheit des Fahrers?",
+     "optionen": [
+      "Anschrift und äußere Verpackung",
+      "Funktion jedes Ersatzteils",
+      "Rechnungsbetrag"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "f04",
+    "typ": "paare",
+    "kann": 2,
+    "frage": "Ordne das Lagersystem zu.",
+    "paare": [
+     [
+      "Festplatzsystem",
+      "jeder Artikel hat seinen festen Platz"
+     ],
+     [
+      "Freiplatzsystem",
+      "Artikel kommt auf irgendeinen freien Platz"
+     ],
+     [
+      "chaotische Lagerhaltung",
+      "anderer Name für Freiplatzsystem"
+     ]
+    ]
+   },
+   {
+    "id": "f05",
+    "typ": "koerbe",
+    "kann": 2,
+    "frage": "Vorteil von Fest- oder Freiplatzsystem?",
+    "koerbe": [
+     "Festplatz",
+     "Freiplatz"
+    ],
+    "begriffe": [
+     [
+      "auch ohne EDV schnell gefunden",
+      0
+     ],
+     [
+      "Mitarbeiter kennen die Plätze",
+      0
+     ],
+     [
+      "Lagerfläche wird besser genutzt",
+      1
+     ],
+     [
+      "weniger Leerplätze",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "f06",
+    "typ": "warum",
+    "kann": 2,
+    "frage": "Kann die chaotische Lagerhaltung ohne EDV funktionieren?",
+    "optionen": [
+     "Nein",
+     "Ja"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Nur das System weiß, wo jeder Artikel liegt",
+     "Weil alles nach Farben sortiert ist",
+     "Weil jeder Artikel einen festen Platz hat"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Beim Freiplatzsystem ist eine Lagerplatzverwaltung per EDV unverzichtbar."
+   },
+   {
+    "id": "f07",
+    "typ": "ausreisser",
+    "kann": 3,
+    "frage": "Was passt nicht? Lagerprinzipien:",
+    "begriffe": [
+     "Möglichst hohe Bestände",
+     "Übersichtlichkeit",
+     "Sauberkeit",
+     "Sicherheit"
+    ],
+    "richtig": 0,
+    "erklaerung": "Hohe Bestände widersprechen dem Prinzip der Wirtschaftlichkeit."
+   },
+   {
+    "id": "f08",
+    "typ": "blitz",
+    "kann": 3,
+    "frage": "Nenne fünf Lagerprinzipien.",
+    "antwort": "Geräumigkeit, Übersichtlichkeit, Sauberkeit, Sicherheit, Wirtschaftlichkeit (Zweckmäßigkeit).",
+    "kontrolle": {
+     "frage": "Zu welchem Prinzip gehören Feuerlöscher und Fluchtwege?",
+     "optionen": [
+      "Sicherheit",
+      "Sauberkeit",
+      "Geräumigkeit"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "f09",
+    "typ": "istdas",
+    "kann": 3,
+    "fall": "Schwere Bremsscheiben liegen unten, oft gebrauchte Teile nah an der Ausgabe.",
+    "frage": "Welches Lagerprinzip ist das?",
+    "optionen": [
+     "Zweckmäßigkeit / Wirtschaftlichkeit",
+     "Sauberkeit",
+     "Geräumigkeit"
+    ],
+    "richtig": 0,
+    "erklaerung": "Kurze Wege und sinnvolle Anordnung sparen Zeit und Kosten."
+   },
+   {
+    "id": "f10",
+    "typ": "koerbe",
+    "kann": 4,
+    "frage": "Vorteil der zentralen oder dezentralen Lagerhaltung?",
+    "koerbe": [
+     "zentral",
+     "dezentral"
+    ],
+    "begriffe": [
+     [
+      "weniger Gesamtbestand",
+      0
+     ],
+     [
+      "weniger Personal und Fläche",
+      0
+     ],
+     [
+      "bessere Übersicht",
+      0
+     ],
+     [
+      "kurze Wege zur Werkstatt",
+      1
+     ],
+     [
+      "Teile schnell vor Ort",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "f11",
+    "typ": "wahl",
+    "kann": 4,
+    "frage": "Welcher Nachteil gehört zur dezentralen Lagerhaltung?",
+    "optionen": [
+     "Höhere Bestände, weil Teile mehrfach gelagert werden",
+     "Lange Wege zu den Verbrauchsstellen",
+     "Abhängigkeit von einem einzigen Lager"
+    ],
+    "richtig": 0,
+    "erklaerung": "Mehrere Lager bedeuten doppelte Bestände und mehr Kapitalbindung."
+   },
+   {
+    "id": "f12",
+    "typ": "wisch",
+    "kann": 4,
+    "aussage": "Bei zentraler Lagerhaltung sind die Wege zu den Filialen kürzer.",
+    "wahr": false,
+    "erklaerung": "Zentral heißt ein Lager für alle – die Wege werden länger."
+   },
+   {
+    "id": "f13",
+    "typ": "paare",
+    "kann": 5,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "FiFo",
+      "First in – first out"
+     ],
+     [
+      "LiFo",
+      "Last in – first out"
+     ],
+     [
+      "FiFo-Beispiel",
+      "Batterien, Motoröl, Reifen (Alterung)"
+     ],
+     [
+      "LiFo-Beispiel",
+      "Streusalz auf einem Haufen"
+     ]
+    ]
+   },
+   {
+    "id": "f14",
+    "typ": "warum",
+    "kann": 5,
+    "frage": "Sollte die Rhein-Mobil GmbH Batterien nach FiFo lagern?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Ältere Ware wird zuerst verkauft und altert nicht im Lager",
+     "Neue Ware ist immer billiger",
+     "So passen mehr Batterien ins Regal"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "FiFo verhindert Überalterung von Ware mit begrenzter Haltbarkeit."
+   },
+   {
+    "id": "f15",
+    "typ": "wisch",
+    "kann": 5,
+    "aussage": "Beim LiFo-Prinzip wird die zuletzt eingelagerte Ware zuerst entnommen.",
+    "wahr": true,
+    "erklaerung": "LiFo passt für Ware, die nicht altert, z. B. Schüttgut."
+   }
+  ]
+ },
+ {
+  "id": "eigenfremd",
+  "titel": "G Eigen- & Fremdlagerung (LS 3.7)",
+  "beschreibung": "KA 2 am 03.03.: Eigenlager, Fremdlager, Just-in-Time, kritische Menge und Beurteilung. Kann-Satz 1 = G1.",
+  "kannSaetze": [
+   "Ich kann zwischen Eigenlagerung und Fremdlagerung unterscheiden.",
+   "Ich kann das Just-in-Time-Prinzip erläutern.",
+   "Ich kann Eigenlagerung, Fremdlagerung und Just-in-Time bzgl. des Umweltschutzes beurteilen.",
+   "Ich kann Eigenlagerung, Fremdlagerung und Just-in-Time bzgl. wirtschaftlicher Aspekte beurteilen.",
+   "Ich kann Eigenlagerung, Fremdlagerung und Just-in-Time bzgl. sozialer Aspekte beurteilen."
+  ],
+  "karten": [
+   {
+    "id": "g01",
+    "typ": "paare",
+    "kann": 1,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "Eigenlagerung",
+      "eigenes Lager, eigenes Personal"
+     ],
+     [
+      "Fremdlagerung",
+      "Lagerhalter lagert gegen Entgelt"
+     ],
+     [
+      "Just-in-Time",
+      "Anlieferung genau zum Bedarf"
+     ]
+    ]
+   },
+   {
+    "id": "g02",
+    "typ": "koerbe",
+    "kann": 1,
+    "frage": "Vorteil von Eigen- oder Fremdlager?",
+    "koerbe": [
+     "Eigenlager",
+     "Fremdlager"
+    ],
+    "begriffe": [
+     [
+      "direkter Zugriff auf die Ware",
+      0
+     ],
+     [
+      "eigenes geschultes Personal",
+      0
+     ],
+     [
+      "keine Investition in Gebäude",
+      1
+     ],
+     [
+      "nur Kosten für genutzte Fläche",
+      1
+     ],
+     [
+      "flexibel bei Saisonspitzen",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "g03",
+    "typ": "wahl",
+    "kann": 1,
+    "frage": "Fixkosten Eigenlager 12.000 €, var. Kosten 2 €/Stück, Fremdlager 5 €/Stück. Kritische Menge?",
+    "optionen": [
+     "4.000 Stück",
+     "2.400 Stück",
+     "6.000 Stück"
+    ],
+    "richtig": 0,
+    "erklaerung": "12.000 ÷ (5 − 2) = 4.000 Stück – darüber lohnt sich das Eigenlager."
+   },
+   {
+    "id": "g04",
+    "typ": "warum",
+    "kann": 1,
+    "frage": "Lohnt sich ein Eigenlager bei sehr kleinen Mengen?",
+    "optionen": [
+     "Nein",
+     "Ja"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Die Fixkosten verteilen sich auf zu wenige Stück",
+     "Fremdlager nehmen keine großen Mengen",
+     "Eigenlager haben keine Fixkosten"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Unter der kritischen Menge ist das Fremdlager günstiger."
+   },
+   {
+    "id": "g05",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Was bedeutet Just-in-Time?",
+    "optionen": [
+     "Teile werden genau dann geliefert, wenn sie gebraucht werden",
+     "Teile werden immer sofort bezahlt",
+     "Teile werden auf Vorrat eingekauft"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ziel: Lagerbestände fast auf null senken."
+   },
+   {
+    "id": "g06",
+    "typ": "luecke",
+    "kann": 2,
+    "text": "Bei Just-in-Time übernimmt der {Lieferer} die Lagerhaltung.",
+    "ablenker": [
+     "Kunde",
+     "Staat",
+     "Spediteur des Kunden"
+    ],
+    "erklaerung": "Der Lieferer muss pünktlich und in kleinen Mengen liefern."
+   },
+   {
+    "id": "g07",
+    "typ": "ausreisser",
+    "kann": 2,
+    "frage": "Was passt nicht? Voraussetzungen für Just-in-Time:",
+    "begriffe": [
+     "Großes eigenes Lager",
+     "Zuverlässige Lieferer",
+     "Gute Verkehrswege",
+     "Enger Datenaustausch"
+    ],
+    "richtig": 0,
+    "erklaerung": "JIT braucht gerade kein großes Lager."
+   },
+   {
+    "id": "g08",
+    "typ": "wisch",
+    "kann": 3,
+    "aussage": "Just-in-Time ist immer umweltfreundlicher als ein eigenes Lager.",
+    "wahr": false,
+    "erklaerung": "Viele kleine Lieferungen bedeuten mehr Lkw-Fahrten, Staus und Emissionen."
+   },
+   {
+    "id": "g09",
+    "typ": "istdas",
+    "kann": 3,
+    "fall": "Statt einmal pro Woche kommt dreimal täglich ein Transporter mit Teilen.",
+    "frage": "Welche Umweltwirkung hat das?",
+    "optionen": [
+     "Mehr Verkehr und mehr CO₂",
+     "Weniger Verkehr",
+     "Keine Wirkung"
+    ],
+    "richtig": 0,
+    "erklaerung": "JIT verlagert das Lager auf die Straße („rollendes Lager“)."
+   },
+   {
+    "id": "g10",
+    "typ": "warum",
+    "kann": 3,
+    "frage": "Kann ein Fremdlager die Umwelt entlasten?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Lagerhalter bündeln Ware vieler Kunden und nutzen Fläche besser",
+     "Fremdlager haben nie Lkw-Verkehr",
+     "Fremdlager brauchen keine Energie"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Gemeinsame Nutzung spart Fläche, Gebäude und Fahrten."
+   },
+   {
+    "id": "g11",
+    "typ": "koerbe",
+    "kann": 4,
+    "frage": "Wirtschaftlicher Vorteil oder Nachteil von Just-in-Time?",
+    "koerbe": [
+     "Vorteil",
+     "Nachteil"
+    ],
+    "begriffe": [
+     [
+      "wenig gebundenes Kapital",
+      0
+     ],
+     [
+      "geringe Lagerkosten",
+      0
+     ],
+     [
+      "Stillstand bei Lieferausfall",
+      1
+     ],
+     [
+      "Abhängigkeit vom Lieferer",
+      1
+     ],
+     [
+      "höhere Transportkosten",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "g12",
+    "typ": "folge",
+    "kann": 4,
+    "fall": "Wegen eines Streiks kommt die JIT-Lieferung für Ölfilter nicht. Ein Lager gibt es nicht.",
+    "frage": "Was folgt daraus?",
+    "optionen": [
+     "Werkstattaufträge können nicht erledigt werden",
+     "Die Kosten sinken",
+     "Der Lieferer muss das Autohaus kaufen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ohne Puffer führt jeder Lieferausfall sofort zum Stillstand."
+   },
+   {
+    "id": "g13",
+    "typ": "wahl",
+    "kann": 4,
+    "frage": "Welcher wirtschaftliche Nachteil hat ein Eigenlager?",
+    "optionen": [
+     "Hohe Fixkosten und viel gebundenes Kapital",
+     "Kein Zugriff auf die Ware",
+     "Abhängigkeit vom Lagerhalter"
+    ],
+    "richtig": 0,
+    "erklaerung": "Gebäude, Personal und Bestand kosten auch, wenn wenig verkauft wird."
+   },
+   {
+    "id": "g14",
+    "typ": "koerbe",
+    "kann": 5,
+    "frage": "Soziale Wirkung: eher positiv oder negativ?",
+    "koerbe": [
+     "positiv",
+     "negativ"
+    ],
+    "begriffe": [
+     [
+      "Eigenlager sichert Arbeitsplätze im Betrieb",
+      0
+     ],
+     [
+      "Fremdlager schafft Jobs beim Logistiker",
+      0
+     ],
+     [
+      "Zeitdruck für Lkw-Fahrer bei JIT",
+      1
+     ],
+     [
+      "Abbau von Lagerarbeitsplätzen",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "g15",
+    "typ": "blitz",
+    "kann": 5,
+    "frage": "Nenne je einen sozialen Aspekt für Eigenlager und Just-in-Time.",
+    "antwort": "Eigenlager: sichere Arbeitsplätze im Betrieb. JIT: hoher Zeitdruck und Stress für Fahrer, Lagerjobs fallen weg.",
+    "kontrolle": {
+     "frage": "Welcher Aspekt ist sozial?",
+     "optionen": [
+      "Arbeitsbedingungen der Fahrer",
+      "Höhe der Zinskosten",
+      "CO₂-Ausstoß"
+     ],
+     "richtig": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "lagerkennzahlen",
+  "titel": "H Wirtschaftliche Lagerhaltung (LS 3.8)",
+  "beschreibung": "KA 2 am 03.03.: Ø Lagerbestand, Umschlagshäufigkeit, Lagerdauer, Lagerzinsen, Branchenvergleich. Kann-Satz 1 = H1.",
+  "kannSaetze": [
+   "Ich kann den durchschnittlichen Lagerbestand entsprechend der gegebenen Daten berechnen.",
+   "Ich kann die Umschlagshäufigkeit anhand der gegebenen Daten berechnen.",
+   "Ich kann die durchschnittliche Lagerdauer anhand der gegebenen Daten berechnen.",
+   "Ich kann den Lagerzinssatz anhand der gegebenen Daten berechnen.",
+   "Ich kann die Lagerzinsen anhand der gegebenen Daten berechnen.",
+   "Ich kann die unter H1 bis H5 gegebenen Kennzahlen interpretieren.",
+   "Ich kann errechnete Kennzahlen mit Branchenwerten vergleichen und entscheiden, ob der errechnete Wert im Vergleich positiv oder negativ ist.",
+   "Ich kann mögliche Ursachen für Abweichungen von Branchenwerten erläutern.",
+   "Ich kann Empfehlungen für Korrekturen der errechneten Kennzahlen geben.",
+   "Ich kann die Zusammenhänge zwischen den Lagerkennzahlen nachvollziehen."
+  ],
+  "karten": [
+   {
+    "id": "h01",
+    "typ": "paare",
+    "kann": 1,
+    "frage": "Ordne die Formel zu.",
+    "paare": [
+     [
+      "Jahresinventur",
+      "(Anfangsbestand + Endbestand) ÷ 2"
+     ],
+     [
+      "Monatsinventuren",
+      "(Anfangsbestand + 12 Monatsendbestände) ÷ 13"
+     ],
+     [
+      "Quartalsinventuren",
+      "(Anfangsbestand + 4 Quartalsendbestände) ÷ 5"
+     ]
+    ]
+   },
+   {
+    "id": "h02",
+    "typ": "wahl",
+    "kann": 1,
+    "frage": "Anfangsbestand 400 Stück, Endbestand 600 Stück. Ø Lagerbestand?",
+    "optionen": [
+     "500 Stück",
+     "1.000 Stück",
+     "200 Stück"
+    ],
+    "richtig": 0,
+    "erklaerung": "(400 + 600) ÷ 2 = 500 Stück."
+   },
+   {
+    "id": "h03",
+    "typ": "folge",
+    "kann": 1,
+    "fall": "Bremsscheiben: Summe aus Anfangsbestand und 12 Monatsendbeständen = 944 Stück.",
+    "frage": "Wie hoch ist der Ø Lagerbestand?",
+    "optionen": [
+     "72,6 Stück",
+     "78,7 Stück",
+     "944 Stück"
+    ],
+    "richtig": 0,
+    "erklaerung": "944 ÷ 13 = 72,6 Stück – geteilt durch 13, nicht 12."
+   },
+   {
+    "id": "h04",
+    "typ": "luecke",
+    "kann": 2,
+    "text": "Umschlagshäufigkeit = Wareneinsatz ÷ {Ø Lagerbestand}.",
+    "ablenker": [
+     "Ø Lagerdauer",
+     "Höchstbestand",
+     "Lagerzinssatz"
+    ],
+    "erklaerung": "Sie zeigt, wie oft der Ø Bestand im Jahr verkauft und ersetzt wird."
+   },
+   {
+    "id": "h05",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Wareneinsatz 6.000 Stück, Ø Lagerbestand 500 Stück. Umschlagshäufigkeit?",
+    "optionen": [
+     "12",
+     "30",
+     "0,08"
+    ],
+    "richtig": 0,
+    "erklaerung": "6.000 ÷ 500 = 12-mal im Jahr."
+   },
+   {
+    "id": "h06",
+    "typ": "blitz",
+    "kann": 2,
+    "frage": "Die Ø Lagerdauer beträgt 60 Tage. Wie hoch ist die Umschlagshäufigkeit?",
+    "antwort": "360 ÷ 60 = 6.",
+    "kontrolle": {
+     "frage": "Welche Formel nutzt du?",
+     "optionen": [
+      "Umschlagshäufigkeit = 360 ÷ Ø Lagerdauer",
+      "Umschlagshäufigkeit = 360 × Ø Lagerdauer",
+      "Umschlagshäufigkeit = Ø Lagerdauer ÷ 360"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "h07",
+    "typ": "wahl",
+    "kann": 3,
+    "frage": "Umschlagshäufigkeit 9. Ø Lagerdauer?",
+    "optionen": [
+     "40 Tage",
+     "9 Tage",
+     "3.240 Tage"
+    ],
+    "richtig": 0,
+    "erklaerung": "360 ÷ 9 = 40 Tage."
+   },
+   {
+    "id": "h08",
+    "typ": "luecke",
+    "kann": 3,
+    "text": "Ø Lagerdauer = 360 ÷ {Umschlagshäufigkeit}.",
+    "ablenker": [
+     "Ø Lagerbestand",
+     "Wareneinsatz",
+     "Lagerzinssatz"
+    ],
+    "erklaerung": "Die Ø Lagerdauer zeigt, wie viele Tage ein Teil im Schnitt liegt."
+   },
+   {
+    "id": "h09",
+    "typ": "wisch",
+    "kann": 3,
+    "aussage": "Die Ø Lagerdauer wird in Tagen angegeben.",
+    "wahr": true,
+    "erklaerung": "Gerechnet wird mit 360 Tagen pro Jahr."
+   },
+   {
+    "id": "h10",
+    "typ": "wahl",
+    "kann": 4,
+    "frage": "Marktzinssatz 9 %, Ø Lagerdauer 30 Tage. Lagerzinssatz?",
+    "optionen": [
+     "0,75 %",
+     "9 %",
+     "2,7 %"
+    ],
+    "richtig": 0,
+    "erklaerung": "9 × 30 ÷ 360 = 0,75 %."
+   },
+   {
+    "id": "h11",
+    "typ": "luecke",
+    "kann": 4,
+    "text": "Lagerzinssatz = Jahreszinssatz × Ø Lagerdauer ÷ {360}.",
+    "ablenker": [
+     "100",
+     "12",
+     "Umschlagshäufigkeit"
+    ],
+    "erklaerung": "Der Zins gilt nur für die Tage, die die Ware im Lager liegt."
+   },
+   {
+    "id": "h12",
+    "typ": "blitz",
+    "kann": 4,
+    "frage": "Was gibt der Lagerzinssatz an?",
+    "antwort": "Welchen Zins das im Lager gebundene Kapital während der Ø Lagerdauer kostet.",
+    "kontrolle": {
+     "frage": "Steigt der Lagerzinssatz bei längerer Lagerdauer?",
+     "optionen": [
+      "Ja",
+      "Nein",
+      "Er bleibt gleich"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "h13",
+    "typ": "wahl",
+    "kann": 5,
+    "frage": "Ø Lagerbestand 50.000 €, Lagerzinssatz 0,75 %. Lagerzinsen?",
+    "optionen": [
+     "375 €",
+     "3.750 €",
+     "37,50 €"
+    ],
+    "richtig": 0,
+    "erklaerung": "50.000 × 0,75 ÷ 100 = 375 €."
+   },
+   {
+    "id": "h14",
+    "typ": "folge",
+    "kann": 5,
+    "fall": "Ø Lagerbestand 72,6 Stück zu je 36,65 €. Lagerzinssatz 1 %.",
+    "frage": "Wie hoch sind die Lagerzinsen?",
+    "optionen": [
+     "26,61 €",
+     "2.660,79 €",
+     "0,73 €"
+    ],
+    "richtig": 0,
+    "erklaerung": "72,6 × 36,65 = 2.660,79 € × 1 % = 26,61 €."
+   },
+   {
+    "id": "h15",
+    "typ": "wisch",
+    "kann": 5,
+    "aussage": "Für die Lagerzinsen braucht man den Ø Lagerbestand in Euro.",
+    "wahr": true,
+    "erklaerung": "Lagerzinsen = Ø Lagerbestand (€) × Lagerzinssatz ÷ 100."
+   },
+   {
+    "id": "h16",
+    "typ": "paare",
+    "kann": 6,
+    "frage": "Was sagt die Kennzahl aus?",
+    "paare": [
+     [
+      "Ø Lagerbestand",
+      "wie viel im Schnitt im Lager liegt"
+     ],
+     [
+      "Umschlagshäufigkeit",
+      "wie oft der Bestand pro Jahr verkauft wird"
+     ],
+     [
+      "Ø Lagerdauer",
+      "wie lange ein Teil im Schnitt liegt"
+     ],
+     [
+      "Lagerzinsen",
+      "was das gebundene Kapital kostet"
+     ]
+    ]
+   },
+   {
+    "id": "h17",
+    "typ": "wahl",
+    "kann": 6,
+    "frage": "Die Umschlagshäufigkeit steigt von 5 auf 5,5. Was bedeutet das?",
+    "optionen": [
+     "Die Kosten der Kapitalbindung sinken",
+     "Die Einkaufspreise steigen",
+     "Die Lagerdauer steigt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Je öfter umgeschlagen wird, desto kürzer liegt das Kapital fest."
+   },
+   {
+    "id": "h18",
+    "typ": "koerbe",
+    "kann": 7,
+    "frage": "Branchenwert Umschlagshäufigkeit 8. Ist dein Wert positiv oder negativ?",
+    "koerbe": [
+     "positiv",
+     "negativ"
+    ],
+    "begriffe": [
+     [
+      "10",
+      0
+     ],
+     [
+      "12",
+      0
+     ],
+     [
+      "6",
+      1
+     ],
+     [
+      "4",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "h19",
+    "typ": "folge",
+    "kann": 7,
+    "fall": "Branche: Ø Lagerdauer 45 Tage. Rhein-Mobil GmbH: 60 Tage.",
+    "frage": "Wie ist der Wert zu beurteilen?",
+    "optionen": [
+     "Negativ – Ware liegt länger",
+     "Positiv – mehr Vorrat",
+     "Gleich gut"
+    ],
+    "richtig": 0,
+    "erklaerung": "Längere Lagerdauer bedeutet mehr gebundenes Kapital und höhere Kosten."
+   },
+   {
+    "id": "h20",
+    "typ": "wisch",
+    "kann": 7,
+    "aussage": "Ein Lagerzinssatz über dem Branchenwert ist positiv.",
+    "wahr": false,
+    "erklaerung": "Höhere Lagerzinsen bedeuten höhere Kosten – das ist negativ."
+   },
+   {
+    "id": "h21",
+    "typ": "ausreisser",
+    "kann": 8,
+    "frage": "Was passt nicht? Ursachen für zu niedrige Umschlagshäufigkeit:",
+    "begriffe": [
+     "Sehr kleine Bestellmengen",
+     "Ladenhüter im Lager",
+     "Zu hohe Sicherheitsbestände",
+     "Nachfrage gesunken"
+    ],
+    "richtig": 0,
+    "erklaerung": "Kleine Bestellmengen senken den Bestand und erhöhen die Umschlagshäufigkeit."
+   },
+   {
+    "id": "h22",
+    "typ": "blitz",
+    "kann": 8,
+    "frage": "Nenne zwei Ursachen für eine zu lange Lagerdauer.",
+    "antwort": "Z. B. zu große Bestellmengen, Ladenhüter, zu hoher Mindestbestand, sinkender Absatz.",
+    "kontrolle": {
+     "frage": "Was erhöht die Lagerdauer?",
+     "optionen": [
+      "Bestellung großer Mengen wegen Rabatt",
+      "Just-in-Time-Lieferung",
+      "Abverkauf von Ladenhütern"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "h23",
+    "typ": "koerbe",
+    "kann": 9,
+    "frage": "Hilft die Maßnahme, die Lagerdauer zu senken?",
+    "koerbe": [
+     "hilft",
+     "hilft nicht"
+    ],
+    "begriffe": [
+     [
+      "Bestellmengen verkleinern",
+      0
+     ],
+     [
+      "Ladenhüter im Angebot abverkaufen",
+      0
+     ],
+     [
+      "Sortiment bereinigen",
+      0
+     ],
+     [
+      "Höchstbestand erhöhen",
+      1
+     ],
+     [
+      "Mindestbestand verdoppeln",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "h24",
+    "typ": "folge",
+    "kann": 9,
+    "fall": "Die Umschlagshäufigkeit für Bremsscheiben liegt deutlich unter dem Branchenwert.",
+    "frage": "Welche Empfehlung ist sinnvoll?",
+    "optionen": [
+     "Meldebestand und Bestellmenge prüfen und senken",
+     "Mehr Bremsscheiben auf Vorrat kaufen",
+     "Marktzinssatz erhöhen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Weniger Bestand bei gleichem Absatz erhöht die Umschlagshäufigkeit."
+   },
+   {
+    "id": "h25",
+    "typ": "reihenfolge",
+    "kann": 10,
+    "frage": "Bringe die Wirkungskette in die richtige Reihenfolge.",
+    "schritte": [
+     "Ø Lagerbestand sinkt",
+     "Umschlagshäufigkeit steigt",
+     "Ø Lagerdauer sinkt",
+     "Lagerzinssatz sinkt",
+     "Lagerzinsen sinken"
+    ]
+   },
+   {
+    "id": "h26",
+    "typ": "warum",
+    "kann": 10,
+    "frage": "Steigt die Umschlagshäufigkeit, wenn die Lagerdauer sinkt?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Beide hängen über 360 Tage zusammen: UH = 360 ÷ Lagerdauer",
+     "Sie sind unabhängig voneinander",
+     "Die Lagerdauer hängt nur vom Zinssatz ab"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Kürzere Lagerdauer = häufigerer Umschlag."
+   }
+  ]
+ },
+ {
+  "id": "zahlungsverkehr",
+  "titel": "I Betrieblicher Zahlungsverkehr (LS 3.9)",
+  "beschreibung": "KA 2 am 03.03.: Dauerauftrag, Lastschrift, SEPA, Sammel- und Echtzeitüberweisung, Fehlüberweisung. Kann-Satz 1 = I1.",
+  "kannSaetze": [
+   "Ich kann zwischen Lastschrift und Dauerauftrag unterscheiden.",
+   "Ich kann erläutern, für welche Bereiche des betrieblichen Zahlungsverkehrs sich Daueraufträge besonders eignen.",
+   "Ich kann erläutern, für welche Bereiche des betrieblichen Zahlungsverkehrs sich Lastschriftverfahren besonders eignen.",
+   "Ich kann Vorteile von Daueraufträgen für Zahler und Zahlungsempfänger nennen.",
+   "Ich kann Vorteile von Lastschriftverfahren für Zahler und Zahlungsempfänger nennen.",
+   "Ich kann entscheiden, welche Art von Überweisung sich für verschiedene Fälle eignet.",
+   "Ich kann zwischen SEPA-Basislastschrift und SEPA-Firmenlastschrift unterscheiden (früher: Einzugsermächtigung/Abbuchungsauftrag, seit 2014 abgelöst).",
+   "Ich kann Beispiele für Anlässe für Sammel- oder Echtzeitüberweisungen nennen.",
+   "Ich kann Fehlüberweisungen korrigieren."
+  ],
+  "karten": [
+   {
+    "id": "i01",
+    "typ": "paare",
+    "kann": 1,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "Dauerauftrag",
+      "Zahler beauftragt seine Bank: gleicher Betrag, fester Termin"
+     ],
+     [
+      "Lastschrift",
+      "Empfänger zieht Betrag vom Konto des Zahlers ein"
+     ]
+    ]
+   },
+   {
+    "id": "i02",
+    "typ": "koerbe",
+    "kann": 1,
+    "frage": "Dauerauftrag oder Lastschrift?",
+    "koerbe": [
+     "Dauerauftrag",
+     "Lastschrift"
+    ],
+    "begriffe": [
+     [
+      "Initiative beim Zahler",
+      0
+     ],
+     [
+      "immer gleicher Betrag",
+      0
+     ],
+     [
+      "Initiative beim Empfänger",
+      1
+     ],
+     [
+      "Betrag kann schwanken",
+      1
+     ],
+     [
+      "Mandat nötig",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "i03",
+    "typ": "wisch",
+    "kann": 1,
+    "aussage": "Beim Dauerauftrag holt sich der Empfänger das Geld selbst.",
+    "wahr": false,
+    "erklaerung": "Den Dauerauftrag erteilt der Zahler seiner eigenen Bank."
+   },
+   {
+    "id": "i04",
+    "typ": "koerbe",
+    "kann": 2,
+    "frage": "Eignet sich ein Dauerauftrag?",
+    "koerbe": [
+     "Dauerauftrag geeignet",
+     "nicht geeignet"
+    ],
+    "begriffe": [
+     [
+      "Miete für das Außenlager",
+      0
+     ],
+     [
+      "monatliche Leasingrate",
+      0
+     ],
+     [
+      "Stromrechnung mit wechselndem Betrag",
+      1
+     ],
+     [
+      "einmalige Lieferantenrechnung",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "i05",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Wofür eignet sich ein Dauerauftrag am besten?",
+    "optionen": [
+     "Regelmäßige Zahlungen in gleicher Höhe",
+     "Einmalige dringende Zahlungen",
+     "Schwankende Verbrauchskosten"
+    ],
+    "richtig": 0,
+    "erklaerung": "Typisch: Miete, Leasingraten, Beiträge."
+   },
+   {
+    "id": "i06",
+    "typ": "wahl",
+    "kann": 3,
+    "frage": "Wofür eignet sich eine Lastschrift am besten?",
+    "optionen": [
+     "Regelmäßige Zahlungen in wechselnder Höhe",
+     "Einmalige Zahlung an einen neuen Lieferer",
+     "Gleichbleibende Miete"
+    ],
+    "richtig": 0,
+    "erklaerung": "Typisch: Strom, Telefon, Kfz-Steuer, Versicherungen."
+   },
+   {
+    "id": "i07",
+    "typ": "istdas",
+    "kann": 3,
+    "fall": "Die Telefonrechnung der Rhein-Mobil GmbH ist jeden Monat anders hoch.",
+    "frage": "Welches Verfahren passt?",
+    "optionen": [
+     "Lastschrift",
+     "Dauerauftrag",
+     "Echtzeitüberweisung"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei wechselnden Beträgen zieht der Empfänger den richtigen Betrag ein."
+   },
+   {
+    "id": "i08",
+    "typ": "koerbe",
+    "kann": 4,
+    "frage": "Vorteil des Dauerauftrags für wen?",
+    "koerbe": [
+     "Zahler",
+     "Empfänger"
+    ],
+    "begriffe": [
+     [
+      "keine Termine vergessen",
+      0
+     ],
+     [
+      "keine Mahngebühren",
+      0
+     ],
+     [
+      "Arbeitsersparnis",
+      0
+     ],
+     [
+      "pünktlicher Zahlungseingang",
+      1
+     ],
+     [
+      "weniger Mahnaufwand",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "i09",
+    "typ": "blitz",
+    "kann": 4,
+    "frage": "Nenne einen Vorteil des Dauerauftrags für den Zahler.",
+    "antwort": "Er spart Arbeit und vergisst keine Zahlung, also keine Mahnkosten.",
+    "kontrolle": {
+     "frage": "Und für den Empfänger?",
+     "optionen": [
+      "Pünktlicher Geldeingang",
+      "Er kann den Betrag selbst ändern",
+      "Er erhält Skonto"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "i10",
+    "typ": "koerbe",
+    "kann": 5,
+    "frage": "Vorteil der Lastschrift für wen?",
+    "koerbe": [
+     "Zahler",
+     "Empfänger"
+    ],
+    "begriffe": [
+     [
+      "keine Fristen überwachen",
+      0
+     ],
+     [
+      "kann Basislastschrift zurückgeben",
+      0
+     ],
+     [
+      "bestimmt Zeitpunkt des Geldeingangs",
+      1
+     ],
+     [
+      "richtiger Betrag wird eingezogen",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "i11",
+    "typ": "wisch",
+    "kann": 5,
+    "aussage": "Bei der Lastschrift muss der Zahler jede Rechnung selbst überweisen.",
+    "wahr": false,
+    "erklaerung": "Der Empfänger zieht den Betrag ein – der Zahler spart Arbeit."
+   },
+   {
+    "id": "i12",
+    "typ": "paare",
+    "kann": 6,
+    "frage": "Welche Überweisungsart passt?",
+    "paare": [
+     [
+      "Gehälter an 20 Mitarbeiter",
+      "Sammelüberweisung"
+     ],
+     [
+      "Zahlung muss heute noch ankommen",
+      "Echtzeitüberweisung"
+     ],
+     [
+      "Rechnung soll am 15. bezahlt werden",
+      "Terminüberweisung"
+     ],
+     [
+      "jeden Monat gleiche Miete",
+      "Dauerauftrag"
+     ]
+    ]
+   },
+   {
+    "id": "i13",
+    "typ": "folge",
+    "kann": 6,
+    "fall": "Die Skontofrist endet heute, das Geld muss sofort beim Lieferer sein.",
+    "frage": "Welche Zahlungsart wählst du?",
+    "optionen": [
+     "Echtzeitüberweisung",
+     "Normale Überweisung",
+     "Lastschrift"
+    ],
+    "richtig": 0,
+    "erklaerung": "Echtzeitüberweisungen kommen in Sekunden an, auch am Wochenende."
+   },
+   {
+    "id": "i14",
+    "typ": "wahl",
+    "kann": 6,
+    "frage": "Warum sollte man eine Rechnung nicht per Dauerauftrag bezahlen?",
+    "optionen": [
+     "Weil sie nur einmal anfällt",
+     "Weil Daueraufträge verboten sind",
+     "Weil der Betrag zu hoch ist"
+    ],
+    "richtig": 0,
+    "erklaerung": "Einmalige Zahlungen erledigt man mit einer Einzelüberweisung."
+   },
+   {
+    "id": "i15",
+    "typ": "paare",
+    "kann": 7,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "SEPA-Basislastschrift",
+      "auch für Verbraucher, Rückgabe bis 8 Wochen"
+     ],
+     [
+      "SEPA-Firmenlastschrift",
+      "nur zwischen Unternehmen, keine Rückgabe"
+     ],
+     [
+      "Mandat",
+      "Erlaubnis des Zahlers zum Einzug"
+     ]
+    ]
+   },
+   {
+    "id": "i16",
+    "typ": "folge",
+    "kann": 7,
+    "fall": "Ein Lieferer zieht per SEPA-Basislastschrift 300 € von der Rhein-Mobil GmbH ein. Der Betrag stimmt nicht.",
+    "frage": "Was kann die Rhein-Mobil GmbH tun?",
+    "optionen": [
+     "Lastschrift innerhalb von 8 Wochen zurückgeben",
+     "Nichts, die Zahlung ist endgültig",
+     "Nur mit Zustimmung des Lieferers zurückholen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei der Basislastschrift gilt 8 Wochen Rückgaberecht ohne Begründung."
+   },
+   {
+    "id": "i17",
+    "typ": "wisch",
+    "kann": 7,
+    "aussage": "Bei der SEPA-Firmenlastschrift kann der Zahler die Belastung nicht zurückgeben.",
+    "wahr": true,
+    "erklaerung": "Dafür muss er das Mandat vorher seiner eigenen Bank bestätigen."
+   },
+   {
+    "id": "i18",
+    "typ": "ausreisser",
+    "kann": 7,
+    "frage": "Was passt nicht? Aktuelle Lastschriftverfahren:",
+    "begriffe": [
+     "Abbuchungsauftrag",
+     "SEPA-Basislastschrift",
+     "SEPA-Firmenlastschrift",
+     "SEPA-Mandat"
+    ],
+    "richtig": 0,
+    "erklaerung": "Abbuchungsauftrag und Einzugsermächtigung wurden 2014 durch SEPA abgelöst."
+   },
+   {
+    "id": "i19",
+    "typ": "koerbe",
+    "kann": 8,
+    "frage": "Sammel- oder Echtzeitüberweisung?",
+    "koerbe": [
+     "Sammelüberweisung",
+     "Echtzeitüberweisung"
+    ],
+    "begriffe": [
+     [
+      "Gehälter aller Mitarbeiter",
+      0
+     ],
+     [
+      "mehrere Lieferantenrechnungen am Monatsende",
+      0
+     ],
+     [
+      "letzter Tag der Skontofrist",
+      1
+     ],
+     [
+      "Kaution muss sofort da sein",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "i20",
+    "typ": "blitz",
+    "kann": 8,
+    "frage": "Was ist eine Echtzeitüberweisung?",
+    "antwort": "Eine Überweisung, die in Sekunden gutgeschrieben wird, rund um die Uhr. Seit Oktober 2025 nicht teurer als normal.",
+    "kontrolle": {
+     "frage": "Was prüft die Bank seit 2025 zusätzlich?",
+     "optionen": [
+      "Ob Name und IBAN zusammenpassen",
+      "Ob der Empfänger Kaufmann ist",
+      "Ob die Rechnung stimmt"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "i21",
+    "typ": "reihenfolge",
+    "kann": 9,
+    "frage": "Eine Überweisung ging an die falsche IBAN. Bringe die Schritte in eine sinnvolle Reihenfolge.",
+    "schritte": [
+     "Fehler sofort bemerken und Bank anrufen",
+     "Bank um Rückruf der Zahlung bitten",
+     "Empfänger zur Rückzahlung auffordern",
+     "Zahlung an richtigen Empfänger erneut ausführen"
+    ]
+   },
+   {
+    "id": "i22",
+    "typ": "wahl",
+    "kann": 9,
+    "frage": "Muss ein falscher Empfänger das Geld zurückzahlen?",
+    "optionen": [
+     "Ja, er hat es ohne Rechtsgrund erhalten",
+     "Nein, Überweisung ist Überweisung",
+     "Nur, wenn er Kaufmann ist"
+    ],
+    "richtig": 0,
+    "erklaerung": "Wer Geld ohne Rechtsgrund bekommt, muss es herausgeben (§ 812 BGB)."
+   },
+   {
+    "id": "i23",
+    "typ": "wisch",
+    "kann": 9,
+    "aussage": "Eine ausgeführte Echtzeitüberweisung kann man einfach selbst stornieren.",
+    "wahr": false,
+    "erklaerung": "Sie ist sofort endgültig – helfen nur Rückrufbitte und Rückforderung."
+   }
+  ]
+ },
+ {
+  "id": "skonto",
+  "titel": "J Zahlung mit Skonto (LS 3.10)",
+  "beschreibung": "KA 2 am 03.03.: Lohnt sich Skonto mit Kredit? Überschlag, genaue Rechnung, Buchungssatz. Kann-Satz 1 = J1.",
+  "kannSaetze": [
+   "Ich kann anhand einer übersichtlichen Berechnung entscheiden, ob sich die Ausnutzung von Skonto m. H. eines Kredites lohnt (genaue Berechnung + Überschlags-Methode).",
+   "Ich kann die notwendigen Buchungssätze zur Zahlung unter Abzug von Skonto bilden."
+  ],
+  "karten": [
+   {
+    "id": "j01",
+    "typ": "wahl",
+    "kann": 1,
+    "frage": "Überschlag: 2 % Skonto bei 10 Tagen, Ziel 30 Tage. Effektiver Jahreszins?",
+    "optionen": [
+     "36 %",
+     "2 %",
+     "24 %"
+    ],
+    "richtig": 0,
+    "erklaerung": "2 × 360 ÷ (30 − 10) = 36 % – viel mehr als ein Kreditzins."
+   },
+   {
+    "id": "j02",
+    "typ": "luecke",
+    "kann": 1,
+    "text": "Effektiver Jahreszins ≈ Skontosatz × 360 ÷ ({Zahlungsziel − Skontofrist}).",
+    "ablenker": [
+     "Zahlungsziel + Skontofrist",
+     "Skontofrist",
+     "Zahlungsziel"
+    ],
+    "erklaerung": "Skonto gibt es für die Tage, die man früher zahlt."
+   },
+   {
+    "id": "j03",
+    "typ": "folge",
+    "kann": 1,
+    "fall": "Rechnung 11.900 €, 2 % Skonto in 10 Tagen, Ziel 30 Tage. Kredit kostet 12 % für 20 Tage.",
+    "frage": "Lohnt sich der Kredit?",
+    "optionen": [
+     "Ja: Skonto 238 € > Zinsen 77,75 €",
+     "Nein: Zinsen 238 € > Skonto 77,75 €",
+     "Egal, beides kostet gleich"
+    ],
+    "richtig": 0,
+    "erklaerung": "Zinsen: 11.662 × 12 × 20 ÷ 36.000 = 77,75 €, Ersparnis 160,25 €."
+   },
+   {
+    "id": "j04",
+    "typ": "reihenfolge",
+    "kann": 1,
+    "frage": "Bringe die genaue Berechnung in die richtige Reihenfolge.",
+    "schritte": [
+     "Skontobetrag berechnen",
+     "Überweisungsbetrag = Rechnung − Skonto",
+     "Kreditzinsen für die Tage bis zum Zahlungsziel",
+     "Skonto mit Zinsen vergleichen"
+    ]
+   },
+   {
+    "id": "j05",
+    "typ": "warum",
+    "kann": 1,
+    "frage": "Sollte man Skonto mit einem Kredit zu 10 % nutzen?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Skonto entspricht meist über 30 % Jahreszins",
+     "Kredite sind immer billiger als Skonto",
+     "Skonto gibt es nur bei Barzahlung"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Der Kreditzins liegt fast immer unter dem Skonto-Jahreszins."
+   },
+   {
+    "id": "j06",
+    "typ": "blitz",
+    "kann": 1,
+    "frage": "Rechnung vom 22.03. über 996,63 €, 2 % Skonto in 10 Tagen. Zahlung am 30.03. Überweisungsbetrag?",
+    "antwort": "996,63 × 0,98 = 976,70 €.",
+    "kontrolle": {
+     "frage": "Warum darf Skonto abgezogen werden?",
+     "optionen": [
+      "Zahlung liegt in der 10-Tage-Frist",
+      "Weil die Rechnung über 500 € liegt",
+      "Skonto darf man immer abziehen"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "j07",
+    "typ": "reihenfolge",
+    "kann": 2,
+    "frage": "Bringe den Buchungssatz in die richtige Reihenfolge (Soll vor Haben).",
+    "schritte": [
+     "Verbindlichkeiten a. LL (Soll)",
+     "an Bank (Haben)",
+     "an Bestand Teile (Haben, Skonto netto)",
+     "an Vorsteuer (Haben, Steueranteil)"
+    ]
+   },
+   {
+    "id": "j08",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Rechnung 1.190 € brutto, 2 % Skonto. Wie wird der Skonto gebucht?",
+    "optionen": [
+     "Bestand Teile 20,00 € und Vorsteuer 3,80 € im Haben",
+     "Bestand Teile 23,80 € im Soll",
+     "Bank 23,80 € im Soll"
+    ],
+    "richtig": 0,
+    "erklaerung": "Skonto brutto 23,80 € = 20,00 € netto + 3,80 € Vorsteuerkorrektur."
+   },
+   {
+    "id": "j09",
+    "typ": "folge",
+    "kann": 2,
+    "fall": "Rechnung über 416,50 € brutto, Zahlung mit 2 % Skonto.",
+    "frage": "Welcher Betrag wird von der Bank überwiesen?",
+    "optionen": [
+     "408,17 €",
+     "416,50 €",
+     "409,50 €"
+    ],
+    "richtig": 0,
+    "erklaerung": "Skonto 8,33 € (7,00 € netto + 1,33 € Vorsteuer), Bank 416,50 − 8,33 = 408,17 €."
+   },
+   {
+    "id": "j10",
+    "typ": "wisch",
+    "kann": 2,
+    "aussage": "Durch Skonto muss auch die Vorsteuer korrigiert werden.",
+    "wahr": true,
+    "erklaerung": "Der Nettowert sinkt, also sinkt auch die abziehbare Vorsteuer."
+   },
+   {
+    "id": "j11",
+    "typ": "koerbe",
+    "kann": 2,
+    "frage": "Soll oder Haben beim Buchungssatz?",
+    "koerbe": [
+     "Soll",
+     "Haben"
+    ],
+    "begriffe": [
+     [
+      "Verbindlichkeiten a. LL",
+      0
+     ],
+     [
+      "Bank",
+      1
+     ],
+     [
+      "Bestand Teile (Skonto)",
+      1
+     ],
+     [
+      "Vorsteuer (Korrektur)",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "schlechtleistung",
+  "titel": "K Schlechtleistung / Mangelhafte Lieferung (LS 3.11)",
+  "beschreibung": "Nach KA 2: Sachmängel nach § 434 (seit 2022), Prüf- und Rügepflicht, Rechte des Käufers. Kann-Satz 1 = K1.",
+  "kannSaetze": [
+   "Ich kann erklären, was man unter einer Schlechtleistung versteht.",
+   "Ich kann die Sachmängel nach § 434 BGB (seit 2022) unterscheiden: subjektive Anforderungen, objektive Anforderungen (inkl. Werbeaussagen), Montageanforderungen, Falschlieferung.",
+   "Ich kann Mangelarten hinsichtlich ihrer Erkennbarkeit unterscheiden.",
+   "Ich kann Mangelarten hinsichtlich ihres Umfangs unterscheiden.",
+   "Ich kann zwischen Prüf- & Rügepflicht unterscheiden.",
+   "Ich kann den Unterschied zwischen Verbrauchsgüterkauf, ein- & zweiseitigem Handelskauf & bürgerlichem Kauf erläutern.",
+   "Ich kann erklären, warum es unterschiedliche Prüf- & Rügepflichten für Privat- & Kaufleute gibt, und diese nennen.",
+   "Ich kann den Unterschied zwischen unverzüglicher & sofortiger Prüfung erklären.",
+   "Ich kann die Begriffe „Gewährleistung“ & „Beweislastumkehr“ (1 Jahr, § 477 BGB) erklären.",
+   "Ich kann den Unterschied zwischen vorrangigen & nachrangigen Rechten erläutern.",
+   "Ich kann erklären, was man unter Nacherfüllung versteht und wie diese aussehen kann.",
+   "Ich kann alle nachrangigen Rechte + Voraussetzungen aufzählen.",
+   "Ich kann zwischen Schadensersatz & Ersatz vergeblicher Aufwendungen unterscheiden.",
+   "Ich kann auf den rechtlichen Bestimmungen aufbauende Lösungen für Fälle der Sachmangelhaftung entwickeln."
+  ],
+  "karten": [
+   {
+    "id": "k01",
+    "typ": "wahl",
+    "kann": 1,
+    "frage": "Was ist eine Schlechtleistung?",
+    "optionen": [
+     "Die Ware hat bei Gefahrübergang einen Sach- oder Rechtsmangel",
+     "Die Ware kommt zu spät",
+     "Der Käufer zahlt nicht"
+    ],
+    "richtig": 0,
+    "erklaerung": "Der Verkäufer verletzt seine Pflicht, mangelfrei zu liefern (§ 433 Abs. 1)."
+   },
+   {
+    "id": "k02",
+    "typ": "koerbe",
+    "kann": 1,
+    "frage": "Welche Erfüllungsstörung liegt vor?",
+    "koerbe": [
+     "Störung durch Verkäufer",
+     "Störung durch Käufer"
+    ],
+    "begriffe": [
+     [
+      "Schlechtleistung",
+      0
+     ],
+     [
+      "Lieferungsverzug",
+      0
+     ],
+     [
+      "Annahmeverzug",
+      1
+     ],
+     [
+      "Zahlungsverzug",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "k03",
+    "typ": "wisch",
+    "kann": 1,
+    "aussage": "Ein Rechtsmangel liegt vor, wenn ein Dritter Rechte an der Ware hat, z. B. weil sie gestohlen ist.",
+    "wahr": true,
+    "erklaerung": "Neben Sachmängeln (§ 434) gibt es Rechtsmängel (§ 435)."
+   },
+   {
+    "id": "k04",
+    "typ": "paare",
+    "kann": 2,
+    "frage": "Ordne den Fall der Mangelart nach § 434 (seit 2022) zu.",
+    "paare": [
+     [
+      "490 statt 500 Zündkerzen",
+      "subjektiv: vereinbarte Menge"
+     ],
+     [
+      "7 statt 5 Liter laut Werbung",
+      "objektiv: Werbeaussage"
+     ],
+     [
+      "Radio falsch angeschlossen, Anleitung unverständlich",
+      "Montageanforderung"
+     ],
+     [
+      "Motorrad- statt Autobatterie",
+      "Falschlieferung"
+     ]
+    ]
+   },
+   {
+    "id": "k05",
+    "typ": "istdas",
+    "kann": 2,
+    "fall": "Ein Neuwagen hat Flecken auf dem Sitzbezug.",
+    "frage": "Welche Anforderung ist nicht erfüllt?",
+    "optionen": [
+     "Objektive Anforderung (übliche Beschaffenheit)",
+     "Montageanforderung",
+     "Keine – das ist kein Mangel"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein Neuwagen hat üblicherweise einwandfreie Sitze."
+   },
+   {
+    "id": "k06",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Was gilt seit 2022 für die Mangelfreiheit?",
+    "optionen": [
+     "Subjektive und objektive Anforderungen müssen zusammen erfüllt sein",
+     "Nur die vereinbarte Beschaffenheit zählt",
+     "Nur die Werbung zählt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Früher reichte die vereinbarte Beschaffenheit, heute braucht es beides plus Montage."
+   },
+   {
+    "id": "k07",
+    "typ": "wisch",
+    "kann": 2,
+    "aussage": "Die Lieferung einer anderen Sache steht einem Sachmangel gleich.",
+    "wahr": true,
+    "erklaerung": "§ 434 Abs. 5 BGB: Falschlieferung (aliud) ist ein Sachmangel."
+   },
+   {
+    "id": "k08",
+    "typ": "paare",
+    "kann": 3,
+    "frage": "Ordne die Mangelart nach Erkennbarkeit zu.",
+    "paare": [
+     [
+      "offener Mangel",
+      "Kratzer am Spiegel beim Auspacken"
+     ],
+     [
+      "versteckter Mangel",
+      "Defekt zeigt sich erst beim Gebrauch"
+     ],
+     [
+      "arglistig verschwiegener Mangel",
+      "Unfallschaden bewusst verschwiegen"
+     ]
+    ]
+   },
+   {
+    "id": "k09",
+    "typ": "istdas",
+    "kann": 3,
+    "fall": "Ein Steuergerät funktioniert erst nach zwei Wochen im Betrieb nicht mehr.",
+    "frage": "Welche Mangelart ist das?",
+    "optionen": [
+     "Versteckter Mangel",
+     "Offener Mangel",
+     "Arglistig verschwiegener Mangel"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei der Prüfung war der Fehler nicht erkennbar."
+   },
+   {
+    "id": "k10",
+    "typ": "paare",
+    "kann": 4,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "erheblicher Mangel",
+      "beeinträchtigt die Nutzung deutlich"
+     ],
+     [
+      "geringfügiger Mangel",
+      "kleiner Mangel, z. B. winziger Kratzer"
+     ]
+    ]
+   },
+   {
+    "id": "k11",
+    "typ": "wahl",
+    "kann": 4,
+    "frage": "Welches Recht ist bei einem geringfügigen Mangel ausgeschlossen?",
+    "optionen": [
+     "Rücktritt vom Vertrag",
+     "Nacherfüllung",
+     "Minderung"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei unerheblichem Mangel kein Rücktritt (§ 323 Abs. 5), Minderung bleibt möglich."
+   },
+   {
+    "id": "k12",
+    "typ": "wisch",
+    "kann": 4,
+    "aussage": "Bei geringfügigen Mängeln kann der Käufer mindern.",
+    "wahr": true,
+    "erklaerung": "Minderung ist auch bei unerheblichem Mangel möglich (§ 441 Abs. 1 S. 2)."
+   },
+   {
+    "id": "k13",
+    "typ": "paare",
+    "kann": 5,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "Prüfpflicht",
+      "Ware untersuchen"
+     ],
+     [
+      "Rügepflicht",
+      "Mangel dem Verkäufer anzeigen"
+     ]
+    ]
+   },
+   {
+    "id": "k14",
+    "typ": "reihenfolge",
+    "kann": 5,
+    "frage": "Was muss ein Kaufmann beim zweiseitigen Handelskauf in welcher Reihenfolge tun?",
+    "schritte": [
+     "Ware entgegennehmen",
+     "Ware unverzüglich prüfen",
+     "Mangel entdecken",
+     "Mangel unverzüglich rügen"
+    ]
+   },
+   {
+    "id": "k15",
+    "typ": "paare",
+    "kann": 6,
+    "frage": "Ordne die Kaufart zu.",
+    "paare": [
+     [
+      "Verbrauchsgüterkauf",
+      "Unternehmer verkauft an Verbraucher"
+     ],
+     [
+      "zweiseitiger Handelskauf",
+      "beide sind Kaufleute"
+     ],
+     [
+      "einseitiger Handelskauf",
+      "nur einer ist Kaufmann"
+     ],
+     [
+      "bürgerlicher Kauf",
+      "beide sind Privatleute"
+     ]
+    ]
+   },
+   {
+    "id": "k16",
+    "typ": "istdas",
+    "kann": 6,
+    "fall": "Die Rhein-Mobil GmbH kauft 80 Winterreifen bei der Reifen Nord GmbH.",
+    "frage": "Welche Kaufart liegt vor?",
+    "optionen": [
+     "Zweiseitiger Handelskauf",
+     "Verbrauchsgüterkauf",
+     "Bürgerlicher Kauf"
+    ],
+    "richtig": 0,
+    "erklaerung": "Beide sind Kaufleute (GmbH = Formkaufmann)."
+   },
+   {
+    "id": "k17",
+    "typ": "istdas",
+    "kann": 6,
+    "fall": "Herr Wolff kauft als Privatmann einen Gebrauchtwagen bei der Rhein-Mobil GmbH.",
+    "frage": "Welche Kaufart liegt vor?",
+    "optionen": [
+     "Verbrauchsgüterkauf",
+     "Zweiseitiger Handelskauf",
+     "Bürgerlicher Kauf"
+    ],
+    "richtig": 0,
+    "erklaerung": "Unternehmer verkauft an Verbraucher – es gelten besondere Schutzregeln."
+   },
+   {
+    "id": "k18",
+    "typ": "warum",
+    "kann": 7,
+    "frage": "Gelten für Kaufleute strengere Rügepflichten als für Privatleute?",
+    "optionen": [
+     "Ja",
+     "Nein"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Kaufleute sind Profis und der Handel soll schnell Klarheit haben",
+     "Kaufleute haben mehr Geld",
+     "Privatleute zahlen mehr Steuern"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "§ 377 HGB: Beim zweiseitigen Handelskauf muss unverzüglich geprüft und gerügt werden."
+   },
+   {
+    "id": "k19",
+    "typ": "folge",
+    "kann": 7,
+    "fall": "Die Rhein-Mobil GmbH rügt einen offenen Mangel an gelieferten Reifen erst nach 6 Wochen.",
+    "frage": "Was folgt daraus?",
+    "optionen": [
+     "Die Ware gilt als genehmigt, Rechte entfallen",
+     "Sie hat noch 2 Jahre Zeit",
+     "Der Lieferer muss trotzdem neu liefern"
+    ],
+    "richtig": 0,
+    "erklaerung": "Wer beim zweiseitigen Handelskauf nicht unverzüglich rügt, verliert seine Mängelrechte."
+   },
+   {
+    "id": "k20",
+    "typ": "koerbe",
+    "kann": 7,
+    "frage": "Wie lange ist Zeit für die Rüge eines offenen Mangels?",
+    "koerbe": [
+     "unverzüglich",
+     "innerhalb von 2 Jahren"
+    ],
+    "begriffe": [
+     [
+      "zweiseitiger Handelskauf",
+      0
+     ],
+     [
+      "bürgerlicher Kauf",
+      1
+     ],
+     [
+      "Verbrauchsgüterkauf",
+      1
+     ],
+     [
+      "einseitiger Handelskauf",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "k21",
+    "typ": "wahl",
+    "kann": 8,
+    "frage": "Was bedeutet „unverzüglich“?",
+    "optionen": [
+     "Ohne schuldhaftes Zögern",
+     "Sofort, ohne jede Verzögerung",
+     "Innerhalb von 14 Tagen"
+    ],
+    "richtig": 0,
+    "erklaerung": "§ 121 BGB: Man darf in angemessener Zeit handeln, aber nicht trödeln."
+   },
+   {
+    "id": "k22",
+    "typ": "wisch",
+    "kann": 8,
+    "aussage": "„Unverzüglich“ und „sofort“ bedeuten dasselbe.",
+    "wahr": false,
+    "erklaerung": "Sofort heißt ohne jede Verzögerung, unverzüglich lässt eine angemessene Zeit zu."
+   },
+   {
+    "id": "k23",
+    "typ": "paare",
+    "kann": 9,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "Gewährleistung",
+      "gesetzliche Mängelhaftung des Verkäufers, 2 Jahre"
+     ],
+     [
+      "Garantie",
+      "freiwilliges Versprechen, z. B. des Herstellers"
+     ],
+     [
+      "Beweislastumkehr",
+      "Verkäufer muss beweisen, dass Ware mangelfrei war"
+     ]
+    ]
+   },
+   {
+    "id": "k24",
+    "typ": "folge",
+    "kann": 9,
+    "fall": "Herr Wolff kauft ein Motorrad beim Händler. Nach 3 Monaten hat es einen Motorschaden.",
+    "frage": "Wer muss was beweisen?",
+    "optionen": [
+     "Händler muss beweisen, dass es bei Übergabe mangelfrei war",
+     "Herr Wolff muss den Mangel bei Übergabe beweisen",
+     "Niemand, die Gewährleistung ist abgelaufen"
+    ],
+    "richtig": 0,
+    "erklaerung": "Beim Verbrauchsgüterkauf gilt 1 Jahr Beweislastumkehr (§ 477)."
+   },
+   {
+    "id": "k25",
+    "typ": "luecke",
+    "kann": 9,
+    "text": "Zeigt sich beim Verbrauchsgüterkauf ein Mangel innerhalb von {einem Jahr}, wird vermutet, dass er schon bei Übergabe vorlag.",
+    "ablenker": [
+     "sechs Monaten",
+     "zwei Jahren",
+     "drei Monaten"
+    ],
+    "erklaerung": "Seit 2022 sind es 1 Jahr, vorher 6 Monate (§ 477 BGB)."
+   },
+   {
+    "id": "k26",
+    "typ": "koerbe",
+    "kann": 10,
+    "frage": "Vorrangiges oder nachrangiges Recht?",
+    "koerbe": [
+     "vorrangig",
+     "nachrangig"
+    ],
+    "begriffe": [
+     [
+      "Nacherfüllung",
+      0
+     ],
+     [
+      "Rücktritt",
+      1
+     ],
+     [
+      "Minderung",
+      1
+     ],
+     [
+      "Schadensersatz statt der Leistung",
+      1
+     ],
+     [
+      "Ersatz vergeblicher Aufwendungen",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "k27",
+    "typ": "warum",
+    "kann": 10,
+    "frage": "Kann der Käufer bei einem Mangel sofort zurücktreten?",
+    "optionen": [
+     "Nein, in der Regel nicht",
+     "Ja, immer"
+    ],
+    "richtig": 0,
+    "gruende": [
+     "Der Verkäufer bekommt erst die Chance zur Nacherfüllung",
+     "Rücktritt ist gesetzlich ganz verboten",
+     "Erst muss der Käufer mindern"
+    ],
+    "grundRichtig": 0,
+    "erklaerung": "Vorrang der Nacherfüllung: Erst nach erfolgloser Frist greifen die nachrangigen Rechte."
+   },
+   {
+    "id": "k28",
+    "typ": "paare",
+    "kann": 11,
+    "frage": "Ordne die Formen der Nacherfüllung zu.",
+    "paare": [
+     [
+      "Nachbesserung",
+      "Mangel wird beseitigt (Reparatur)"
+     ],
+     [
+      "Ersatzlieferung",
+      "mangelfreie neue Sache wird geliefert"
+     ]
+    ]
+   },
+   {
+    "id": "k29",
+    "typ": "wahl",
+    "kann": 11,
+    "frage": "Wer wählt grundsätzlich die Art der Nacherfüllung?",
+    "optionen": [
+     "Der Käufer",
+     "Der Verkäufer",
+     "Der Hersteller"
+    ],
+    "richtig": 0,
+    "erklaerung": "§ 439 Abs. 1: Der Käufer wählt, der Verkäufer darf bei unverhältnismäßigen Kosten verweigern (Abs. 4)."
+   },
+   {
+    "id": "k30",
+    "typ": "wisch",
+    "kann": 11,
+    "aussage": "Die Kosten der Nacherfüllung trägt der Verkäufer.",
+    "wahr": true,
+    "erklaerung": "Transport-, Arbeits- und Materialkosten trägt der Verkäufer (§ 439 Abs. 2)."
+   },
+   {
+    "id": "k31",
+    "typ": "paare",
+    "kann": 12,
+    "frage": "Ordne das nachrangige Recht seiner Voraussetzung zu.",
+    "paare": [
+     [
+      "Rücktritt",
+      "Frist erfolglos, Mangel nicht geringfügig"
+     ],
+     [
+      "Minderung",
+      "Frist erfolglos, auch bei kleinem Mangel"
+     ],
+     [
+      "Schadensersatz",
+      "Frist erfolglos und Verschulden"
+     ]
+    ]
+   },
+   {
+    "id": "k32",
+    "typ": "ausreisser",
+    "kann": 12,
+    "frage": "Was passt nicht? Eine Nachfrist ist entbehrlich, wenn …",
+    "begriffe": [
+     "der Mangel geringfügig ist",
+     "die Nacherfüllung unmöglich ist",
+     "der Verkäufer sie verweigert",
+     "die Nacherfüllung zweimal fehlschlug"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein geringfügiger Mangel macht die Frist nicht entbehrlich."
+   },
+   {
+    "id": "k33",
+    "typ": "blitz",
+    "kann": 12,
+    "frage": "Nenne die nachrangigen Rechte.",
+    "antwort": "Rücktritt, Minderung, Schadensersatz statt der Leistung, Ersatz vergeblicher Aufwendungen.",
+    "kontrolle": {
+     "frage": "Welches setzt Verschulden voraus?",
+     "optionen": [
+      "Schadensersatz",
+      "Rücktritt",
+      "Minderung"
+     ],
+     "richtig": 0
+    }
+   },
+   {
+    "id": "k34",
+    "typ": "paare",
+    "kann": 13,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "Schadensersatz",
+      "Ersatz des entstandenen Schadens, z. B. Mehrkosten"
+     ],
+     [
+      "Ersatz vergeblicher Aufwendungen",
+      "Ersatz von Ausgaben, die nutzlos wurden"
+     ]
+    ]
+   },
+   {
+    "id": "k35",
+    "typ": "istdas",
+    "kann": 13,
+    "fall": "Herr Wolff lässt für das mangelhafte Auto eine Anhängerkupplung montieren. Er tritt zurück.",
+    "frage": "Was verlangt er für die Kupplung?",
+    "optionen": [
+     "Ersatz vergeblicher Aufwendungen",
+     "Minderung",
+     "Nacherfüllung"
+    ],
+    "richtig": 0,
+    "erklaerung": "Die Kupplung ist für ihn nutzlos geworden (§ 284 BGB)."
+   },
+   {
+    "id": "k36",
+    "typ": "wisch",
+    "kann": 13,
+    "aussage": "Schadensersatz und Ersatz vergeblicher Aufwendungen setzen Verschulden voraus.",
+    "wahr": true,
+    "erklaerung": "Das Verschulden des Verkäufers wird vermutet (§ 280 Abs. 1 S. 2)."
+   },
+   {
+    "id": "k37",
+    "typ": "folge",
+    "kann": 14,
+    "fall": "Herr Wolff kauft eine Klimaanlage. Sie fällt aus, der Händler trifft keine Schuld.",
+    "frage": "Was muss Herr Wolff zuerst verlangen?",
+    "optionen": [
+     "Nacherfüllung",
+     "Schadensersatz",
+     "Rücktritt"
+    ],
+    "richtig": 0,
+    "erklaerung": "Zuerst Nacherfüllung, danach Rücktritt oder Minderung, ohne Verschulden kein Schadensersatz."
+   },
+   {
+    "id": "k38",
+    "typ": "folge",
+    "kann": 14,
+    "fall": "Eine Werkstatt meldet, dass gelieferte Bremsscheiben außerhalb der Toleranz liegen. Die Reparatur schlägt zweimal fehl.",
+    "frage": "Was kann die Werkstatt nun?",
+    "optionen": [
+     "Zurücktreten oder mindern",
+     "Nur erneut Nacherfüllung verlangen",
+     "Nichts mehr"
+    ],
+    "richtig": 0,
+    "erklaerung": "Nach zweimaligem Fehlschlagen ist eine weitere Frist entbehrlich (§ 440)."
+   },
+   {
+    "id": "k39",
+    "typ": "folge",
+    "kann": 14,
+    "fall": "Der Händler hat einen Unfallschaden arglistig verschwiegen. Herr Wolff entdeckt ihn nach 3 Jahren.",
+    "frage": "Sind seine Rechte verjährt?",
+    "optionen": [
+     "Nein, 3 Jahre ab Ende des Jahres der Kenntnis",
+     "Ja, nach 2 Jahren",
+     "Ja, nach 1 Jahr"
+    ],
+    "richtig": 0,
+    "erklaerung": "Bei Arglist gilt die regelmäßige Verjährung (§§ 438 Abs. 3, 195, 199)."
+   }
+  ]
+ },
+ {
+  "id": "lieferverzug",
+  "titel": "L Lieferungsverzug (LS 3.12)",
+  "beschreibung": "Nach KA 2: Voraussetzungen, Rechte des Käufers, konkreter und abstrakter Schaden. Kann-Satz 1 = L1.",
+  "kannSaetze": [
+   "Ich kann die Voraussetzungen eines Lieferungsverzuges aufzählen und erklären.",
+   "Ich kann die möglichen Rechte aus einem Lieferungsverzug ableiten.",
+   "Ich kann beim Schadensersatz zwischen einem konkreten & abstrakten Schaden unterscheiden."
+  ],
+  "karten": [
+   {
+    "id": "l01",
+    "typ": "ausreisser",
+    "kann": 1,
+    "frage": "Was passt nicht? Voraussetzungen des Lieferungsverzugs:",
+    "begriffe": [
+     "Mangel an der Ware",
+     "Fälligkeit der Lieferung",
+     "Mahnung, sofern nötig",
+     "Verschulden des Verkäufers"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ein Mangel führt zur Schlechtleistung, nicht zum Lieferungsverzug."
+   },
+   {
+    "id": "l02",
+    "typ": "folge",
+    "kann": 1,
+    "fall": "Vereinbart ist Lieferung „am 27.05.“. Die Ware kommt erst am 31.05.",
+    "frage": "Ist eine Mahnung nötig?",
+    "optionen": [
+     "Nein, der Termin ist kalendermäßig bestimmt",
+     "Ja, immer",
+     "Ja, aber erst nach 30 Tagen"
+    ],
+    "richtig": 0,
+    "erklaerung": "§ 286 Abs. 2 Nr. 1: Bei festem Kalendertermin ist die Mahnung entbehrlich."
+   },
+   {
+    "id": "l03",
+    "typ": "koerbe",
+    "kann": 1,
+    "frage": "Ist für den Verzug eine Mahnung nötig?",
+    "koerbe": [
+     "Mahnung nötig",
+     "Mahnung entbehrlich"
+    ],
+    "begriffe": [
+     [
+      "„Lieferung ab Juni“",
+      0
+     ],
+     [
+      "„Lieferung baldmöglichst“",
+      0
+     ],
+     [
+      "„Lieferung am 15.03.“",
+      1
+     ],
+     [
+      "Verkäufer verweigert Lieferung endgültig",
+      1
+     ],
+     [
+      "Fixkauf „bis 10.12. fix“",
+      1
+     ]
+    ]
+   },
+   {
+    "id": "l04",
+    "typ": "wahl",
+    "kann": 2,
+    "frage": "Welche Rechte hat der Käufer ohne Nachfrist?",
+    "optionen": [
+     "Lieferung verlangen und ggf. Verzugsschaden",
+     "Sofort zurücktreten",
+     "Sofort Schadensersatz statt der Leistung"
+    ],
+    "richtig": 0,
+    "erklaerung": "Ohne Fristsetzung bleibt er beim Vertrag: Erfüllung plus Verzugsschaden bei Verschulden."
+   },
+   {
+    "id": "l05",
+    "typ": "paare",
+    "kann": 2,
+    "frage": "Ordne das Recht seiner Voraussetzung zu.",
+    "paare": [
+     [
+      "Rücktritt",
+      "angemessene Nachfrist abgelaufen"
+     ],
+     [
+      "Schadensersatz statt der Leistung",
+      "Nachfrist abgelaufen und Verschulden"
+     ],
+     [
+      "Verzugsschaden",
+      "Verzug und Verschulden"
+     ]
+    ]
+   },
+   {
+    "id": "l06",
+    "typ": "wisch",
+    "kann": 2,
+    "aussage": "Für den Rücktritt wegen Lieferungsverzug braucht der Verkäufer kein Verschulden.",
+    "wahr": true,
+    "erklaerung": "Rücktritt ist verschuldensunabhängig, Schadensersatz nicht."
+   },
+   {
+    "id": "l07",
+    "typ": "paare",
+    "kann": 3,
+    "frage": "Ordne zu.",
+    "paare": [
+     [
+      "konkreter Schaden",
+      "genau nachweisbar, z. B. Mehrkosten beim Deckungskauf"
+     ],
+     [
+      "abstrakter Schaden",
+      "pauschal berechnet, z. B. entgangener Gewinn"
+     ],
+     [
+      "Konventionalstrafe",
+      "vorher vereinbarte Strafe"
+     ]
+    ]
+   },
+   {
+    "id": "l08",
+    "typ": "istdas",
+    "kann": 3,
+    "fall": "Die Rhein-Mobil GmbH kauft die Reifen woanders 400 € teurer ein (Deckungskauf).",
+    "frage": "Welcher Schaden ist das?",
+    "optionen": [
+     "Konkreter Schaden",
+     "Abstrakter Schaden",
+     "Kein Schaden"
+    ],
+    "richtig": 0,
+    "erklaerung": "Die Mehrkosten sind genau belegbar."
+   },
+   {
+    "id": "l09",
+    "typ": "istdas",
+    "kann": 3,
+    "fall": "Weil die Reifen fehlen, verliert das Autohaus Kunden. Den Gewinnausfall schätzt es nach üblichem Verlauf.",
+    "frage": "Welcher Schaden ist das?",
+    "optionen": [
+     "Abstrakter Schaden",
+     "Konkreter Schaden",
+     "Verzugszins"
+    ],
+    "richtig": 0,
+    "erklaerung": "Entgangener Gewinn wird nach dem gewöhnlichen Lauf der Dinge berechnet."
+   }
+  ]
+ }
+];
+</script>
+
+<script>
+{
+const E = Object.assign({rundeGroesse:12,kontrollQuote:0.4,rateFragen:2}, typeof EINSTELLUNGEN==='object'?EINSTELLUNGEN:{});
+const TAG = 864e5, STUFEN = [1,1,3,7,21];
+const TYPNAME = {blitz:'Blitzkarte',wahl:'3er-Wahl',wisch:'Richtig oder falsch?',paare:'Paare finden',ausreisser:'Was passt nicht?',luecke:'Baustein-Lücke',warum:'Warum-Karte',istdas:'Ist das ein …?',folge:'Was folgt daraus?',koerbe:'Zwei Körbe',reihenfolge:'Reihenfolge'};
+const app = document.getElementById('app');
+const mem = {};
+let R = null;
+
+/* Farbschema: Einstellung des Viewers oder des Geräts */
+const dm = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const thema = () => { const t = document.documentElement.getAttribute('data-theme'); document.documentElement.classList.toggle('nacht', t==='dark' || (!t && !!dm && dm.matches)); };
+thema();
+const themaBeobachter = new MutationObserver(thema);
+themaBeobachter.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if (dm && dm.addEventListener) dm.addEventListener('change', thema);
+
+/* Hilfen */
+const esc = t => String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mische = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const heute = () => { const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); };
+const knoepfe = (arr, cls) => arr.map((t,i)=>`<button class="${cls||'opt'}" data-i="${i}">${esc(t)}</button>`).join('');
+const $ = (s, el) => (el||document).querySelector(s);
+const $$ = (s, el) => Array.from((el||document).querySelectorAll(s));
+
+/* Speicher (nur auf diesem Gerät) */
+const KEY = id => 'denkhappen:v1:' + id;
+function lade(id){ if (mem[id]) return mem[id]; let s=null; try { s = JSON.parse(localStorage.getItem(KEY(id))); } catch(e){} mem[id] = (s && s.karten) ? s : {karten:{}}; return mem[id]; }
+function speichere(id){ try { localStorage.setItem(KEY(id), JSON.stringify(mem[id])); } catch(e){} }
+function karten(t){ return t.karten.map((k,i)=>Object.assign({}, k, {_id: k.id || (k.typ+'-'+i)})); }
+function faellig(t){ const st=lade(t.id), n=Date.now(); return karten(t).filter(k=>{ const s=st.karten[k._id]; return !s || s.due<=n; }); }
+function stand(t){ const st=lade(t.id), ks=karten(t); return t.kannSaetze.map((txt,i)=>{ const m=ks.filter(k=>k.kann===i+1); const box=k=>(st.karten[k._id]||{}).box||0; return {txt, n:m.length, ges:m.filter(k=>box(k)>=2).length}; }); }
+function naechste(t){ const st=lade(t.id); const d=Object.values(st.karten).map(s=>s.due).filter(x=>x>Date.now()); if(!d.length) return ''; const tage=Math.max(1,Math.round((Math.min.apply(null,d)-heute())/TAG)); return tage===1?'morgen':'in '+tage+' Tagen'; }
+function setzeHash(id){ try { if (id) { if (location.hash!=='#'+id) location.hash=id; } else if (location.hash) history.replaceState(null,'',location.pathname+location.search); } catch(e){} }
+
+function ksListe(t){ return `<ul class="ks">${stand(t).map((s,i)=>`<li>${i+1}. ${esc(s.txt)}<span class="balken"><i style="width:${s.n?s.ges/s.n*100:0}%"></i></span><small>${s.ges} von ${s.n} Häppchen gesichert</small></li>`).join('')}</ul>`; }
+
+/* Fenster für Info und Optionen */
+let letzterFokus=null;
+function schliesse(){ const m=$('#modal'); if(m){ m.remove(); try{ letzterFokus&&letzterFokus.focus(); }catch(e){} } }
+function fenster(titel, inhalt, binde){
+  schliesse(); letzterFokus=document.activeElement;
+  const m=document.createElement('div'); m.className='modal'; m.id='modal';
+  m.innerHTML=`<div class="sheet glas" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="sheetkopf"><h2 id="mt">${esc(titel)}</h2><button class="x" aria-label="Schließen">✕</button></div>${inhalt}</div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click',e=>{ if(e.target===m) schliesse(); });
+  $('.x',m).onclick=schliesse; if(binde) binde(m);
+  try{ $('.x',m).focus(); }catch(e){}
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') schliesse(); });
+
+/* Übersicht */
+function zeigeStart(){
+  schliesse(); R=null; setzeHash('');
+  if (!THEMEN.length) { app.innerHTML = `<header class="kopf wrap"><h1>Denkhappen</h1><p class="unter">Kurz denken. Antippen. Behalten.</p></header><main class="wrap"><section class="glas panel"><h2>Noch keine Themen</h2><p style="margin:0">Trage Themen im Block BAUKASTEN oben im Code ein.</p></section></main>`; return; }
+  app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><h1>Denkhappen</h1><button class="pill" id="info">So geht's</button></div><p class="unter">Kurz denken. Antippen. Behalten.</p></header>
+  <main class="wrap"><div class="themen">${THEMEN.map((t,i)=>{ const s=stand(t), n=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0), f=faellig(t).length;
+    return `<button class="thema glas" data-i="${i}"><span class="tkopf"><span class="tt">${esc(t.titel)}</span>${f?`<span class="badge">${f} fällig</span>`:'<span class="badge leer">erledigt</span>'}</span><span class="tb">${esc(t.beschreibung||'')}</span><span class="balken"><i style="width:${n?g/n*100:0}%"></i></span><span class="tm">${g} von ${n} Häppchen gesichert</span></button>`; }).join('')}</div>
+  <p class="fuss">Dein Fortschritt bleibt auf diesem Gerät in diesem Browser.</p></main>`;
+  $$('.thema').forEach(b=>b.onclick=()=>zeigeThema(THEMEN[+b.dataset.i]));
+  $('#info').onclick=()=>fenster('So funktioniert Denkhappen',`<ul class="infol">
+    <li><b>Abrufen statt lesen.</b> Wer sich erinnern muss, behält länger als nach erneutem Lesen.</li>
+    <li><b>Mit Pausen wiederholen.</b> Karten kommen nach 1, 3 und 7 Tagen wieder.</li>
+    <li><b>Sicher oder geraten?</b> Fehler, bei denen du dir sicher warst, merkst du dir nach der Korrektur besonders gut.</li>
+    <li><b>Fehler sind erlaubt.</b> Nach jeder Runde kannst du die falschen Häppchen gleich noch einmal üben, bis sie sitzen.</li></ul>`);
+}
+
+/* Themenseite */
+function eigeneSeite(){ try { return window.self===window.top && /^https?:/.test(location.protocol); } catch(e){ return false; } }
+function zeigeThema(t){
+  schliesse(); R=null; setzeHash(t.id); window.scrollTo(0,0);
+  const f=faellig(t).length, n=Math.min(f,E.rundeGroesse), nx=naechste(t), s=stand(t), tot=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0);
+  app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><button class="zurueck" id="zur">‹ Alle Themen</button><button class="pill" id="opt">Optionen</button></div><h1>${esc(t.titel)}</h1>${t.beschreibung?`<p class="unter">${esc(t.beschreibung)}</p>`:''}</header>
+  <main class="wrap stapel"><section class="glas heute">${n?`<p class="gross">${n}</p><p class="heute-t">Häppchen für heute · etwa ${Math.max(2,Math.round(n*0.45))} Minuten</p><button class="haupt" id="los">Runde starten</button>`:`<p class="fett">Für heute alles geschafft.</p><p class="leise" style="margin:0">${nx?'Nächste Wiederholung '+nx+'.':'Alle Häppchen sind gesichert.'}</p>`}</section>
+  <section class="glas panel"><h2>Deine Kann-Sätze <span class="leise">${g}/${tot} gesichert</span></h2>${ksListe(t)}</section></main>`;
+  $('#zur').onclick=zeigeStart;
+  if ($('#los')) $('#los').onclick=()=>starteRunde(t,false);
+  $('#opt').onclick=()=>{
+    const url=location.href.split('#')[0]+'#'+t.id;
+    fenster('Optionen',`<div class="optliste"><button class="zweit" id="frei"><b>Freie Übungsrunde</b><span>${E.rundeGroesse} zufällige Häppchen; der Wiederholungsplan bleibt gleich</span></button>
+    ${eigeneSeite()?`<button class="zweit" id="link"><b>Link zu diesem Thema kopieren</b><span id="lt">${esc(url)}</span></button>`:''}
+    <button class="zweit gefahr" id="reset"><b>Fortschritt zurücksetzen</b><span>Löscht den Lernstand dieses Themas auf diesem Gerät</span></button></div>`, m=>{
+      $('#frei',m).onclick=()=>{ schliesse(); starteRunde(t,true); };
+      if ($('#link',m)) $('#link',m).onclick=()=>{ const ok=()=>{ $('#lt',m).textContent='Kopiert: '+url; }; try { navigator.clipboard.writeText(url).then(ok,()=>{ $('#lt',m).textContent=url+' (bitte markieren und kopieren)'; }); } catch(e){} };
+      let scharf=false;
+      $('#reset',m).onclick=e=>{ const b=e.currentTarget; if(!scharf){ scharf=true; $('b',b).textContent='Wirklich löschen? Nochmal tippen.'; setTimeout(()=>{ scharf=false; if(b.isConnected) $('b',b).textContent='Fortschritt zurücksetzen'; },4000); return; } mem[t.id]={karten:{}}; speichere(t.id); zeigeThema(t); };
+    });
+  };
+}
+
+/* Runde */
+function entzerre(a){ for(let i=1;i<a.length;i++){ if(a[i].typ===a[i-1].typ){ const j=a.findIndex((x,jj)=>jj>i && x.typ!==a[i-1].typ && (!a[i+1] || x.typ!==a[i+1].typ)); if(j>0){ const h=a[i]; a[i]=a[j]; a[j]=h; } } } return a; }
+function starteRunde(t, frei){
+  const st=lade(t.id), alle=karten(t), n=Date.now();
+  let pool;
+  if (frei) pool = mische(alle).slice(0,E.rundeGroesse);
+  else {
+    const alt = alle.filter(k=>st.karten[k._id] && st.karten[k._id].due<=n).sort((a,b)=>st.karten[a._id].due-st.karten[b._id].due);
+    const neu = alle.filter(k=>!st.karten[k._id]);
+    pool = alt.concat(neu).slice(0,E.rundeGroesse);
+  }
+  if (!pool.length) return zeigeThema(t);
+  pool = entzerre(mische(pool));
+  if (!frei && Object.keys(st.karten).length===0) pool.slice(0,E.rateFragen).forEach(k=>k._rate=true);
+  R = {t, frei, queue:pool.map(k=>({k, versuch:1})), gesamt:pool.length, anzahl:pool.length, erledigt:0, erst:{}, ueber:0, offen:[], durchgang:1};
+  zeigeKarte();
+}
+function zeigeKarte(){
+  if (!R.queue.length) return R.offen.length ? zeigeFrageWiederholen() : zeigeEnde();
+  const {k, versuch} = R.queue[0];
+  window.scrollTo(0,0);
+  app.innerHTML = `<header class="rkopf"><button class="zu" id="zu" aria-label="Runde beenden">✕</button><div class="fort" role="progressbar" aria-valuemin="0" aria-valuemax="${R.gesamt}" aria-valuenow="${R.erledigt}"><i style="width:${R.erledigt/R.gesamt*100}%"></i></div><span class="zahl">${R.erledigt}/${R.gesamt}</span></header>
+  <main class="buehne"><article class="karte glas" id="karte"><div class="kmeta"><span class="typ">${TYPNAME[k.typ]||k.typ}</span><span>Kann-Satz ${k.kann}</span></div>
+  ${k._rate?'<p class="rate">Rate-Frage: Du kannst das noch nicht wissen. Raten hilft trotzdem beim Lernen.</p>':''}${versuch>1?'<p class="nochmal">Wiederholung</p>':''}<div id="inhalt"></div></article><div id="rueck" aria-live="polite"></div></main>`;
+  $('#zu').onclick=()=>zeigeThema(R.t);
+  const r = RENDER[k.typ];
+  if (!r) { $('#inhalt').innerHTML='<p>Unbekannter Kartentyp.</p>'; return fertig(k,'richtig',{}); }
+  r(k, $('#inhalt'), (erg, info)=>fertig(k, erg, info||{}));
+}
+function plane(k, erg){
+  const st=lade(R.t.id), s=st.karten[k._id]||{box:0};
+  if (erg==='richtig') s.box=Math.min((s.box||0)+1,4); else if (erg==='falsch') s.box=0;
+  s.due=heute()+STUFEN[s.box]*TAG; s.zuletzt=Date.now(); st.karten[k._id]=s; speichere(R.t.id);
+}
+function fertig(k, erg, info){
+  const eintrag=R.queue[0];
+  if (!(k._id in R.erst)) { R.erst[k._id]=erg; if (info.ueber) R.ueber++; if (!R.frei) plane(k, erg); }
+  const wieder = erg!=='richtig';
+  $('#karte').classList.add('zu-ende');
+  const titel = info.titel || {richtig:'Richtig!', halb:'Fast!', falsch:'Noch nicht.'}[erg];
+  $('#rueck').innerHTML = `<div class="fb glas ${erg}">${info.ueber?'<p class="ub">Überraschung! Du warst dir sicher. Genau das merkt man sich jetzt besonders gut.</p>':''}<p class="ft">${esc(titel)}</p>${info.loesung?`<p class="fl">${esc(info.loesung)}</p>`:''}${k.erklaerung?`<p class="fe">${esc(k.erklaerung)}</p>`:''}${wieder?'<p class="fw">Du kannst es nach der Runde gleich noch einmal üben.</p>':''}<button class="haupt" id="weiter">Weiter</button></div>`;
+  const w=$('#weiter');
+  w.onclick=()=>{ R.queue.shift(); if (wieder) { k._rate=false; R.offen.push({k, versuch:eintrag.versuch+1}); } R.erledigt++; zeigeKarte(); };
+  try { w.focus({preventScroll:true}); } catch(e){}
+  setTimeout(()=>{ try { $('#rueck').scrollIntoView({block:'nearest',behavior:'smooth'}); } catch(e){} }, 60);
+}
+function zeigeFrageWiederholen(){
+  const n=R.offen.length;
+  window.scrollTo(0,0);
+  app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><span></span></div></header>
+  <main class="wrap stapel"><section class="ende glas" aria-labelledby="fw"><h2 id="fw">${R.durchgang>1?'Wiederholung geschafft':'Runde geschafft'}</h2><p class="gross">${n}</p>
+  <p>${n===1?'Häppchen war noch nicht richtig.':'Häppchen waren noch nicht richtig.'}</p><p class="frage" style="margin:14px 0 6px">Möchtest du ${n===1?'es':'sie'} jetzt wiederholen?</p>
+  <p class="leise" style="margin:0 0 18px">Direktes Wiederholen hilft, dass es sitzt.</p>
+  <div class="optliste"><button class="haupt" id="ja">Ja, wiederholen</button><button class="zweit" id="nein" style="text-align:center;font-weight:700">Nein, Runde beenden</button></div></section>
+  <section class="glas panel"><h2>Diese Häppchen</h2><ul class="ks">${R.offen.map(o=>`<li>${esc(o.k.fall||o.k.frage||o.k.aussage||(o.k.text?o.k.text.replace(/\{[^}]+\}/g,'___'):'')||TYPNAME[o.k.typ])}</li>`).join('')}</ul></section></main>`;
+  $('#ja').onclick=()=>{ R.queue=mische(R.offen); R.offen=[]; R.durchgang++; R.gesamt=R.queue.length; R.erledigt=0; zeigeKarte(); };
+  $('#nein').onclick=zeigeEnde;
+  try{ $('#ja').focus({preventScroll:true}); }catch(e){}
+}
+function zeigeEnde(){
+  const t=R.t, w=Object.values(R.erst), r=w.filter(x=>x==='richtig').length, more=faellig(t).length;
+  app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><button class="zurueck" id="zur">‹ ${esc(t.titel)}</button></div></header>
+  <main class="wrap stapel"><section class="ende glas"><h2>Runde geschafft!</h2><p class="gross">${r}/${R.anzahl}</p><p>beim ersten Versuch richtig</p>${R.ueber?`<p class="leise">${R.ueber} Überraschung${R.ueber>1?'en':''}: Die merkst du dir jetzt besonders gut.</p>`:''}
+  <p class="leise">${R.frei?'Freie Runde: Dein Wiederholungsplan bleibt gleich.':'Die Häppchen kommen nach 1, 3 und 7 Tagen wieder. Schau morgen kurz rein.'}</p>
+  ${!R.frei&&more?`<button class="haupt" id="nochmal" style="margin-top:18px">Nächste Runde · ${Math.min(more,E.rundeGroesse)} Häppchen</button>`:`<button class="haupt" id="ueb" style="margin-top:18px">Fertig</button>`}</section>
+  <section class="glas panel"><h2>Deine Kann-Sätze</h2>${ksListe(t)}</section></main>`;
+  $('#zur').onclick=()=>zeigeThema(t);
+  if ($('#ueb')) $('#ueb').onclick=()=>zeigeThema(t);
+  if ($('#nochmal')) $('#nochmal').onclick=()=>starteRunde(t,false);
+}
+
+/* ===== Kartentypen ===== */
+function rWahl(k, el, done){
+  const o = mische(k.optionen.map((t,i)=>({t, ok:i===k.richtig})));
+  el.innerHTML = `${k.fall?`<p class="fall">${esc(k.fall)}</p>`:''}<h2 class="frage">${esc(k.frage)}</h2><div class="opts">${knoepfe(o.map(x=>x.t))}</div>
+  <div class="sicher" hidden><p>Wie sicher bist du?</p><div class="zwei"><button data-s="1">Sicher</button><button data-s="0">Geraten</button></div></div>`;
+  let wahl=-1; const bs=$$('.opt',el), sb=$('.sicher',el);
+  bs.forEach(b=>b.onclick=()=>{ wahl=+b.dataset.i; bs.forEach(x=>x.classList.toggle('gewaehlt',x===b)); sb.hidden=false; try{ sb.scrollIntoView({block:'nearest',behavior:'smooth'}); }catch(e){} });
+  $$('button',sb).forEach(b=>b.onclick=()=>{
+    if (wahl<0) return; const sicher=b.dataset.s==='1', ok=o[wahl].ok; sb.hidden=true;
+    bs.forEach((x,i)=>{ x.classList.remove('gewaehlt'); if (o[i].ok) x.classList.add('ok'); else if (i===wahl) x.classList.add('nein'); });
+    if (ok && sicher) done('richtig'); else if (ok) done('halb',{titel:'Richtig geraten.'});
+    else done('falsch',{ueber:sicher, loesung:'Richtig: '+o.find(x=>x.ok).t});
+  });
+}
+function rBlitz(k, el, done){
+  el.innerHTML = `<h2 class="frage">${esc(k.frage)}</h2><p class="denk">Antwort im Kopf überlegen, dann aufdecken.</p><button class="haupt" id="auf">Aufdecken</button>
+  <div id="ant" hidden><p class="loesung">${esc(k.antwort)}</p><p class="selbst">Wie lief es?</p><div class="drei"><button data-r="richtig">Gewusst</button><button data-r="halb">Halb</button><button data-r="falsch">Nicht gewusst</button></div></div><div id="kon" hidden></div>`;
+  $('#auf',el).onclick=e=>{ e.target.hidden=true; $('.denk',el).hidden=true; $('#ant',el).hidden=false; };
+  $$('.drei button',el).forEach(b=>b.onclick=()=>{
+    const r=b.dataset.r, kt=k.kontrolle;
+    if (r==='richtig' && kt && Math.random()<E.kontrollQuote) {
+      const o=mische(kt.optionen.map((t,i)=>({t,ok:i===kt.richtig})));
+      $('#ant',el).hidden=true; const kon=$('#kon',el); kon.hidden=false;
+      kon.innerHTML=`<p class="nochmal">Kurze Kontrolle</p><h2 class="frage">${esc(kt.frage||'Welche Antwort passt?')}</h2><div class="opts">${knoepfe(o.map(x=>x.t))}</div>`;
+      $$('.opt',kon).forEach(x=>x.onclick=()=>{ const i=+x.dataset.i; $$('.opt',kon).forEach((y,j)=>{ if(o[j].ok) y.classList.add('ok'); else if(j===i) y.classList.add('nein'); });
+        o[i].ok ? done('richtig',{titel:'Kontrolle bestanden!'}) : done('falsch',{titel:'Kontrolle nicht bestanden.', loesung:'Richtig: '+k.antwort}); });
+    } else done(r);
+  });
+}
+function rWisch(k, el, done){
+  el.innerHTML = `<p class="hinweis" style="margin-top:0">Stimmt die Aussage?</p><div class="wischfeld"><div class="wkarte" id="wk">${esc(k.aussage)}</div></div>
+  <div class="zwei"><button class="nein-b" data-w="0">‹ Falsch</button><button class="ja-b" data-w="1">Richtig ›</button></div><p class="hinweis" style="margin:12px 0 0">Du kannst die Karte auch nach links oder rechts wischen.</p>`;
+  const wk=$('#wk',el); let x0=null, dx=0, aus=false;
+  const entscheide = w => { if (aus) return; aus=true; wk.style.transition='transform .25s'; wk.style.transform=`translateX(${w?90:-90}px) rotate(${w?6:-6}deg)`;
+    const ok = w===!!k.wahr; wk.classList.add(ok?'ok':'nein'); done(ok?'richtig':'falsch',{loesung:'Die Aussage ist '+(k.wahr?'richtig.':'falsch.')}); };
+  wk.addEventListener('pointerdown',e=>{ if(aus) return; x0=e.clientX; dx=0; wk.style.transition='none'; try{ wk.setPointerCapture(e.pointerId); }catch(_){} });
+  wk.addEventListener('pointermove',e=>{ if(x0===null) return; dx=e.clientX-x0; wk.style.transform=`translateX(${dx}px) rotate(${dx/22}deg)`; });
+  const los=()=>{ if(x0===null) return; x0=null; if (Math.abs(dx)>80) entscheide(dx>0); else { wk.style.transition='transform .2s'; wk.style.transform=''; } };
+  wk.addEventListener('pointerup',los); wk.addEventListener('pointercancel',los);
+  $$('.zwei button',el).forEach(b=>b.onclick=()=>entscheide(b.dataset.w==='1'));
+}
+function rPaare(k, el, done){
+  const l=k.paare.map((p,i)=>({t:p[0],i})), r=mische(k.paare.map((p,i)=>({t:p[1],i})));
+  const sp=(arr,s)=>arr.map(o=>`<button class="pk" data-s="${s}" data-i="${o.i}">${esc(o.t)}</button>`).join('');
+  el.innerHTML = `<h2 class="frage">${esc(k.frage||'Finde die Paare.')}</h2><p class="hinweis">Tippe links und dann rechts.</p><div class="paare"><div class="sp">${sp(l,'l')}</div><div class="sp">${sp(r,'r')}</div></div>`;
+  let sel=null, fehler=0, gef=0;
+  $$('.pk',el).forEach(b=>b.onclick=()=>{
+    if (b.disabled) return;
+    if (!sel || sel.dataset.s===b.dataset.s) { if (sel) sel.classList.remove('gewaehlt'); sel=b; b.classList.add('gewaehlt'); return; }
+    const a=sel; sel=null;
+    if (a.dataset.i===b.dataset.i) { [a,b].forEach(x=>{ x.classList.remove('gewaehlt'); x.classList.add('ok'); x.disabled=true; }); gef++;
+      if (gef===k.paare.length) done(fehler===0?'richtig':fehler===1?'halb':'falsch', fehler?{titel:'Geschafft, mit '+fehler+' Fehlversuch'+(fehler>1?'en.':'.')}:{}); }
+    else { fehler++; [a,b].forEach(x=>x.classList.add('wackel')); setTimeout(()=>[a,b].forEach(x=>x.classList.remove('wackel','gewaehlt')),450); }
+  });
+}
+function rAus(k, el, done){
+  const o=mische(k.begriffe.map((t,i)=>({t,ok:i===k.richtig})));
+  el.innerHTML = `<h2 class="frage">${esc(k.frage||'Was passt nicht?')}</h2><div class="raster">${knoepfe(o.map(x=>x.t))}</div>`;
+  $$('.opt',el).forEach(b=>b.onclick=()=>{ const i=+b.dataset.i; $$('.opt',el).forEach((x,j)=>{ if(o[j].ok) x.classList.add('ok'); else if(j===i) x.classList.add('nein'); });
+    o[i].ok ? done('richtig') : done('falsch',{loesung:'Passt nicht: '+o.find(x=>x.ok).t}); });
+}
+function rLuecke(k, el, done){
+  const teile=k.text.split(/\{([^}]+)\}/), loes=teile.filter((_,i)=>i%2===1);
+  const kach=mische(loes.concat(k.ablenker||[]).map((t,i)=>({t,id:i}))), slots=loes.map(()=>null);
+  el.innerHTML = `<h2 class="frage">${esc(k.frage||'Fülle die Lücken.')}</h2><p class="lsatz" id="ls"></p><div class="kacheln" id="kc"></div>`;
+  const ls=$('#ls',el), kc=$('#kc',el);
+  const male=()=>{
+    let si=0;
+    ls.innerHTML=teile.map((p,i)=>{ if(i%2===0) return esc(p); const s=si++, v=slots[s]; return `<button class="slot" data-s="${s}" aria-label="Lücke ${s+1}">${v?esc(v.t):'&nbsp;'}</button>`; }).join('');
+    kc.innerHTML=kach.map(o=>`<button class="kachel" data-id="${o.id}"${slots.some(s=>s&&s.id===o.id)?' disabled':''}>${esc(o.t)}</button>`).join('');
+    $$('.slot',ls).forEach(b=>b.onclick=()=>{ slots[+b.dataset.s]=null; male(); });
+    $$('.kachel',kc).forEach(b=>b.onclick=()=>{ const i=slots.indexOf(null); if(i<0) return; slots[i]=kach.find(o=>o.id===+b.dataset.id); male(); if(slots.indexOf(null)<0) pruefe(); });
+  };
+  const pruefe=()=>{
+    const f=slots.filter((s,i)=>s.t!==loes[i]).length;
+    $$('.slot',ls).forEach((b,i)=>b.classList.add(slots[i].t===loes[i]?'ok':'nein'));
+    done(f===0?'richtig':(f===1&&loes.length>=3)?'halb':'falsch', f?{loesung:'Richtig: '+teile.join('')}:{});
+  };
+  male();
+}
+function rWarum(k, el, done){
+  const o1=mische(k.optionen.map((t,i)=>({t,ok:i===k.richtig}))), o2=mische(k.gruende.map((t,i)=>({t,ok:i===k.grundRichtig})));
+  el.innerHTML = `<h2 class="frage">${esc(k.frage)}</h2><div class="opts" id="s1">${knoepfe(o1.map(x=>x.t))}</div><div id="s2" hidden><h3 class="warum">Warum?</h3><div class="opts">${knoepfe(o2.map(x=>x.t))}</div></div>`;
+  let a1=null;
+  const markiere=(box,o,i)=>$$('.opt',box).forEach((x,j)=>{ x.disabled=true; if(o[j].ok) x.classList.add('ok'); else if(j===i) x.classList.add('nein'); });
+  $$('#s1 .opt',el).forEach(b=>b.onclick=()=>{ if(a1!==null) return; const i=+b.dataset.i; a1=o1[i].ok; markiere($('#s1',el),o1,i); const s2=$('#s2',el); s2.hidden=false; try{ s2.scrollIntoView({block:'nearest',behavior:'smooth'}); }catch(e){} });
+  $$('#s2 .opt',el).forEach(b=>b.onclick=()=>{ const i=+b.dataset.i, a2=o2[i].ok; markiere($('#s2',el),o2,i); const n=(a1?1:0)+(a2?1:0);
+    done(n===2?'richtig':n===1?'halb':'falsch', n<2?{loesung:'Richtig: '+o1.find(x=>x.ok).t+', weil: '+o2.find(x=>x.ok).t}:{}); });
+}
+function rKoerbe(k, el, done){
+  const it=mische(k.begriffe.map(b=>({t:b[0],z:b[1]}))), fehler=[]; let i=0;
+  el.innerHTML = `<h2 class="frage">${esc(k.frage)}</h2><div class="korbziel"><p class="kz" id="kz"></p><p class="kn" id="kn"></p></div>
+  <div class="koerbe">${k.koerbe.map((n,z)=>`<button class="korb" data-z="${z}"><b>${esc(n)}</b><span class="inh"></span></button>`).join('')}</div>`;
+  const kz=$('#kz',el), kn=$('#kn',el);
+  const zeige=()=>{ kz.textContent=it[i].t; kn.textContent=(i+1)+' von '+it.length+' · tippe auf den passenden Korb'; };
+  zeige();
+  $$('.korb',el).forEach(b=>b.onclick=()=>{
+    if (i>=it.length) return;
+    const z=+b.dataset.z, x=it[i], ok=x.z===z, ch=document.createElement('span');
+    ch.className='chip '+(ok?'ok':'nein'); ch.textContent=x.t; $('.inh',b).appendChild(ch); if(!ok) fehler.push(x); i++;
+    if (i<it.length) zeige(); else { kz.textContent='Fertig sortiert.'; kn.textContent=''; const f=fehler.length;
+      done(f===0?'richtig':f===1?'halb':'falsch', f?{loesung:'Richtig wäre: '+fehler.map(y=>y.t+' → '+k.koerbe[y.z]).join(' · ')}:{}); }
+  });
+}
+function rReihe(k, el, done){
+  let o=mische(k.schritte.map((t,i)=>({t,i}))), tries=0;
+  while (o.length>1 && o.every((x,j)=>x.i===j) && tries++<10) o=mische(o);
+  const w=[];
+  el.innerHTML = `<h2 class="frage">${esc(k.frage||'Bring die Schritte in die richtige Reihenfolge.')}</h2><p class="hinweis">Tippe die Schritte der Reihe nach an. Nochmal tippen nimmt die Nummer weg.</p><div class="reihe" id="rh"></div>`;
+  const rh=$('#rh',el);
+  const male=()=>{
+    rh.innerHTML=o.map((x,j)=>{ const p=w.indexOf(j); return `<button class="rk${p>=0?' gesetzt':''}" data-j="${j}"><span class="nr">${p>=0?p+1:''}</span><span>${esc(x.t)}</span></button>`; }).join('');
+    $$('.rk',rh).forEach(b=>b.onclick=()=>{ const j=+b.dataset.j, p=w.indexOf(j); if(p>=0) w.splice(p,1); else w.push(j); male(); if(w.length===o.length) pruefe(); });
+  };
+  const pruefe=()=>{
+    const btn=$$('.rk',rh); let n=0;
+    w.forEach((j,pos)=>{ const ok=o[j].i===pos; if(ok) n++; btn[j].classList.add(ok?'ok':'nein'); });
+    const erg=n===o.length?'richtig':n>=o.length-2?'halb':'falsch';
+    done(erg, erg!=='richtig'?{loesung:'Richtig: '+k.schritte.map((s,x)=>(x+1)+'. '+s).join('  ')}:{});
+  };
+  male();
+}
+const RENDER={blitz:rBlitz,wahl:rWahl,istdas:rWahl,folge:rWahl,wisch:rWisch,paare:rPaare,ausreisser:rAus,luecke:rLuecke,warum:rWarum,koerbe:rKoerbe,reihenfolge:rReihe};
+
+/* Start: #themen-id öffnet ein Thema direkt */
+const start=()=>{ const id=decodeURIComponent((location.hash||'').slice(1)); const t=THEMEN.find(x=>x.id===id); if (t) { if (!R || R.t!==t) zeigeThema(t); } else if (!id && R===null) zeigeStart(); };
+window.addEventListener('hashchange', ()=>{ const id=(location.hash||'').slice(1); const t=THEMEN.find(x=>x.id===id); if (t && !R) zeigeThema(t); else if (!id && !R) zeigeStart(); });
+const id0=decodeURIComponent((location.hash||'').slice(1)), t0=THEMEN.find(x=>x.id===id0);
+t0 ? zeigeThema(t0) : zeigeStart();
+}
+</script>
+</body>
+</html>
