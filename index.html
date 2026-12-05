@@ -339,6 +339,15 @@ button:active:not(:disabled){transform:scale(.97)}
 .kzur svg{width:20px;height:20px}
 .sheet .zurueck-oben{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--blau);font-weight:600;min-height:44px;padding:0 6px 0 0;margin-bottom:6px}
 .sheet .zurueck-oben svg{width:22px;height:22px}
+
+.kliste li{padding:0;background:none;border:0;display:block}
+.kitem{width:100%;text-align:left;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 14px;border-radius:16px;background:var(--feld);border:1px solid var(--feldrand);color:var(--ink);line-height:1.35;min-height:44px}
+.kitem .code{grid-row:span 3;font-weight:800;color:var(--blau);min-width:2.4em}
+.kitem .ueben{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-weight:700;font-size:14px;color:var(--blau)}
+.kitem .ueben svg{width:16px;height:16px}
+.ks li .ueben-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid var(--feldrand);background:var(--pill);color:var(--blau);font-weight:700;font-size:14px}
+.ks li .ueben-btn svg{width:16px;height:16px}
+.khinweis{margin:0 0 12px;color:var(--leise);font-size:15px}
 </style>
 <style>/* Silbentrennung fuer lange Fachwoerter auf Handys */button,.chip,.kz,.wkarte,.fall,.frage{-webkit-hyphens:auto;hyphens:auto}.chip{overflow-wrap:anywhere}</style>
 </head>
@@ -5980,6 +5989,7 @@ const ICON={
  sonne:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
  zurueck:'<path d="m15 18-6-6 6-6"/>',
  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ weiter:'<path d="m9 18 6-6-6-6"/>',
  liste:'<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>'};
 const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 const dunkel=()=>document.documentElement.classList.contains('nacht');
@@ -6001,10 +6011,24 @@ dock.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) re
 function zeigeKannListe(t){
   const buch=(t.titel.match(/^[A-Z]/)||[''])[0];
   fenster('Kann-Liste '+t.titel,`<button class="zurueck-oben" id="kz1">${svg('zurueck')}Zurück</button>
-  <ul class="kliste">${stand(t).map((s,i)=>`<li><span class="code">${buch}${i+1}</span><span>${esc(s.txt)}</span><span><span class="balken"><i style="width:${s.n?s.ges/s.n*100:0}%"></i></span><small>${s.ges} von ${s.n} Häppchen gesichert</small></span></li>`).join('')}</ul>
-  <button class="kzur" id="kz2">${svg('zurueck')}Zurück</button>`, m=>{ $('#kz1',m).onclick=schliesse; $('#kz2',m).onclick=schliesse; });
+  <p class="khinweis">Tippe auf einen Kann-Satz, um alle Aufgaben dazu zu üben. Dein Lernplan bleibt dabei gleich.</p>
+  <ul class="kliste">${stand(t).map((s,i)=>`<li><button class="kitem" data-k="${i+1}"><span class="code">${buch}${i+1}</span><span>${esc(s.txt)}</span><span><span class="balken"><i style="width:${s.n?s.ges/s.n*100:0}%"></i></span><small>${s.ges} von ${s.n} Häppchen gesichert</small></span><span class="ueben">${s.n} Aufgaben üben${svg('weiter')}</span></button></li>`).join('')}</ul>
+  <button class="kzur" id="kz2">${svg('zurueck')}Zurück</button>`, m=>{ $('#kz1',m).onclick=schliesse; $('#kz2',m).onclick=schliesse; $$('.kitem',m).forEach(b=>b.onclick=()=>{ tipp(); starteKann(t,+b.dataset.k); }); });
+}
+/* Alle Aufgaben zu einem Kann-Satz üben (freie Runde: Lernplan und Sterne bleiben unverändert) */
+function starteKann(t,n){
+  const pool=karten(t).filter(k=>k.kann===n); if(!pool.length) return;
+  schliesse();
+  R={t, frei:true, queue:entzerre(mische(pool)).map(k=>({k, versuch:1})), gesamt:pool.length, anzahl:pool.length, erledigt:0, erst:{}, ueber:0, offen:[], durchgang:1};
+  zeigeKarte();
+}
+function uebenKnoepfeThema(){
+  if (R) return; const id=location.hash.slice(1); const t=THEMEN.find(x=>x.id===id); if(!t) return;
+  const buch=(t.titel.match(/^[A-Z]/)||[''])[0];
+  $$('.panel .ks li').forEach((li,i)=>{ if($('.ueben-btn',li)) return; const b=document.createElement('button'); b.className='ueben-btn'; b.innerHTML=`${buch}${i+1} üben${svg('weiter')}`; b.onclick=()=>{ tipp(); starteKann(t,i+1); }; li.appendChild(b); });
 }
 function kannKnoepfe(){
+  uebenKnoepfeThema();
   $$('.thema').forEach(b=>{ if($('.kannbtn',b)) return; const t=THEMEN[+b.dataset.i]; const tm=$('.tm',b); if(!t||!tm) return;
     const z=document.createElement('span'); z.className='tmz'; tm.replaceWith(z); z.appendChild(tm);
     const k=document.createElement('span'); k.className='kannbtn'; k.setAttribute('role','button'); k.tabIndex=0; k.setAttribute('aria-label','Kann-Liste '+t.titel); k.innerHTML=svg('liste')+'Kann-Liste';
