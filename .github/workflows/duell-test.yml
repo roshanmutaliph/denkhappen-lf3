@@ -12,9 +12,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i mqtt@5.10.1 playwright@1.49.1 nostr-tools@2 ws && npx playwright install --with-deps chromium
-      - name: Broker-Probe
-        run: node test/probe.mjs wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt wss://test.mosquitto.org:8081 wss://mqtt-dashboard.com:8884/mqtt wss://public.mqtthq.com:8084/mqtt wss://mqtt.eclipseprojects.io/mqtt
-      - name: Broker-Probe clean
-        run: CLEAN=1 node test/probe.mjs wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt wss://test.mosquitto.org:8081
       - name: Nostr-Probe
-        run: node test/nostr.mjs wss://relay.damus.io wss://nos.lol wss://relay.nostr.band wss://relay.primal.net wss://nostr.mom wss://relay.snort.social wss://offchain.pub
+        run: node test/nostr.mjs wss://relay.damus.io wss://nos.lol wss://relay.primal.net wss://nostr.mom wss://offchain.pub wss://relay.snort.social
+      - name: Seite lokal ausliefern
+        run: (python3 -m http.server 8080 >/dev/null 2>&1 &) && sleep 1
+      - name: Duell mit echten Relays
+        run: node test/duell-live.mjs
