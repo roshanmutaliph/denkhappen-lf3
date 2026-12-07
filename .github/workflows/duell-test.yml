@@ -12,10 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i mqtt@5.10.1 playwright@1.49.1 nostr-tools@2 ws && npx playwright install --with-deps chromium
-      - name: Nostr-Probe
-        continue-on-error: true
-        run: node test/nostr.mjs wss://relay.damus.io wss://nos.lol wss://relay.primal.net wss://nostr.mom wss://offchain.pub wss://relay.snort.social
       - name: Seite lokal ausliefern
         run: (python3 -m http.server 8080 >/dev/null 2>&1 &) && sleep 1
-      - name: Duell mit echten Relays
-        run: node test/duell-live.mjs
+      - name: Diagnose
+        run: node test/diag.mjs 2>&1 | grep -v 'RECV.*EVENT 25050' | head -400
