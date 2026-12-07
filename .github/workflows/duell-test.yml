@@ -1,0 +1,18 @@
+name: Duell-Test
+on:
+  push:
+    branches: [claude/duell-test]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i mqtt@5.10.1 playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Broker-Probe
+        run: node test/probe.mjs wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt wss://mqtt.eclipseprojects.io:443/mqtt wss://public.cloud.shiftr.io wss://test.mosquitto.org:8081
+      - name: Duell gegen die echte Seite
+        run: node test/duell-live.mjs
