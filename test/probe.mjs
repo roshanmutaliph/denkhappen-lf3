@@ -2,7 +2,7 @@
 import mqtt from 'mqtt';
 const B = process.argv.slice(2);
 const W = ms => new Promise(r => setTimeout(r, ms));
-function con(url, id, clean) { return new Promise(r => { const t = Date.now(); const c = mqtt.connect(url, { clientId: id, clean, protocolVersion: 4, connectTimeout: 8000, reconnectPeriod: 0, keepalive: 15 });
+function con(url, id, clean) { clean = process.env.CLEAN === "1" ? true : clean; return new Promise(r => { const t = Date.now(); const c = mqtt.connect(url, { clientId: id, clean, protocolVersion: 4, connectTimeout: 8000, reconnectPeriod: 0, keepalive: 15 });
   c.on('connect', () => r({ c, ms: Date.now() - t })); c.on('error', e => r({ c, err: e.message })); setTimeout(() => r({ c, err: 'timeout' }), 9000); }); }
 for (const url of B) {
   const res = { url }; const z = Math.random().toString(36).slice(2, 8); const top = 'denkhappen/probe/' + z;
