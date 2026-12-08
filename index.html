@@ -5889,7 +5889,7 @@ function zeigeStart(){
   if (!THEMEN.length) { app.innerHTML = `<header class="kopf wrap"><h1>Denkhappen LF 3</h1><p class="unter">Kurz denken. Antippen. Behalten.</p></header><main class="wrap"><section class="glas panel"><h2>Noch keine Themen</h2><p style="margin:0">Trage Themen im Block BAUKASTEN oben im Code ein.</p></section></main>`; return; }
   app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><h1>Denkhappen LF 3</h1><button class="pill" id="info">So geht's</button></div><p class="unter">Kurz denken. Antippen. Behalten.</p></header>
   <main class="wrap">${gesamtHTML()}<div class="themen">${THEMEN.map((t,i)=>{ const s=stand(t), n=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0), f=faellig(t).length;
-    return `<button class="thema glas" data-i="${i}"><span class="tkopf"><span class="tt">${esc(t.titel)}</span>${f?`<span class="badge">${f} fällig</span>`:'<span class="badge leer">erledigt</span>'}</span><span class="tb">${esc(t.beschreibung||'')}</span>${fortschrittHTML(t)}<span class="tm">${g} von ${n} Häppchen gesichert</span></button>`; }).join('')}</div>
+    return `<button class="thema glas" data-i="${i}"><span class="tkopf"><span class="tt">${esc(t.titel)}</span>${f?`<span class="badge">${f} fällig</span>`:'<span class="badge leer">✓ für heute</span>'}</span><span class="tb">${esc(t.beschreibung||'')}</span>${fortschrittHTML(t)}<span class="tm">${g} von ${n} Häppchen gesichert</span></button>`; }).join('')}</div>
   <p class="fuss">Dein Fortschritt bleibt auf diesem Gerät in diesem Browser.</p></main>`;
   $$('.thema').forEach(b=>b.onclick=()=>zeigeThema(THEMEN[+b.dataset.i]));
   $('#info').onclick=()=>fenster('So funktioniert Denkhappen',`<ul class="infol">
@@ -5912,13 +5912,14 @@ function zeigeThema(t){
   schliesse(); R=null; setzeHash(t.id); window.scrollTo(0,0);
   const f=faellig(t).length, n=Math.min(f,E.rundeGroesse), nx=naechste(t), s=stand(t), tot=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0);
   app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><button class="zurueck" id="zur">‹ Alle Themen</button><button class="pill" id="opt">Optionen</button></div><h1>${esc(t.titel)}</h1>${t.beschreibung?`<p class="unter">${esc(t.beschreibung)}</p>`:''}</header>
-  <main class="wrap stapel"><section class="glas heute">${n?`<p class="gross">${n}</p><p class="heute-t">Häppchen für heute · etwa ${Math.max(2,Math.round(n*0.45))} Minuten</p><button class="haupt" id="los">Runde starten</button>`:`<p class="fett">Für heute alles geschafft.</p><p class="leise" style="margin:0">${nx?'Nächste Wiederholung '+nx+'.':'Alle Häppchen sind gesichert.'}</p>`}</section>
+  <main class="wrap stapel"><section class="glas heute">${n?`<p class="gross">${n}</p><p class="heute-t">Häppchen für heute · etwa ${Math.max(2,Math.round(n*0.45))} Minuten</p><button class="haupt" id="los">Runde starten</button>`:`<p class="fett">Für heute alles geschafft.</p><p class="leise" style="margin:0">${nx?'Nächste Wiederholung '+nx+'.':'Alle Häppchen sind gesichert.'} Du kannst trotzdem weiterüben: Das bringt Erfahrungspunkte und zählt für deine Serie.</p><button class="haupt" id="weiterueben" style="margin-top:16px">Weiterüben · ${Math.min(E.rundeGroesse,karten(t).length)} Häppchen</button>`}</section>
   <section class="glas panel"><h2>Deine Kann-Sätze <span class="leise">${g}/${tot} gesichert</span></h2>${fortschrittHTML(t)}${ksListe(t)}</section></main>`;
   $('#zur').onclick=zeigeStart;
   if ($('#los')) $('#los').onclick=()=>starteRunde(t,false);
+  if ($('#weiterueben')) $('#weiterueben').onclick=()=>starteRunde(t,true);
   $('#opt').onclick=()=>{
     const url=location.href.split('#')[0]+'#'+t.id;
-    fenster('Optionen',`<div class="optliste"><button class="zweit" id="frei"><b>Freie Übungsrunde</b><span>${E.rundeGroesse} zufällige Häppchen; der Wiederholungsplan bleibt gleich</span></button>
+    fenster('Optionen',`<div class="optliste"><button class="zweit" id="frei"><b>Freie Übungsrunde</b><span>${E.rundeGroesse} Häppchen, die noch am wenigsten sitzen; der Wiederholungsplan bleibt gleich</span></button>
     ${eigeneSeite()?`<button class="zweit" id="link"><b>Link zu diesem Thema kopieren</b><span id="lt">${esc(url)}</span></button>`:''}
     <button class="zweit gefahr" id="reset"><b>Fortschritt zurücksetzen</b><span>Löscht den Lernstand dieses Themas auf diesem Gerät</span></button></div>`, m=>{
       $('#frei',m).onclick=()=>{ schliesse(); starteRunde(t,true); };
@@ -5934,7 +5935,9 @@ function entzerre(a){ for(let i=1;i<a.length;i++){ if(a[i].typ===a[i-1].typ){ co
 function starteRunde(t, frei){
   const st=lade(t.id), alle=karten(t), n=Date.now();
   let pool;
-  if (frei) pool = mische(alle).slice(0,E.rundeGroesse);
+  if (frei) { /* Weiterüben: zuerst, was noch am wenigsten sitzt und am längsten her ist */
+    const bx=k=>(st.karten[k._id]||{}).box||0, zl=k=>(st.karten[k._id]||{}).zuletzt||0;
+    pool = mische(alle).sort((a,c)=>bx(a)-bx(c)||zl(a)-zl(c)).slice(0,E.rundeGroesse); }
   else {
     const alt = alle.filter(k=>st.karten[k._id] && st.karten[k._id].due<=n).sort((a,b)=>st.karten[a._id].due-st.karten[b._id].due);
     const neu = alle.filter(k=>!st.karten[k._id]);
@@ -5995,11 +5998,12 @@ function zeigeEnde(){
   app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><button class="zurueck" id="zur">‹ ${esc(t.titel)}</button></div></header>
   <main class="wrap stapel"><section class="ende glas"><h2>Runde geschafft!</h2><p class="gross">${r}/${R.anzahl}</p><p>beim ersten Versuch richtig</p>${R.ueber?`<p class="leise">${R.ueber} Überraschung${R.ueber>1?'en':''}: Die merkst du dir jetzt besonders gut.</p>`:''}
   <p class="leise">${R.frei?'Freie Runde: Dein Wiederholungsplan bleibt gleich.':'Die Häppchen kommen nach 1, 3 und 7 Tagen wieder. Schau morgen kurz rein.'}</p>
-  ${!R.frei&&more?`<button class="haupt" id="nochmal" style="margin-top:18px">Nächste Runde · ${Math.min(more,E.rundeGroesse)} Häppchen</button>`:`<button class="haupt" id="ueb" style="margin-top:18px">Fertig</button>`}</section>
+  ${!R.frei&&more?`<button class="haupt" id="nochmal" style="margin-top:18px">Nächste Runde · ${Math.min(more,E.rundeGroesse)} Häppchen</button>`:!R.boss&&!R.kannUebung?`<div class="optliste" style="margin-top:18px"><button class="haupt" id="nochfrei">Weiterüben · ${Math.min(E.rundeGroesse,karten(t).length)} Häppchen</button><button class="zweit" id="ueb" style="text-align:center;font-weight:700">Fertig</button></div>`:`<button class="haupt" id="ueb" style="margin-top:18px">Fertig</button>`}</section>
   <section class="glas panel"><h2>Deine Kann-Sätze</h2>${ksListe(t)}</section></main>`;
   $('#zur').onclick=()=>zeigeThema(t);
   if ($('#ueb')) $('#ueb').onclick=()=>zeigeThema(t);
   if ($('#nochmal')) $('#nochmal').onclick=()=>starteRunde(t,false);
+  if ($('#nochfrei')) $('#nochfrei').onclick=()=>starteRunde(t,true);
 }
 
 /* ===== Kartentypen ===== */
