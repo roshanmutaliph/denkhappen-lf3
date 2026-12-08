@@ -486,6 +486,19 @@ button:active:not(:disabled){transform:scale(.97)}
 </style>
 <style>/* Lernstand teilen */
 .teilen-ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em;margin-right:.4em}
+.kakachel,.kzkachel{padding:16px 18px;margin-bottom:14px;color:var(--ink)}
+.kakopf{display:flex;align-items:center;gap:14px}
+.kakopf>div{flex:1;min-width:0}
+.kakopf h2{margin:0;font-size:19px}
+.kakopf p{margin:2px 0 0;color:var(--leise);font-size:14px}
+.kaico{flex:none;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:linear-gradient(135deg,#f2a900,#ff7a59);box-shadow:0 6px 16px rgba(242,169,0,.35)}
+.kzico{background:linear-gradient(135deg,#2bb673,#3fa9f5);box-shadow:0 6px 16px rgba(43,182,115,.35)}
+.kaaendern{flex:none}
+.kakachel .balken,.kzkachel .balken{margin:0;height:10px}
+.kaziel{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0 8px;font-size:15px}
+.kaziel .leise{color:var(--leise);font-size:13.5px}
+.kzbalken i{background:linear-gradient(90deg,#2bb673,#3fa9f5)!important}
+.katipp{margin:10px 0 0;font-size:13.5px;color:var(--leise);line-height:1.4}
 .lsknopf{display:flex;align-items:center;margin-top:12px;width:100%;justify-content:center;font-weight:700}
 .lsvorschau{display:block;width:100%;max-height:36vh;object-fit:contain;border-radius:14px;margin:10px 0;background:#0b2a40}
 .lsname{width:100%;font:inherit;font-size:17px;padding:10px 12px;border-radius:12px;border:1px solid rgba(127,140,160,.45);background:rgba(255,255,255,.08);color:inherit;margin:4px 0 6px}
@@ -5907,6 +5920,8 @@ function zeigeStart(){
     <li><b>Gesichert.</b> Ein Häppchen ist gesichert, wenn du es an zwei verschiedenen Tagen beim ersten Versuch richtig hast. Wiederholungen in derselben Runde zählen dafür nicht. Bei einem Fehler beginnt es von vorn.</li>
     <li><b>Sterne sammeln.</b> Ein Häppchen zählt halb, wenn du es einmal richtig hattest, und ganz, wenn es gesichert ist. Sterne gibt es bei 10, 25, 50, 75 und 100 %.</li>
     <li><b>Serie, Joker und Level.</b> Ein Tag zählt für deine Serie, wenn du mindestens 8 Karten beantwortest und 60 % deiner Antworten richtig sind. Wiederholte Fragen zählen mit. Auch 1 gewonnenes oder 2 verlorene Live-Duelle machen den Tag voll. Wer in weniger als 2 Sekunden antwortet, bekommt dafür keine Punkte. Ein Joker rettet deine Serie, wenn du einen Tag verpasst. Jede richtige Antwort bringt Erfahrungspunkte. Für jede 7-Tage-Serie gibt es einen neuen Joker (beliebig viele) und eine echte Klausurfrage im Tresor. Auch 10 geschaffte Runden an einem Tag (je mindestens 8 Antworten und 60 % richtig) und jede besiegte Bossrunde schalten eine Klausurfrage frei.</li>
+    <li><b>Klassenarbeit-Countdown.</b> Hat deine Lehrkraft einen Termin geschickt (oder trägst du ihn unten unter „📅 Klassenarbeit-Termin“ selbst ein), zeigt die Startseite, wie viele Tage bleiben und wie viele richtige Antworten du heute schaffen solltest, um bis dahin alles zu sichern.</li>
+    <li><b>Klassenziel.</b> Wenn deine Lehrkraft ein Klassenziel startet, zählt jede richtige Antwort für die ganze Klasse. Übertragen wird nur eine Zahl mit einer zufälligen Gerätekennung, kein Name.</li>
     <li><b>Lernstand sichern.</b> Ganz unten auf der Startseite erstellst du einen Sicherungscode. Damit holst du deinen Fortschritt auf ein neues Handy oder nach dem Löschen zurück.</li>
     <li><b>Lernstand teilen.</b> Unter „Dein Fortschritt“ erstellt „Lernstand als Bild teilen“ ein Bild mit deiner Serie, deinen Punkten und dem Fortschritt je Bereich. Das kannst du direkt in Teams oder WhatsApp schicken.</li>
     <li><b>Fachbegriffe.</b> Nach jeder Antwort sind Fachbegriffe mit einem kleinen <b>i</b> markiert. Tippe auf das Wort oder das <b>i</b>, dann siehst du eine kurze Erklärung. Begriffe aus den Antwortknöpfen stehen unter „📖 Begriffe“.</li>
@@ -6326,7 +6341,7 @@ function rundeAuswerten(){ if(!R || R._gewertet || !$('.ende')) return; R._gewer
   if(rundeOk && rHeute===RUNDEN_ZIEL && !s.belohnt['runden:'+heuteS]){ s.belohnt['runden:'+heuteS]=1; fest=true; if(s.fragen<KLAUSUR.length){ s.fragen++; extra.push(`🗝️ ${RUNDEN_ZIEL} geschaffte Runden heute: neue Klausurfrage im Tresor!`); } }
   if(neuerTag && [3,14,30,50,100].includes(sr.n)) fest=true;
   const lvlNach=level(s.xp); if(lvlNach.i>lvlVor){ extra.push(`⬆️ Level ${lvlNach.i+1}: ${lvlNach.name}`); fest=true; }
-  sichere(s);
+  sichere(s); if(typeof kzBeitrag==='function') kzBeitrag(R.tP||0);
   const sec=$('.ende'); if(!sec) return;
   let html=`<div class="belohnung"><div class="xp">+${xp} XP</div><ul><li>🔥 Serie: ${sr.n} ${sr.n===1?'Tag':'Tage'}${neuerTag&&sr.n>1?' – weiter so!':''}</li>${s.tage[heuteS]==='r'?'':`<li>⏳ Heute zählt noch nicht für die Serie: ${lg.n<TAG_KARTEN?`noch ${TAG_KARTEN-lg.n} Karten nötig`:`heute ${quote} % richtig, nötig sind ${TAG_QUOTE} %`}.</li>`}${rHeute<RUNDEN_ZIEL?`<li>${rundeOk?'✅':'➖'} Geschaffte Runden heute: ${rHeute} von ${RUNDEN_ZIEL}${rundeOk?'':' (diese Runde zählt nicht: mindestens 8 Antworten und 60 % richtig nötig)'}.</li>`:''}${nSch?`<li>🐢 ${nSch} ${nSch===1?'Antwort war':'Antworten waren'} zu schnell und ${nSch===1?'zählt':'zählen'} nicht.</li>`:''}${extra.map(e=>`<li>${e}</li>`).join('')}</ul></div>`;
   if(R.boss){ html=`<p class="bossergebnis">${R._sieg?'👾 Boss besiegt!':R.zeitAus?'⏱️ Zeit abgelaufen':'Knapp daneben'}</p><p>${R._bossP} % richtig · Sieg ab ${BOSS_SIEG} %</p>`+html; }
@@ -6803,9 +6818,84 @@ async function lsFenster(){ const alt=lsName();
     neu(); }); }
 function lsSpeichern(b,n){ const u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download=lsDateiname(n); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); }
 
+/* ===== Countdown zur Klassenarbeit (Link #ka=JJJJ-MM-TT, optional &bereiche=A-C&name=KA 1) ===== */
+const KA_KEY='denkhappen-ka-lf3', KA_TAG_KEY='denkhappen-ka-tag-lf3';
+const WTAG=['So','Mo','Di','Mi','Do','Fr','Sa'];
+function kaLaden(){ try{ const k=JSON.parse(localStorage.getItem(KA_KEY)||'null'); if(k && /^\d{4}-\d{2}-\d{2}$/.test(k.datum)) return k; }catch(e){} return null; }
+function kaSpeichern(k){ try{ if(k) localStorage.setItem(KA_KEY,JSON.stringify(k)); else localStorage.removeItem(KA_KEY); localStorage.removeItem(KA_TAG_KEY); }catch(e){} }
+function kaBuchstaben(txt){ const out=new Set(); String(txt||'').toUpperCase().replace(/[^A-Z\-]/g,'').replace(/([A-Z])-([A-Z])/g,(m,a,b)=>{ for(let c=a.charCodeAt(0);c<=b.charCodeAt(0);c++) out.add(String.fromCharCode(c)); return ''; }).split('').forEach(c=>{ if(/[A-Z]/.test(c)) out.add(c); }); return [...out].sort().join(''); }
+function kaThemen(k){ if(!k || !k.bereiche) return THEMEN; const b=k.bereiche; const t=THEMEN.filter(x=>b.includes(x.titel[0].toUpperCase())); return t.length?t:THEMEN; }
+function kaBereichText(k){ if(!k || !k.bereiche) return 'alle Bereiche'; const b=k.bereiche.split(''); const z=[]; let i=0; while(i<b.length){ let j=i; while(j+1<b.length && b[j+1].charCodeAt(0)===b[j].charCodeAt(0)+1) j++; z.push(j-i>=2?b[i]+'–'+b[j]:b.slice(i,j+1).join(', ')); i=j+1; } return 'Bereiche '+z.join(', '); }
+function kaTageBis(datum){ const [y,m,d]=datum.split('-').map(Number); const ziel=new Date(y,m-1,d); ziel.setHours(0,0,0,0); return Math.round((ziel.getTime()-heute())/TAG); }
+function kaDatumText(datum,kurz){ const [y,m,d]=datum.split('-').map(Number); const x=new Date(y,m-1,d); return kurz?`${WTAG[x.getDay()]}, ${String(d).padStart(2,'0')}.${String(m).padStart(2,'0')}.`:x.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}); }
+function kaRest(k){ let rest=0, offen=0, neu=0, n=0; kaThemen(k).forEach(t=>{ const st=lade(t.id); karten(t).forEach(c=>{ const b=Math.min((st.karten[c._id]||{}).box||0,2); rest+=2-b; if(b<2) offen++; if(b===0) neu++; n++; }); }); return {rest,offen,neu,n}; }
+function kaHeute(k,r,tage){ const tag=tagStr(Date.now()); let h=null; try{ h=JSON.parse(localStorage.getItem(KA_TAG_KEY)||'null'); }catch(e){}
+  if(!h || h.tag!==tag || h.datum!==k.datum || h.bereiche!==(k.bereiche||'')){ h={tag, datum:k.datum, bereiche:k.bereiche||'', start:r.rest, ziel:Math.ceil(r.rest/Math.max(1,tage))}; try{ localStorage.setItem(KA_TAG_KEY,JSON.stringify(h)); }catch(e){} }
+  return {ziel:h.ziel, geschafft:Math.max(0,h.start-r.rest)}; }
+function kaHTML(){ const k=kaLaden(); if(!k) return ''; const tage=kaTageBis(k.datum);
+  if(tage<0){ kaSpeichern(null); return ''; }
+  const titel=esc(k.name||'Klassenarbeit'), dat=kaDatumText(k.datum);
+  if(tage===0) return `<section class="glas kakachel" id="kakachel"><div class="kakopf"><span class="kaico">🍀</span><div><h2>Heute: ${titel}</h2><p>Viel Erfolg! Du hast dich gut vorbereitet.</p></div></div></section>`;
+  const r=kaRest(k), h=kaHeute(k,r,tage), p=h.ziel?Math.min(100,Math.round(h.geschafft/h.ziel*100)):100;
+  const fertig=r.rest===0, heuteFertig=!fertig && h.geschafft>=h.ziel;
+  const spaet=new Date(tagPlus(Date.now(),Math.max(0,tage-2)));
+  let tipp='';
+  if(fertig) tipp='Alles gesichert – du bist bereit! 🏆 Wiederhole trotzdem, was fällig ist.';
+  else if(r.neu>0 && tage<=1) tipp=`⚠️ Neue Häppchen werden bis morgen nicht mehr ganz gesichert (dafür braucht es zwei Lerntage). Übe sie trotzdem, jede richtige Antwort hilft.`;
+  else if(r.neu>0 && tage<=6) tipp=`💡 Ein Häppchen ist erst gesichert, wenn du es an zwei Tagen richtig hast. Fang alle neuen Häppchen deshalb spätestens ${tage===2?'heute':`am ${WTAG[spaet.getDay()]}, ${String(spaet.getDate()).padStart(2,'0')}.${String(spaet.getMonth()+1).padStart(2,'0')}.`} an.`;
+  return `<section class="glas kakachel" id="kakachel"><div class="kakopf"><span class="kaico">📅</span><div><h2>${titel} in ${tage} ${tage===1?'Tag':'Tagen'}</h2><p>${esc(dat)} · ${esc(kaBereichText(k))}</p></div><button class="pill kaaendern" id="kaaendern" aria-label="Termin ändern">ändern</button></div>
+   ${fertig?'':`<div class="kaziel"><span>Heute: <b>${Math.min(h.geschafft,h.ziel)} von ${h.ziel}</b> richtigen Antworten${heuteFertig?' ✅':''}</span><span class="leise">noch ${r.offen} von ${r.n} Häppchen offen</span></div><span class="balken"><i style="width:${p}%"></i></span>`}
+   ${tipp?`<p class="katipp">${tipp}</p>`:''}</section>`; }
+function zeigeKaFenster(){ const k=kaLaden()||{}; const min=tagStr(Date.now());
+  fenster('Klassenarbeit-Termin',`<p style="margin-top:0">Trag den Termin deiner Klassenarbeit ein. Die App rechnet dann aus, wie viel du jeden Tag schaffen solltest, um bis dahin alles zu sichern.</p>
+   <label for="kadatum">Datum</label><input class="lsname" type="date" id="kadatum" min="${min}" value="${esc(k.datum||'')}">
+   <label for="kabereiche" style="display:block;margin-top:12px">Bereiche (z. B. A-C oder D-J, leer = alle)</label><input class="lsname" id="kabereiche" maxlength="20" value="${esc(k.bereiche?kaBereichText(k).replace(/^Bereiche /,'').replace(/–/g,'-'):'')}" placeholder="alle">
+   <div class="sknoepfe" style="margin-top:14px"><button class="haupt" id="kaok">Speichern</button>${k.datum?'<button class="zweit gefahr" id="kaweg"><b>Termin löschen</b></button>':''}</div>`, m=>{
+    $('#kaok',m).onclick=()=>{ const d=$('#kadatum',m).value; if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || kaTageBis(d)<0){ hinweis('Bitte ein Datum ab heute wählen.'); return; } const b=kaBuchstaben($('#kabereiche',m).value);
+      kaSpeichern({datum:d, bereiche:b||'', name:k.name||''}); schliesse(); zeigeStart(); hinweis('📅 Termin gespeichert'); };
+    if($('#kaweg',m)) $('#kaweg',m).onclick=()=>{ kaSpeichern(null); schliesse(); zeigeStart(); hinweis('Termin gelöscht'); }; }); }
+function kaKachel(){ if(!$('.themen') || $('#kakachel')) return; const p=$('.profil')||$('.gesamt'); if(!p) return; const html=kaHTML(); if(!html) return;
+  p.insertAdjacentHTML('beforebegin',html); const a=$('#kaaendern'); if(a) a.onclick=()=>{ tipp(); zeigeKaFenster(); }; }
+function kaKnopf(){ const s=$('#sicherung .sknoepfe'); if(!s || $('#kabtn')) return; s.insertAdjacentHTML('beforeend','<button class="zweit" id="kabtn">📅 Klassenarbeit-Termin</button>'); $('#kabtn').onclick=()=>{ tipp(); zeigeKaFenster(); }; }
+
+/* ===== Klassenziel (Link #klasse=CODE, optional &ziel=5000&bis=JJJJ-MM-TT) =====
+   Zum Einschalten die Adresse der Google-Apps-Script-Web-App eintragen. Leer = Klassenziel aus. */
+const KLASSE_URL='';
+const KZ_KEY='denkhappen-klasse-lf3', KZ_GERAET='denkhappen-geraet-lf3', KZ_CACHE='denkhappen-klasse-stand-lf3';
+function kzLaden(){ try{ const k=JSON.parse(localStorage.getItem(KZ_KEY)||'null'); if(k && /^[A-Z0-9-]{2,16}$/.test(k.code)) return k; }catch(e){} return null; }
+function kzGeraet(){ let g=''; try{ g=localStorage.getItem(KZ_GERAET)||''; if(!/^[a-z0-9]{12}$/.test(g)){ const a=new Uint32Array(12); crypto.getRandomValues(a); g=Array.from(a,x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join(''); localStorage.setItem(KZ_GERAET,g); } }catch(e){} return g; }
+function kzCache(){ try{ return JSON.parse(localStorage.getItem(KZ_CACHE)||'null'); }catch(e){ return null; } }
+function kzBeitrag(n){ const k=kzLaden(); if(!k || !(n>0)) return; k.n=(k.n||0)+n; try{ localStorage.setItem(KZ_KEY,JSON.stringify(k)); }catch(e){} kzSenden(); }
+function kzSenden(){ const k=kzLaden(); if(!k || !KLASSE_URL) return Promise.resolve(null);
+  return fetch(KLASSE_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'beitrag',klasse:k.code,geraet:kzGeraet(),n:Math.floor(k.n||0)})})
+    .then(r=>r.json()).then(d=>{ if(d && d.ok){ d.code=k.code; d.zeit=Date.now(); try{ localStorage.setItem(KZ_CACHE,JSON.stringify(d)); }catch(e){} kzAnzeigen(); } return d; }).catch(()=>null); }
+function kzHTML(){ const k=kzLaden(); if(!k || !KLASSE_URL) return ''; let c=kzCache(); if(c && c.code!==k.code) c=null;
+  const summe=c?c.summe:null, ziel=k.ziel||5000, p=summe!=null?Math.min(100,Math.round(summe/ziel*100)):0;
+  const bis=k.bis&&/^\d{4}-\d{2}-\d{2}$/.test(k.bis)&&kaTageBis(k.bis)>=0?` · bis ${kaDatumText(k.bis,true)}`:'';
+  return `<section class="glas kzkachel" id="kzkachel"><div class="kakopf"><span class="kaico kzico">👥</span><div><h2>Klassenziel ${esc(k.code)}</h2><p>${ziel.toLocaleString('de-DE')} richtige Antworten gemeinsam${bis}</p></div></div>
+   <div class="kaziel"><span><b>${summe!=null?Math.floor(summe).toLocaleString('de-DE'):'…'} von ${ziel.toLocaleString('de-DE')}</b>${summe!=null&&summe>=ziel?' 🎉 geschafft!':''}</span><span class="leise">${c?`${c.geraete} dabei · `:''}dein Beitrag ${Math.floor(k.n||0)}</span></div>
+   <span class="balken kzbalken"><i style="width:${p}%"></i></span><p class="katipp">Jede richtige Antwort zählt für die ganze Klasse. Es werden nur Zahlen übertragen, keine Namen.</p></section>`; }
+function kzAnzeigen(){ const alt=$('#kzkachel'); if(alt){ alt.outerHTML=kzHTML(); return; } if(!$('.themen')) return; const html=kzHTML(); if(!html) return; const p=$('.gesamt'); if(p) p.insertAdjacentHTML('afterend',html); }
+let kzGeholt=0;
+function kzKachel(){ if(!$('.themen') || $('#kzkachel')) return; kzAnzeigen();
+  const k=kzLaden(); if(k && KLASSE_URL && Date.now()-kzGeholt>60e3){ kzGeholt=Date.now(); fetch(KLASSE_URL+'?action=klasse&klasse='+encodeURIComponent(k.code)).then(r=>r.json()).then(d=>{ if(d && d.ok){ d.code=k.code; d.zeit=Date.now(); try{ localStorage.setItem(KZ_CACHE,JSON.stringify(d)); }catch(e){} kzAnzeigen(); } }).catch(()=>{}); } }
+
+/* Links der Lehrkraft auswerten: #ka=…, #klasse=… (auch kombiniert mit &) */
+function lehrkraftLink(){ const h=(location.hash||'').slice(1); if(!/(^|&)(ka|klasse)=/.test(h)) return false; const q=new URLSearchParams(h); const msg=[];
+  const ka=q.get('ka'); if(ka==='aus'){ kaSpeichern(null); msg.push('Termin gelöscht'); }
+  else if(ka && /^\d{4}-\d{2}-\d{2}$/.test(ka) && kaTageBis(ka)>=0){ kaSpeichern({datum:ka, bereiche:kaBuchstaben(q.get('bereiche')||''), name:String(q.get('name')||'').replace(/[<>]/g,'').slice(0,30)}); msg.push('📅 Klassenarbeit am '+kaDatumText(ka,true)+' eingetragen'); }
+  const kl=String(q.get('klasse')||'').toUpperCase(); if(kl==='AUS'){ try{ localStorage.removeItem(KZ_KEY); localStorage.removeItem(KZ_CACHE); }catch(e){} msg.push('Klassenziel ausgeschaltet'); }
+  else if(/^[A-Z0-9-]{2,16}$/.test(kl)){ const alt=kzLaden(); const z=parseInt(q.get('ziel'),10); const neu={code:kl, n:alt&&alt.code===kl?alt.n||0:0, ziel:z>0&&z<=1e6?z:(alt&&alt.code===kl?alt.ziel:5000), bis:/^\d{4}-\d{2}-\d{2}$/.test(q.get('bis')||'')?q.get('bis'):(alt&&alt.code===kl?alt.bis:'')};
+    try{ localStorage.setItem(KZ_KEY,JSON.stringify(neu)); }catch(e){} if(KLASSE_URL) msg.push('👥 Klassenziel '+kl+' aktiv'); }
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+  if(msg.length) setTimeout(()=>hinweis(msg.join(' · '),4500),700); return true; }
+window.addEventListener('hashchange',()=>{ if(lehrkraftLink() && !R){ zeigeStart(); } });
+new MutationObserver(()=>{ kaKachel(); kaKnopf(); kzKachel(); }).observe(app,{childList:true});
+
 /* Start: #themen-id öffnet ein Thema direkt */
 const start=()=>{ const id=decodeURIComponent((location.hash||'').slice(1)); const t=THEMEN.find(x=>x.id===id); if (t) { if (!R || R.t!==t) zeigeThema(t); } else if (!id && R===null) zeigeStart(); };
 window.addEventListener('hashchange', ()=>{ const id=(location.hash||'').slice(1); const t=THEMEN.find(x=>x.id===id); if (t && !R) zeigeThema(t); else if (!id && !R) zeigeStart(); });
+lehrkraftLink();
 const id0=decodeURIComponent((location.hash||'').slice(1)), t0=THEMEN.find(x=>x.id===id0);
 t0 ? zeigeThema(t0) : zeigeStart();
 }

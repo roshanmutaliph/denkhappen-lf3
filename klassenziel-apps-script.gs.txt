@@ -1,0 +1,104 @@
+/**
+ * Denkhappen – Klassenziel
+ * Google-Apps-Script für die Lern-App (z. B. Denkhappen LF 3)
+ *
+ * Was das Skript macht:
+ *  - Jedes Gerät schickt nach einer Runde: Klassencode, zufällige Gerätekennung, Anzahl richtiger Antworten.
+ *  - Das Skript merkt sich pro Gerät die höchste Zahl und gibt die Summe der Klasse zurück.
+ *  - Es werden KEINE Namen gespeichert. Gespeichert wird in den Skript-Eigenschaften (keine Tabelle, kein Drive).
+ *
+ * Einrichten (einmalig):
+ *  1. script.google.com → Neues Projekt → Name z. B. „Denkhappen Klassenziel“
+ *  2. Den gesamten Inhalt dieser Datei in Code.gs einfügen (alten Inhalt ersetzen) → Speichern
+ *  3. Bereitstellen → Neue Bereitstellung → Typ „Web-App“
+ *       Ausführen als: Ich · Zugriff: Jeder → Bereitstellen → Zugriff erlauben
+ *  4. Die Web-App-URL (endet auf /exec) kopieren und an Claude geben
+ *     (oder in der App bei  const KLASSE_URL='…';  eintragen)
+ *  Test: <URL>?action=klasse&klasse=TEST  muss  {"ok":true,"summe":0,"geraete":0}  liefern.
+ *
+ * Später ändern: Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen
+ * (dann bleibt die URL gleich).
+ */
+
+var MAX_KLASSEN = 60;     // höchstens so viele Klassen
+var MAX_GERAETE = 80;     // höchstens so viele Geräte pro Klasse
+var MAX_ZAHL = 200000;    // Obergrenze pro Gerät (Schutz vor Unsinn)
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.action === 'klasse') return antwort_(stand_(code_(p.klasse)));
+  return antwort_({ ok: false, fehler: 'unbekannte Aktion' });
+}
+
+function doPost(e) {
+  var d = {};
+  try { d = JSON.parse(e.postData.contents); } catch (x) { return antwort_({ ok: false, fehler: 'ungültig' }); }
+  if (d.action !== 'beitrag') return antwort_({ ok: false, fehler: 'unbekannte Aktion' });
+  var klasse = code_(d.klasse);
+  var geraet = String(d.geraet || '');
+  var n = Math.floor(Number(d.n));
+  if (!klasse || !/^[a-z0-9]{12}$/.test(geraet) || !(n >= 0) || n > MAX_ZAHL) return antwort_({ ok: false, fehler: 'ungültig' });
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var key = 'kz_' + klasse;
+    var roh = props.getProperty(key);
+    if (!roh && zahlKlassen_(props) >= MAX_KLASSEN) return antwort_({ ok: false, fehler: 'zu viele Klassen' });
+    var g = roh ? JSON.parse(roh) : {};
+    if (!(geraet in g) && Object.keys(g).length >= MAX_GERAETE) return antwort_({ ok: false, fehler: 'Klasse voll' });
+    g[geraet] = Math.max(g[geraet] || 0, n);   // nur nach oben, doppeltes Senden schadet nicht
+    props.setProperty(key, JSON.stringify(g));
+  } finally {
+    lock.releaseLock();
+  }
+  return antwort_(stand_(klasse));
+}
+
+function stand_(klasse) {
+  if (!klasse) return { ok: false, fehler: 'Klassencode fehlt' };
+  var roh = PropertiesService.getScriptProperties().getProperty('kz_' + klasse);
+  var g = roh ? JSON.parse(roh) : {};
+  var summe = 0, n = 0;
+  for (var k in g) { summe += g[k]; n++; }
+  return { ok: true, summe: summe, geraete: n };
+}
+
+function code_(c) {
+  c = String(c || '').toUpperCase();
+  return /^[A-Z0-9-]{2,16}$/.test(c) ? c : '';
+}
+
+function zahlKlassen_(props) {
+  return props.getKeys().filter(function (k) { return k.indexOf('kz_') === 0; }).length;
+}
+
+function antwort_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ===== Hilfsfunktionen für die Lehrkraft (im Editor oben auswählen und „Ausführen“) ===== */
+
+// Zeigt alle Klassen mit Summe und Anzahl Geräte im Ausführungsprotokoll.
+function klassenAnzeigen() {
+  var props = PropertiesService.getScriptProperties();
+  props.getKeys().filter(function (k) { return k.indexOf('kz_') === 0; }).forEach(function (k) {
+    var s = stand_(k.slice(3));
+    Logger.log(k.slice(3) + ': ' + s.summe + ' richtige Antworten, ' + s.geraete + ' Geräte');
+  });
+}
+
+// Setzt EINE Klasse auf 0 zurück. Klassencode unten eintragen, dann ausführen.
+function klasseZuruecksetzen() {
+  var KLASSE = 'AK24B';   // <- hier den Klassencode eintragen
+  PropertiesService.getScriptProperties().deleteProperty('kz_' + code_(KLASSE));
+  Logger.log('Klasse ' + KLASSE + ' zurückgesetzt.');
+}
+
+// Löscht ALLE Klassen (z. B. zum Schuljahresende).
+function alleKlassenLoeschen() {
+  var props = PropertiesService.getScriptProperties();
+  props.getKeys().filter(function (k) { return k.indexOf('kz_') === 0; }).forEach(function (k) { props.deleteProperty(k); });
+  Logger.log('Alle Klassen gelöscht.');
+}
