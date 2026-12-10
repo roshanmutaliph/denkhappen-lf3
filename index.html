@@ -485,7 +485,21 @@ button:active:not(:disabled){transform:scale(.97)}
 .gltext{font-size:1.06em;line-height:1.55;margin:4px 0 2px}
 </style>
 <style>/* Lernstand teilen */
-.lsknopf{margin-top:12px;width:100%;justify-content:center;font-weight:700}
+.teilen-ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em;margin-right:.4em}
+.kakachel,.kzkachel{padding:16px 18px;margin-bottom:14px;color:var(--ink)}
+.kakopf{display:flex;align-items:center;gap:14px}
+.kakopf>div{flex:1;min-width:0}
+.kakopf h2{margin:0;font-size:19px}
+.kakopf p{margin:2px 0 0;color:var(--leise);font-size:14px}
+.kaico{flex:none;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:linear-gradient(135deg,#f2a900,#ff7a59);box-shadow:0 6px 16px rgba(242,169,0,.35)}
+.kzico{background:linear-gradient(135deg,#2bb673,#3fa9f5);box-shadow:0 6px 16px rgba(43,182,115,.35)}
+.kaaendern{flex:none}
+.kakachel .balken,.kzkachel .balken{margin:0;height:10px}
+.kaziel{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0 8px;font-size:15px}
+.kaziel .leise{color:var(--leise);font-size:13.5px}
+.kzbalken i{background:linear-gradient(90deg,#2bb673,#3fa9f5)!important}
+.katipp{margin:10px 0 0;font-size:13.5px;color:var(--leise);line-height:1.4}
+.lsknopf{display:flex;align-items:center;margin-top:12px;width:100%;justify-content:center;font-weight:700}
 .lsvorschau{display:block;width:100%;max-height:36vh;object-fit:contain;border-radius:14px;margin:10px 0;background:#0b2a40}
 .lsname{width:100%;font:inherit;font-size:17px;padding:10px 12px;border-radius:12px;border:1px solid rgba(127,140,160,.45);background:rgba(255,255,255,.08);color:inherit;margin:4px 0 6px}
 .lsknoepfe{display:grid;gap:8px;margin-top:8px}
@@ -5896,7 +5910,7 @@ function zeigeStart(){
   if (!THEMEN.length) { app.innerHTML = `<header class="kopf wrap"><h1>Denkhappen LF 3</h1><p class="unter">Kurz denken. Antippen. Behalten.</p></header><main class="wrap"><section class="glas panel"><h2>Noch keine Themen</h2><p style="margin:0">Trage Themen im Block BAUKASTEN oben im Code ein.</p></section></main>`; return; }
   app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><h1>Denkhappen LF 3</h1><button class="pill" id="info">So geht's</button></div><p class="unter">Kurz denken. Antippen. Behalten.</p></header>
   <main class="wrap">${gesamtHTML()}<div class="themen">${THEMEN.map((t,i)=>{ const s=stand(t), n=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0), f=faellig(t).length;
-    return `<button class="thema glas" data-i="${i}"><span class="tkopf"><span class="tt">${esc(t.titel)}</span>${f?`<span class="badge">${f} fällig</span>`:'<span class="badge leer">erledigt</span>'}</span><span class="tb">${esc(t.beschreibung||'')}</span>${fortschrittHTML(t)}<span class="tm">${g} von ${n} Häppchen gesichert</span></button>`; }).join('')}</div>
+    return `<button class="thema glas" data-i="${i}"><span class="tkopf"><span class="tt">${esc(t.titel)}</span>${f?`<span class="badge">${f} fällig</span>`:'<span class="badge leer">✓ für heute</span>'}</span><span class="tb">${esc(t.beschreibung||'')}</span>${fortschrittHTML(t)}<span class="tm">${g} von ${n} Häppchen gesichert</span></button>`; }).join('')}</div>
   <p class="fuss">Dein Fortschritt bleibt auf diesem Gerät in diesem Browser.</p></main>`;
   $$('.thema').forEach(b=>b.onclick=()=>zeigeThema(THEMEN[+b.dataset.i]));
   $('#info').onclick=()=>fenster('So funktioniert Denkhappen',`<ul class="infol">
@@ -5905,12 +5919,14 @@ function zeigeStart(){
     <li><b>Sicher oder geraten?</b> Fehler, bei denen du dir sicher warst, merkst du dir nach der Korrektur besonders gut.</li>
     <li><b>Gesichert.</b> Ein Häppchen ist gesichert, wenn du es an zwei verschiedenen Tagen beim ersten Versuch richtig hast. Wiederholungen in derselben Runde zählen dafür nicht. Bei einem Fehler beginnt es von vorn.</li>
     <li><b>Sterne sammeln.</b> Ein Häppchen zählt halb, wenn du es einmal richtig hattest, und ganz, wenn es gesichert ist. Sterne gibt es bei 10, 25, 50, 75 und 100 %.</li>
-    <li><b>Serie, Joker und Level.</b> Ein Tag zählt für deine Serie, wenn du mindestens 8 Karten beantwortest und 60 % deiner Antworten richtig sind. Wiederholte Fragen zählen mit. Auch 1 gewonnenes oder 2 verlorene Live-Duelle machen den Tag voll. Wer in weniger als 2 Sekunden antwortet, bekommt dafür keine Punkte. Ein Joker rettet deine Serie, wenn du einen Tag verpasst. Jede richtige Antwort bringt Erfahrungspunkte. Für jede 7-Tage-Serie gibt es einen neuen Joker (beliebig viele) und eine echte Klausurfrage im Tresor. Auch 10 geschaffte Runden an einem Tag (je mindestens 8 Antworten und 60 % richtig) schalten eine Klausurfrage frei.</li>
+    <li><b>Serie, Joker und Level.</b> Ein Tag zählt für deine Serie, wenn du mindestens 8 Karten beantwortest und 60 % deiner Antworten richtig sind. Wiederholte Fragen zählen mit. Auch 1 gewonnenes oder 2 verlorene Live-Duelle machen den Tag voll. Wer in weniger als 2 Sekunden antwortet, bekommt dafür keine Punkte. Ein Joker rettet deine Serie, wenn du einen Tag verpasst. Jede richtige Antwort bringt Erfahrungspunkte. Für jede 7-Tage-Serie gibt es einen neuen Joker (beliebig viele) und eine echte Klausurfrage im Tresor. Auch 10 geschaffte Runden an einem Tag (je mindestens 8 Antworten und 60 % richtig) und jede besiegte Bossrunde schalten eine Klausurfrage frei.</li>
+    <li><b>Klassenarbeit-Countdown.</b> Hat deine Lehrkraft einen Termin geschickt (oder trägst du ihn unten unter „📅 Klassenarbeit-Termin“ selbst ein), zeigt die Startseite, wie viele Tage bleiben und wie viele richtige Antworten du heute schaffen solltest, um bis dahin alles zu sichern.</li>
+    <li><b>Klassenziel.</b> Wenn deine Lehrkraft ein Klassenziel startet, zählt jede richtige Antwort für die ganze Klasse. Übertragen wird nur eine Zahl mit einer zufälligen Gerätekennung, kein Name.</li>
     <li><b>Lernstand sichern.</b> Ganz unten auf der Startseite erstellst du einen Sicherungscode. Damit holst du deinen Fortschritt auf ein neues Handy oder nach dem Löschen zurück.</li>
     <li><b>Lernstand teilen.</b> Unter „Dein Fortschritt“ erstellt „Lernstand als Bild teilen“ ein Bild mit deiner Serie, deinen Punkten und dem Fortschritt je Bereich. Das kannst du direkt in Teams oder WhatsApp schicken.</li>
     <li><b>Fachbegriffe.</b> Nach jeder Antwort sind Fachbegriffe mit einem kleinen <b>i</b> markiert. Tippe auf das Wort oder das <b>i</b>, dann siehst du eine kurze Erklärung. Begriffe aus den Antwortknöpfen stehen unter „📖 Begriffe“.</li>
     <li><b>Live-Duell.</b> Spiele zu zweit live gegeneinander. Jeder Sieg bringt 50 XP. Ein gewonnenes oder zwei verlorene Duelle an einem Tag zählen auch für deine Serie (unentschieden zählt wie verloren, mindestens 4 Fragen beantworten). Eine Person erstellt einen Raum, die andere gibt den 4-stelligen Code ein. Spitzname und Antworten laufen verschlüsselt über mehrere öffentliche Vermittlungsserver (Nostr-Relays) zwischen euren Geräten. Nimm trotzdem keinen echten Namen.</li>
-    <li><b>Bossrunden.</b> Mit 3 Sternen in allen Bereichen einer Bossrunde schaltest du sie frei: 15 schwere Aufgaben in 7 Minuten. Der erste Sieg bringt 150 XP, jeder weitere 50 XP.</li>
+    <li><b>Bossrunden.</b> Du findest sie auf der Startseite hinter der Kachel „Bossrunden“. Mit 3 Sternen in allen Bereichen einer Bossrunde schaltest du sie frei: 15 schwere Aufgaben in 7 Minuten. Besiegst du eine Bossrunde zum ersten Mal, wird eine Original-Klassenarbeitsfrage im Tresor freigeschaltet. Dazu gibt es 150 XP, für jeden weiteren Sieg 50 XP.</li>
     <li><b>Fehler sind erlaubt.</b> Nach jeder Runde kannst du die falschen Häppchen gleich noch einmal üben, bis sie sitzen.</li></ul>`);
 }
 
@@ -5920,13 +5936,14 @@ function zeigeThema(t){
   schliesse(); R=null; setzeHash(t.id); window.scrollTo(0,0);
   const f=faellig(t).length, n=Math.min(f,E.rundeGroesse), nx=naechste(t), s=stand(t), tot=s.reduce((a,b)=>a+b.n,0), g=s.reduce((a,b)=>a+b.ges,0);
   app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><button class="zurueck" id="zur">‹ Alle Themen</button><button class="pill" id="opt">Optionen</button></div><h1>${esc(t.titel)}</h1>${t.beschreibung?`<p class="unter">${esc(t.beschreibung)}</p>`:''}</header>
-  <main class="wrap stapel"><section class="glas heute">${n?`<p class="gross">${n}</p><p class="heute-t">Häppchen für heute · etwa ${Math.max(2,Math.round(n*0.45))} Minuten</p><button class="haupt" id="los">Runde starten</button>`:`<p class="fett">Für heute alles geschafft.</p><p class="leise" style="margin:0">${nx?'Nächste Wiederholung '+nx+'.':'Alle Häppchen sind gesichert.'}</p>`}</section>
+  <main class="wrap stapel"><section class="glas heute">${n?`<p class="gross">${n}</p><p class="heute-t">Häppchen für heute · etwa ${Math.max(2,Math.round(n*0.45))} Minuten</p><button class="haupt" id="los">Runde starten</button>`:`<p class="fett">Für heute alles geschafft.</p><p class="leise" style="margin:0">${nx?'Nächste Wiederholung '+nx+'.':'Alle Häppchen sind gesichert.'} Du kannst trotzdem weiterüben: Das bringt Erfahrungspunkte und zählt für deine Serie.</p><button class="haupt" id="weiterueben" style="margin-top:16px">Weiterüben · ${Math.min(E.rundeGroesse,karten(t).length)} Häppchen</button>`}</section>
   <section class="glas panel"><h2>Deine Kann-Sätze <span class="leise">${g}/${tot} gesichert</span></h2>${fortschrittHTML(t)}${ksListe(t)}</section></main>`;
   $('#zur').onclick=zeigeStart;
   if ($('#los')) $('#los').onclick=()=>starteRunde(t,false);
+  if ($('#weiterueben')) $('#weiterueben').onclick=()=>starteRunde(t,true);
   $('#opt').onclick=()=>{
     const url=location.href.split('#')[0]+'#'+t.id;
-    fenster('Optionen',`<div class="optliste"><button class="zweit" id="frei"><b>Freie Übungsrunde</b><span>${E.rundeGroesse} zufällige Häppchen; der Wiederholungsplan bleibt gleich</span></button>
+    fenster('Optionen',`<div class="optliste"><button class="zweit" id="frei"><b>Freie Übungsrunde</b><span>${E.rundeGroesse} Häppchen, die noch am wenigsten sitzen; fällige und neue werden dabei eingeplant</span></button>
     ${eigeneSeite()?`<button class="zweit" id="link"><b>Link zu diesem Thema kopieren</b><span id="lt">${esc(url)}</span></button>`:''}
     <button class="zweit gefahr" id="reset"><b>Fortschritt zurücksetzen</b><span>Löscht den Lernstand dieses Themas auf diesem Gerät</span></button></div>`, m=>{
       $('#frei',m).onclick=()=>{ schliesse(); starteRunde(t,true); };
@@ -5942,7 +5959,9 @@ function entzerre(a){ for(let i=1;i<a.length;i++){ if(a[i].typ===a[i-1].typ){ co
 function starteRunde(t, frei){
   const st=lade(t.id), alle=karten(t), n=Date.now();
   let pool;
-  if (frei) pool = mische(alle).slice(0,E.rundeGroesse);
+  if (frei) { /* Weiterüben: zuerst, was noch am wenigsten sitzt und am längsten her ist */
+    const bx=k=>(st.karten[k._id]||{}).box||0, zl=k=>(st.karten[k._id]||{}).zuletzt||0;
+    pool = mische(alle).sort((a,c)=>bx(a)-bx(c)||zl(a)-zl(c)).slice(0,E.rundeGroesse); }
   else {
     const alt = alle.filter(k=>st.karten[k._id] && st.karten[k._id].due<=n).sort((a,b)=>st.karten[a._id].due-st.karten[b._id].due);
     const neu = alle.filter(k=>!st.karten[k._id]);
@@ -6002,12 +6021,13 @@ function zeigeEnde(){
   const t=R.t, w=Object.values(R.erst), r=w.filter(x=>x==='richtig').length, more=faellig(t).length;
   app.innerHTML = `<header class="kopf wrap"><div class="kopfzeile"><button class="zurueck" id="zur">‹ ${esc(t.titel)}</button></div></header>
   <main class="wrap stapel"><section class="ende glas"><h2>Runde geschafft!</h2><p class="gross">${r}/${R.anzahl}</p><p>beim ersten Versuch richtig</p>${R.ueber?`<p class="leise">${R.ueber} Überraschung${R.ueber>1?'en':''}: Die merkst du dir jetzt besonders gut.</p>`:''}
-  <p class="leise">${R.frei?'Freie Runde: Dein Wiederholungsplan bleibt gleich.':'Die Häppchen kommen nach 1, 3 und 7 Tagen wieder. Schau morgen kurz rein.'}</p>
-  ${!R.frei&&more?`<button class="haupt" id="nochmal" style="margin-top:18px">Nächste Runde · ${Math.min(more,E.rundeGroesse)} Häppchen</button>`:`<button class="haupt" id="ueb" style="margin-top:18px">Fertig</button>`}</section>
+  <p class="leise">${R.frei?'Freie Runde: Fällige und neue Häppchen sind jetzt eingeplant, alle anderen bleiben in deinem Wiederholungsplan.':'Die Häppchen kommen nach 1, 3 und 7 Tagen wieder. Schau morgen kurz rein.'}</p>
+  ${!R.frei&&more?`<button class="haupt" id="nochmal" style="margin-top:18px">Nächste Runde · ${Math.min(more,E.rundeGroesse)} Häppchen</button>`:!R.boss&&!R.kannUebung?`<div class="optliste" style="margin-top:18px"><button class="haupt" id="nochfrei">Weiterüben · ${Math.min(E.rundeGroesse,karten(t).length)} Häppchen</button><button class="zweit" id="ueb" style="text-align:center;font-weight:700">Fertig</button></div>`:`<button class="haupt" id="ueb" style="margin-top:18px">Fertig</button>`}</section>
   <section class="glas panel"><h2>Deine Kann-Sätze</h2>${ksListe(t)}</section></main>`;
   $('#zur').onclick=()=>zeigeThema(t);
   if ($('#ueb')) $('#ueb').onclick=()=>zeigeThema(t);
   if ($('#nochmal')) $('#nochmal').onclick=()=>starteRunde(t,false);
+  if ($('#nochfrei')) $('#nochfrei').onclick=()=>starteRunde(t,true);
 }
 
 /* ===== Kartentypen ===== */
@@ -6255,28 +6275,34 @@ function tresorReihe(){ const s=spiel(), n=KLAUSUR.length; let r=s.reihe;
     s.reihe=r; s.reiheStapel=TRESOR_STAPEL; sichere(s); }
   return r; }
 async function zeigeTresor(){ const s=spiel(), n=Math.min(s.fragen,KLAUSUR.length), sr=serie(s).n;
-  let html=`<button class="zurueck-oben" id="tz1">${svg('zurueck')}Zurück</button><p class="khinweis">Für jede 7-Tage-Serie (jeden Tag mindestens 8 Karten mit 60 % richtig) wird eine echte Klausurfrage freigeschaltet. Außerdem bringen ${RUNDEN_ZIEL} geschaffte Runden an einem Tag (je mindestens 8 Antworten und 60 % richtig) eine Klausurfrage. Deine Serie: <b>${sr} ${sr===1?'Tag':'Tage'}</b>.</p>`;
+  let html=`<button class="zurueck-oben" id="tz1">${svg('zurueck')}Zurück</button><p class="khinweis">Für jede 7-Tage-Serie (jeden Tag mindestens 8 Karten mit 60 % richtig) wird eine echte Klausurfrage freigeschaltet. Außerdem bringen ${RUNDEN_ZIEL} geschaffte Runden an einem Tag (je mindestens 8 Antworten und 60 % richtig) und jede zum ersten Mal besiegte Bossrunde eine Klausurfrage. Deine Serie: <b>${sr} ${sr===1?'Tag':'Tage'}</b>.</p>`;
   const reihe=tresorReihe(); for(let i=0;i<n;i++){ try{ const f=await oeffneFrage(reihe[i]); html+=`<div class="kfrage"><h3>${i+1}. ${esc(f.titel)}</h3><div class="q">${esc(f.quelle)}${f.punkte?' · '+esc(f.punkte):''}</div><div class="t">${esc(f.frage)}</div><details><summary>Lösung zeigen</summary><div class="l">${esc(f.loesung)}</div></details></div>`; }catch(e){ html+=`<div class="kfrage">Frage ${i+1} konnte nicht geöffnet werden.</div>`; } }
-  if(n<KLAUSUR.length) html+=`<div class="kfrage gesperrt">🔒 Nächste Frage in ${7-(sr%7)} ${7-(sr%7)===1?'Lerntag':'Lerntagen'} (${KLAUSUR.length-n} von ${KLAUSUR.length} noch gesperrt)</div>`;
+  if(n<KLAUSUR.length) html+=`<div class="kfrage gesperrt">🔒 Nächste Frage in ${7-(sr%7)} ${7-(sr%7)===1?'Lerntag':'Lerntagen'} oder mit einer besiegten Bossrunde (${KLAUSUR.length-n} von ${KLAUSUR.length} noch gesperrt)</div>`;
   html+=`<button class="kzur" id="tz2">${svg('zurueck')}Zurück</button>`;
   fenster('Klausurfragen-Tresor',html,m=>{ $('#tz1',m).onclick=schliesse; $('#tz2',m).onclick=schliesse; }); }
 
 /* Startseite: Profil, Boss-Runden, Tresor */
 function infoText(art){ const s=spiel(), sr=serie(s), l=level(s.xp);
-  if(art==='serie'){ const rest=7-(sr.n%7); return `🔥 Lernserie: Ein Tag zählt, wenn du heute mindestens 8 Karten beantwortest und mindestens 60 % deiner Antworten richtig sind (Wiederholungen zählen mit). Auch 1 gewonnenes oder 2 verlorene Live-Duelle machen den Tag voll. Jede 7-Tage-Serie bringt dir einen Joker und eine echte Klausurfrage im Tresor. Auch 10 geschaffte Runden an einem Tag schalten eine Klausurfrage frei. Noch ${rest} ${rest===1?'Tag':'Tage'} bis zur nächsten Belohnung.`; }
+  if(art==='serie'){ const rest=7-(sr.n%7); return `🔥 Lernserie: Ein Tag zählt, wenn du heute mindestens 8 Karten beantwortest und mindestens 60 % deiner Antworten richtig sind (Wiederholungen zählen mit). Auch 1 gewonnenes oder 2 verlorene Live-Duelle machen den Tag voll. Jede 7-Tage-Serie bringt dir einen Joker und eine echte Klausurfrage im Tresor. Auch 10 geschaffte Runden an einem Tag oder eine besiegte Bossrunde schalten eine Klausurfrage frei. Noch ${rest} ${rest===1?'Tag':'Tage'} bis zur nächsten Belohnung.`; }
   if(art==='joker') return `🛡️ Joker: Verpasst du einen Tag, rettet ein Joker automatisch deine Serie. Du bekommst einen pro 7-Tage-Serie und kannst beliebig viele sammeln.`;
   return `⚡ Erfahrungspunkte: 10 pro richtige Antwort (4 beim Üben einzelner Kann-Sätze), 4 pro halb richtige, 20 Bonus pro Runde, keine für Antworten unter 2 Sekunden, 150 für den ersten Boss-Sieg, 50 für jeden weiteren, 50 für jeden Sieg im Live-Duell. ${l.bis?`Noch ${l.bis-s.xp} XP bis Level ${l.i+2}: ${LEVEL[l.i+1][1]}.`:'Du hast das höchste Level erreicht!'}`; }
 function profilHTML(){ const s=spiel(), sr=serie(s), l=level(s.xp); const woche=[]; for(let i=6;i>=0;i--){ const t=tagStr(tagPlus(new Date(),-i)); woche.push(`<span class="${s.tage[t]||''}" title="${t}"></span>`); }
   return `<section class="glas profil" aria-label="Dein Profil"><div class="pzeile"><button type="button" class="pk2" data-info="serie"><b>🔥 ${sr.n}</b><small>${sr.n===1?'Tag':'Tage'} Serie · Rekord ${Math.max(s.best,sr.n)}</small></button><button type="button" class="pk2" data-info="joker"><b>🛡️ ${s.joker}</b><small>Joker</small></button><button type="button" class="pk2" data-info="xp"><b>⚡ ${s.xp}</b><small>Erfahrungspunkte</small></button></div>
   <div class="wochenpunkte" aria-hidden="true">${woche.join('')}</div>
   <div class="lvl2"><div class="lvlkopf"><span>Level ${l.i+1}: ${esc(l.name)}</span><span>${l.bis?`${s.xp-l.von} / ${l.bis-l.von} XP`:'Höchstes Level'}</span></div><span class="balken"><i style="width:${l.p}%"></i></span></div></section>`; }
-function bosseHTML(){ const s=spiel(); return `<div class="bosse">${BOSSE.map(b=>{ const frei=bossFrei(b), r=s.boss[b.id]||{}; const buchst=b.bereiche.map(id=>{ const t=THEMEN.find(x=>x.id===id); return t?t.titel[0]:''; }).join(', ');
-    return `<button class="boss glas ${frei?'':'gesperrt'}" data-boss="${b.id}"><span class="bico">${frei?'👾':'🔒'}</span><span class="btxt"><b>${esc(b.name)}</b><small>${frei?`${BOSS_KARTEN} schwere Aufgaben aus ${buchst}, ${BOSS_SEK/60} Minuten. Ab ${BOSS_SIEG} % besiegt.`:`Freischalten: mindestens 3 Sterne in ${buchst}.`}</small></span>${r.besiegt?'<span class="bstat">✓ besiegt</span>':r.best?`<span class="bstat" style="color:var(--leise)">${r.best} %</span>`:''}</button>`; }).join('')}
-   <button class="boss glas tresor" id="tresor"><span class="bico">🗝️</span><span class="btxt"><b>Klausurfragen-Tresor</b><small>${Math.min(s.fragen,KLAUSUR.length)} von ${KLAUSUR.length} freigeschaltet · neue Frage pro 7-Tage-Serie oder 10 geschaffte Runden an einem Tag</small></span></button></div>`; }
-function startExtras(){ if(!$('.themen') || $('.profil')) return; const g=$('.gesamt'); if(!g) return;
+function bossKnoepfe(){ const s=spiel(); return BOSSE.map(b=>{ const frei=bossFrei(b), r=s.boss[b.id]||{}; const buchst=b.bereiche.map(id=>{ const t=THEMEN.find(x=>x.id===id); return t?t.titel[0]:''; }).join(', ');
+    return `<button class="boss glas ${frei?'':'gesperrt'}" data-boss="${b.id}"><span class="bico">${frei?'👾':'🔒'}</span><span class="btxt"><b>${esc(b.name)}</b><small>${frei?`${BOSS_KARTEN} schwere Aufgaben aus ${buchst}, ${BOSS_SEK/60} Minuten. Ab ${BOSS_SIEG} % besiegt.`:`Freischalten: mindestens 3 Sterne in ${buchst}.`}</small></span>${r.besiegt?'<span class="bstat">✓ besiegt</span>':r.best?`<span class="bstat" style="color:var(--leise)">${r.best} %</span>`:''}</button>`; }).join(''); }
+function bosseHTML(){ const s=spiel(); const frei=BOSSE.filter(bossFrei).length, besiegt=BOSSE.filter(b=>(s.boss[b.id]||{}).besiegt).length;
+  const stand=besiegt?`${besiegt} von ${BOSSE.length} besiegt`:frei?`${frei} von ${BOSSE.length} freigeschaltet`:`noch gesperrt`;
+  return `<div class="bosse"><button class="boss glas bosskachel ${frei||besiegt?'':'gesperrt'}" id="bossKachel"><span class="bico">${frei||besiegt?'👾':'🔒'}</span><span class="btxt"><b>Bossrunden</b><small>${BOSSE.length} schwere Prüfungen · ${stand}. Jede besiegte Bossrunde schaltet eine Original-Klassenarbeitsfrage frei.</small></span><span class="bstat" style="color:var(--leise)">›</span></button>
+   <button class="boss glas tresor" id="tresor"><span class="bico">🗝️</span><span class="btxt"><b>Klausurfragen-Tresor</b><small>${Math.min(s.fragen,KLAUSUR.length)} von ${KLAUSUR.length} freigeschaltet · neue Frage pro besiegter Bossrunde, 7-Tage-Serie oder 10 geschaffte Runden an einem Tag</small></span></button></div>`; }
+function zeigeBosse(){ fenster('Bossrunden',`<p class="khinweis" style="margin-top:0">Mit 3 Sternen in allen Bereichen einer Bossrunde schaltest du sie frei: ${BOSS_KARTEN} schwere Aufgaben in ${BOSS_SEK/60} Minuten, besiegt ab ${BOSS_SIEG} % richtig.<br><b>🗝️ Belohnung:</b> Wenn du eine Bossrunde zum ersten Mal besiegst, wird eine Original-Klassenarbeitsfrage im Tresor freigeschaltet. Dazu gibt es 150 XP, für jeden weiteren Sieg 50 XP.</p><div class="bosse">${bossKnoepfe()}</div>`, m=>{
+    $$('.boss[data-boss]',m).forEach(b=>b.onclick=()=>{ tipp(); const bo=BOSSE.find(x=>x.id===b.dataset.boss); if(!bossFrei(bo)){ hinweis('🔒 Erst 3 Sterne in jedem Bereich dieser Bossrunde sammeln.'); return; } schliesse(); starteBoss(bo); }); }); }
+function bossNachholen(){ const s=spiel(); let n=0; BOSSE.forEach(b=>{ const k='boss:'+b.id; if((s.boss[b.id]||{}).besiegt && !s.belohnt[k]){ s.belohnt[k]=1; if(s.fragen<KLAUSUR.length){ s.fragen++; n++; } } }); if(n){ sichere(s); setTimeout(()=>hinweis(`🗝️ Für deine besiegten Bossrunden: ${n} ${n===1?'Klassenarbeitsfrage':'Klassenarbeitsfragen'} im Tresor freigeschaltet!`,5000),900); } }
+function startExtras(){ if(!$('.themen') || $('.profil')) return; const g=$('.gesamt'); if(!g) return; bossNachholen();
   g.insertAdjacentHTML('beforebegin',profilHTML()); g.insertAdjacentHTML('afterend',bosseHTML());
   $$('.pk2[data-info]').forEach(k=>k.onclick=()=>{ tipp(); hinweis(infoText(k.dataset.info),6500); });
-  $$('.boss[data-boss]').forEach(b=>b.onclick=()=>{ tipp(); const bo=BOSSE.find(x=>x.id===b.dataset.boss); if(!bossFrei(bo)){ hinweis('🔒 Erst 3 Sterne in jedem Bereich dieser KA sammeln.'); return; } starteBoss(bo); });
+  $('#bossKachel').onclick=()=>{ tipp(); zeigeBosse(); };
   $('#tresor').onclick=()=>{ tipp(); zeigeTresor(); };
   const s=spiel(); const ges=gesamtProzent(), vor=s.gesehen.proz||0, stern=!!$('.st.neu');
   if(ges>vor){ s.gesehen.proz=ges; }
@@ -6305,7 +6331,8 @@ function rundeAuswerten(){ if(!R || R._gewertet || !$('.ende')) return; R._gewer
   const s=spiel(), sch=R.schnell||{}, w=Object.entries(R.erst).filter(([id])=>!sch[id]).map(([,v])=>v), r=w.filter(x=>x==='richtig').length, h=w.filter(x=>x==='halb').length, nSch=Object.keys(sch).length;
   const lvlVor=level(s.xp).i; let xp=(R.kannUebung?r*4+h*2:r*10+h*4)+(R.anzahl>=3?20:0); const extra=[];
   if(R.boss){ const p=Math.round((r+h/2)/R.anzahl*100); const b=s.boss[R.boss.id]||{}; b.best=Math.max(b.best||0,p); const sieg=p>=BOSS_SIEG && !R.zeitAus;
-    if(sieg){ xp+=b.besiegt?50:150; if(!b.besiegt) extra.push('👾 Boss zum ersten Mal besiegt: +150 XP'); b.besiegt=true; }
+    if(sieg){ xp+=b.besiegt?50:150; if(!b.besiegt) extra.push('👾 Boss zum ersten Mal besiegt: +150 XP'); b.besiegt=true;
+      const bk='boss:'+R.boss.id; if(!s.belohnt[bk]){ s.belohnt[bk]=1; if(s.fragen<KLAUSUR.length){ s.fragen++; extra.push('🗝️ Original-Klassenarbeitsfrage im Tresor freigeschaltet!'); } } }
     s.boss[R.boss.id]=b; R._bossP=p; R._sieg=sieg; }
   s.xp+=xp; const heuteS=tagStr(Date.now()); const vorher=s.tage[heuteS]; let neuerTag=!vorher||vorher==='j'; s.log=s.log||{}; const lg=s.log[heuteS]||{n:0,p:0}; lg.n+=R.tN||0; lg.p+=R.tP||0; s.log[heuteS]=lg;
   for(const d of Object.keys(s.log)) if(d<tagStr(tagPlus(new Date(),-14))) delete s.log[d];
@@ -6321,7 +6348,7 @@ function rundeAuswerten(){ if(!R || R._gewertet || !$('.ende')) return; R._gewer
   if(rundeOk && rHeute===RUNDEN_ZIEL && !s.belohnt['runden:'+heuteS]){ s.belohnt['runden:'+heuteS]=1; fest=true; if(s.fragen<KLAUSUR.length){ s.fragen++; extra.push(`🗝️ ${RUNDEN_ZIEL} geschaffte Runden heute: neue Klausurfrage im Tresor!`); } }
   if(neuerTag && [3,14,30,50,100].includes(sr.n)) fest=true;
   const lvlNach=level(s.xp); if(lvlNach.i>lvlVor){ extra.push(`⬆️ Level ${lvlNach.i+1}: ${lvlNach.name}`); fest=true; }
-  sichere(s);
+  sichere(s); if(typeof kzBeitrag==='function') kzBeitrag(R.tP||0);
   const sec=$('.ende'); if(!sec) return;
   let html=`<div class="belohnung"><div class="xp">+${xp} XP</div><ul><li>🔥 Serie: ${sr.n} ${sr.n===1?'Tag':'Tage'}${neuerTag&&sr.n>1?' – weiter so!':''}</li>${s.tage[heuteS]==='r'?'':`<li>⏳ Heute zählt noch nicht für die Serie: ${lg.n<TAG_KARTEN?`noch ${TAG_KARTEN-lg.n} Karten nötig`:`heute ${quote} % richtig, nötig sind ${TAG_QUOTE} %`}.</li>`}${rHeute<RUNDEN_ZIEL?`<li>${rundeOk?'✅':'➖'} Geschaffte Runden heute: ${rHeute} von ${RUNDEN_ZIEL}${rundeOk?'':' (diese Runde zählt nicht: mindestens 8 Antworten und 60 % richtig nötig)'}.</li>`:''}${nSch?`<li>🐢 ${nSch} ${nSch===1?'Antwort war':'Antworten waren'} zu schnell und ${nSch===1?'zählt':'zählen'} nicht.</li>`:''}${extra.map(e=>`<li>${e}</li>`).join('')}</ul></div>`;
   if(R.boss){ html=`<p class="bossergebnis">${R._sieg?'👾 Boss besiegt!':R.zeitAus?'⏱️ Zeit abgelaufen':'Knapp daneben'}</p><p>${R._bossP} % richtig · Sieg ab ${BOSS_SIEG} %</p>`+html; }
@@ -6448,7 +6475,7 @@ function zeigeDuellLobby(fehler,einCode){ duellAus();
 }
 function neuD(rolle,name,thema){ D={rolle, ich:{name, pkt:0, richtig:0, zeit:[]}, geg:{name:'', pkt:0, richtig:0, zeit:[]}, thema, fragen:[], i:-1, antw:[], zuletzt:Date.now()}; }
 function wartenSeite(text,code){ dSeite(`${code?`<p class="dmitte" style="margin:0">Dein Raum-Code:</p><div class="dcode" aria-label="Raum-Code ${code.split('').join(' ')}">${code.split('').map(c=>`<span>${c}</span>`).join('')}</div>
-   <button class="haupt" id="dteilen" style="margin-top:10px">📤 Einladung senden</button>
+   <button class="haupt" id="dteilen" style="margin-top:10px"><svg class="teilen-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5"/></svg>Einladung senden</button>
    <button class="zweit" id="dkopie" style="justify-items:center;font-weight:700;margin-top:10px">🔗 Einladungslink kopieren</button>
    <p class="dklein dmitte">Schick den Link z. B. per WhatsApp. Wer ihn öffnet, landet direkt im Raum.</p>`:''}
    <div class="dmitte"><div class="dspinner" aria-hidden="true"></div><p id="dstatus" aria-live="polite">${text}</p></div><div id="dhin"></div><div id="dstart"></div>`);
@@ -6672,7 +6699,7 @@ function sicherDatum(ms){ const d=new Date(ms); return d.toLocaleDateString('de-
 async function zeigeSichern(){ let code; try{ code=await erzeugeSicherung(); }catch(e){ hinweis('Die Sicherung hat nicht geklappt.'); return; }
   fenster('Lernstand sichern',`<div class="sicherbox"><p>Das ist dein persönlicher Sicherungscode. Er enthält deinen Lernplan, Sterne, Serie, XP, Joker und den Tresor. Bewahre ihn gut auf, z. B. als Nachricht an dich selbst oder als Datei.</p>
    <textarea id="scode" readonly aria-label="Sicherungscode">${esc(code)}</textarea>
-   <div class="sknoepfe"><button class="haupt" id="steilen">📤 Code an mich senden</button><button class="zweit" id="skopie">📋 Code kopieren</button><button class="zweit" id="sdatei">💾 Als Datei speichern</button></div>
+   <div class="sknoepfe"><button class="haupt" id="steilen"><svg class="teilen-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5"/></svg>Code an mich senden</button><button class="zweit" id="skopie">📋 Code kopieren</button><button class="zweit" id="sdatei">💾 Als Datei speichern</button></div>
    <p class="dklein" style="color:var(--leise);font-size:14px;margin-top:10px">Stand: ${sicherDatum(Date.now())} · ${code.length.toLocaleString('de-DE')} Zeichen. Neue Fortschritte musst du später neu sichern.</p></div>`, m=>{
     $('#scode',m).onclick=e=>e.target.select();
     $('#skopie',m).onclick=()=>{ tipp(); const ok=()=>hinweis('📋 Sicherungscode kopiert'); if(navigator.clipboard) navigator.clipboard.writeText(code).then(ok,()=>{ $('#scode',m).select(); hinweis('Bitte markieren und kopieren'); }); else { $('#scode',m).select(); } };
@@ -6731,7 +6758,7 @@ new MutationObserver(()=>{ const fb=$('#rueck .fb'); if(fb && !fb.dataset.gl) gl
 const LS_NAMEKEY='denkhappen-teilen-name-lf3';
 function lsName(){ let n=''; try{ n=localStorage.getItem(LS_NAMEKEY)||localStorage.getItem('denkhappen-duell-name')||''; }catch(e){} return String(n).slice(0,30); }
 function lsKnopf(){ const g=$('.gesamt'); if(!g || $('#lsteilen')) return;
-  g.insertAdjacentHTML('beforeend','<button class="zweit lsknopf" id="lsteilen">📤 Lernstand als Bild teilen</button>');
+  g.insertAdjacentHTML('beforeend','<button class="zweit lsknopf" id="lsteilen"><svg class="teilen-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5"/></svg>Lernstand als Bild teilen</button>');
   $('#lsteilen').onclick=()=>{ if(typeof tipp==='function') tipp(); lsFenster(); }; }
 new MutationObserver(lsKnopf).observe(app,{childList:true}); lsKnopf();
 
@@ -6783,7 +6810,7 @@ async function lsFenster(){ const alt=lsName();
   fenster('Lernstand teilen',`<p style="margin-top:0">Erstellt ein Bild mit deiner Serie, deinen Punkten und dem Fortschritt in jedem Bereich der Kann-Liste.</p>
     <label for="lsname">Dein Name (steht auf dem Bild)</label><input class="lsname" id="lsname" maxlength="30" autocomplete="name" value="${esc(alt)}" placeholder="Vor- und Nachname">
     <img class="lsvorschau" id="lsbild" alt="Vorschau deines Lernstands">
-    <div class="lsknoepfe"><button class="haupt" id="lsshare">📤 Bild teilen (z. B. Teams)</button><button class="zweit" id="lskopie" hidden>📋 Bild kopieren</button><button class="zweit" id="lsladen">💾 Bild speichern</button></div>
+    <div class="lsknoepfe"><button class="haupt" id="lsshare"><svg class="teilen-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5"/></svg>Bild teilen (z. B. Teams)</button><button class="zweit" id="lskopie" hidden>📋 Bild kopieren</button><button class="zweit" id="lsladen">💾 Bild speichern</button></div>
     <p class="lsklein">Im Teilen-Menü Teams wählen und den Chat aussuchen. Am PC: „Bild kopieren“ und im Teams-Chat einfügen (Strg + V).</p>`, async m=>{
     const inp=$('#lsname',m), img=$('#lsbild',m); let cv=null, url=null, laeuft=0;
     const neu=async()=>{ const id=++laeuft; const c2=await lsZeichne(inp.value.trim()); if(id!==laeuft) return; cv=c2; const b=await lsBlob(cv); if(url) URL.revokeObjectURL(url); url=URL.createObjectURL(b); img.src=url; };
@@ -6798,9 +6825,84 @@ async function lsFenster(){ const alt=lsName();
     neu(); }); }
 function lsSpeichern(b,n){ const u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download=lsDateiname(n); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); }
 
+/* ===== Countdown zur Klassenarbeit (Link #ka=JJJJ-MM-TT, optional &bereiche=A-C&name=KA 1) ===== */
+const KA_KEY='denkhappen-ka-lf3', KA_TAG_KEY='denkhappen-ka-tag-lf3';
+const WTAG=['So','Mo','Di','Mi','Do','Fr','Sa'];
+function kaLaden(){ try{ const k=JSON.parse(localStorage.getItem(KA_KEY)||'null'); if(k && /^\d{4}-\d{2}-\d{2}$/.test(k.datum)) return k; }catch(e){} return null; }
+function kaSpeichern(k){ try{ if(k) localStorage.setItem(KA_KEY,JSON.stringify(k)); else localStorage.removeItem(KA_KEY); localStorage.removeItem(KA_TAG_KEY); }catch(e){} }
+function kaBuchstaben(txt){ const out=new Set(); String(txt||'').toUpperCase().replace(/[^A-Z\-]/g,'').replace(/([A-Z])-([A-Z])/g,(m,a,b)=>{ for(let c=a.charCodeAt(0);c<=b.charCodeAt(0);c++) out.add(String.fromCharCode(c)); return ''; }).split('').forEach(c=>{ if(/[A-Z]/.test(c)) out.add(c); }); return [...out].sort().join(''); }
+function kaThemen(k){ if(!k || !k.bereiche) return THEMEN; const b=k.bereiche; const t=THEMEN.filter(x=>b.includes(x.titel[0].toUpperCase())); return t.length?t:THEMEN; }
+function kaBereichText(k){ if(!k || !k.bereiche) return 'alle Bereiche'; const b=k.bereiche.split(''); const z=[]; let i=0; while(i<b.length){ let j=i; while(j+1<b.length && b[j+1].charCodeAt(0)===b[j].charCodeAt(0)+1) j++; z.push(j-i>=2?b[i]+'–'+b[j]:b.slice(i,j+1).join(', ')); i=j+1; } return 'Bereiche '+z.join(', '); }
+function kaTageBis(datum){ const [y,m,d]=datum.split('-').map(Number); const ziel=new Date(y,m-1,d); ziel.setHours(0,0,0,0); return Math.round((ziel.getTime()-heute())/TAG); }
+function kaDatumText(datum,kurz){ const [y,m,d]=datum.split('-').map(Number); const x=new Date(y,m-1,d); return kurz?`${WTAG[x.getDay()]}, ${String(d).padStart(2,'0')}.${String(m).padStart(2,'0')}.`:x.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}); }
+function kaRest(k){ let rest=0, offen=0, neu=0, n=0; kaThemen(k).forEach(t=>{ const st=lade(t.id); karten(t).forEach(c=>{ const b=Math.min((st.karten[c._id]||{}).box||0,2); rest+=2-b; if(b<2) offen++; if(b===0) neu++; n++; }); }); return {rest,offen,neu,n}; }
+function kaHeute(k,r,tage){ const tag=tagStr(Date.now()); let h=null; try{ h=JSON.parse(localStorage.getItem(KA_TAG_KEY)||'null'); }catch(e){}
+  if(!h || h.tag!==tag || h.datum!==k.datum || h.bereiche!==(k.bereiche||'')){ h={tag, datum:k.datum, bereiche:k.bereiche||'', start:r.rest, ziel:Math.ceil(r.rest/Math.max(1,tage))}; try{ localStorage.setItem(KA_TAG_KEY,JSON.stringify(h)); }catch(e){} }
+  return {ziel:h.ziel, geschafft:Math.max(0,h.start-r.rest)}; }
+function kaHTML(){ const k=kaLaden(); if(!k) return ''; const tage=kaTageBis(k.datum);
+  if(tage<0){ kaSpeichern(null); return ''; }
+  const titel=esc(k.name||'Klassenarbeit'), dat=kaDatumText(k.datum);
+  if(tage===0) return `<section class="glas kakachel" id="kakachel"><div class="kakopf"><span class="kaico">🍀</span><div><h2>Heute: ${titel}</h2><p>Viel Erfolg! Du hast dich gut vorbereitet.</p></div></div></section>`;
+  const r=kaRest(k), h=kaHeute(k,r,tage), p=h.ziel?Math.min(100,Math.round(h.geschafft/h.ziel*100)):100;
+  const fertig=r.rest===0, heuteFertig=!fertig && h.geschafft>=h.ziel;
+  const spaet=new Date(tagPlus(Date.now(),Math.max(0,tage-2)));
+  let tipp='';
+  if(fertig) tipp='Alles gesichert – du bist bereit! 🏆 Wiederhole trotzdem, was fällig ist.';
+  else if(r.neu>0 && tage<=1) tipp=`⚠️ Neue Häppchen werden bis morgen nicht mehr ganz gesichert (dafür braucht es zwei Lerntage). Übe sie trotzdem, jede richtige Antwort hilft.`;
+  else if(r.neu>0 && tage<=6) tipp=`💡 Ein Häppchen ist erst gesichert, wenn du es an zwei Tagen richtig hast. Fang alle neuen Häppchen deshalb spätestens ${tage===2?'heute':`am ${WTAG[spaet.getDay()]}, ${String(spaet.getDate()).padStart(2,'0')}.${String(spaet.getMonth()+1).padStart(2,'0')}.`} an.`;
+  return `<section class="glas kakachel" id="kakachel"><div class="kakopf"><span class="kaico">📅</span><div><h2>${titel} in ${tage} ${tage===1?'Tag':'Tagen'}</h2><p>${esc(dat)} · ${esc(kaBereichText(k))}</p></div><button class="pill kaaendern" id="kaaendern" aria-label="Termin ändern">ändern</button></div>
+   ${fertig?'':`<div class="kaziel"><span>Heute: <b>${Math.min(h.geschafft,h.ziel)} von ${h.ziel}</b> richtigen Antworten${heuteFertig?' ✅':''}</span><span class="leise">noch ${r.offen} von ${r.n} Häppchen offen</span></div><span class="balken"><i style="width:${p}%"></i></span>`}
+   ${tipp?`<p class="katipp">${tipp}</p>`:''}</section>`; }
+function zeigeKaFenster(){ const k=kaLaden()||{}; const min=tagStr(Date.now());
+  fenster('Klassenarbeit-Termin',`<p style="margin-top:0">Trag den Termin deiner Klassenarbeit ein. Die App rechnet dann aus, wie viel du jeden Tag schaffen solltest, um bis dahin alles zu sichern.</p>
+   <label for="kadatum">Datum</label><input class="lsname" type="date" id="kadatum" min="${min}" value="${esc(k.datum||'')}">
+   <label for="kabereiche" style="display:block;margin-top:12px">Bereiche (z. B. A-C oder D-J, leer = alle)</label><input class="lsname" id="kabereiche" maxlength="20" value="${esc(k.bereiche?kaBereichText(k).replace(/^Bereiche /,'').replace(/–/g,'-'):'')}" placeholder="alle">
+   <div class="sknoepfe" style="margin-top:14px"><button class="haupt" id="kaok">Speichern</button>${k.datum?'<button class="zweit gefahr" id="kaweg"><b>Termin löschen</b></button>':''}</div>`, m=>{
+    $('#kaok',m).onclick=()=>{ const d=$('#kadatum',m).value; if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || kaTageBis(d)<0){ hinweis('Bitte ein Datum ab heute wählen.'); return; } const b=kaBuchstaben($('#kabereiche',m).value);
+      kaSpeichern({datum:d, bereiche:b||'', name:k.name||''}); schliesse(); zeigeStart(); hinweis('📅 Termin gespeichert'); };
+    if($('#kaweg',m)) $('#kaweg',m).onclick=()=>{ kaSpeichern(null); schliesse(); zeigeStart(); hinweis('Termin gelöscht'); }; }); }
+function kaKachel(){ if(!$('.themen') || $('#kakachel')) return; const p=$('.profil')||$('.gesamt'); if(!p) return; const html=kaHTML(); if(!html) return;
+  p.insertAdjacentHTML('beforebegin',html); const a=$('#kaaendern'); if(a) a.onclick=()=>{ tipp(); zeigeKaFenster(); }; }
+function kaKnopf(){ const s=$('#sicherung .sknoepfe'); if(!s || $('#kabtn')) return; s.insertAdjacentHTML('beforeend','<button class="zweit" id="kabtn">📅 Klassenarbeit-Termin</button>'); $('#kabtn').onclick=()=>{ tipp(); zeigeKaFenster(); }; }
+
+/* ===== Klassenziel (Link #klasse=CODE, optional &ziel=5000&bis=JJJJ-MM-TT) =====
+   Zum Einschalten die Adresse der Google-Apps-Script-Web-App eintragen. Leer = Klassenziel aus. */
+const KLASSE_URL='';
+const KZ_KEY='denkhappen-klasse-lf3', KZ_GERAET='denkhappen-geraet-lf3', KZ_CACHE='denkhappen-klasse-stand-lf3';
+function kzLaden(){ try{ const k=JSON.parse(localStorage.getItem(KZ_KEY)||'null'); if(k && /^[A-Z0-9-]{2,16}$/.test(k.code)) return k; }catch(e){} return null; }
+function kzGeraet(){ let g=''; try{ g=localStorage.getItem(KZ_GERAET)||''; if(!/^[a-z0-9]{12}$/.test(g)){ const a=new Uint32Array(12); crypto.getRandomValues(a); g=Array.from(a,x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join(''); localStorage.setItem(KZ_GERAET,g); } }catch(e){} return g; }
+function kzCache(){ try{ return JSON.parse(localStorage.getItem(KZ_CACHE)||'null'); }catch(e){ return null; } }
+function kzBeitrag(n){ const k=kzLaden(); if(!k || !(n>0)) return; k.n=(k.n||0)+n; try{ localStorage.setItem(KZ_KEY,JSON.stringify(k)); }catch(e){} kzSenden(); }
+function kzSenden(){ const k=kzLaden(); if(!k || !KLASSE_URL) return Promise.resolve(null);
+  return fetch(KLASSE_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'beitrag',klasse:k.code,geraet:kzGeraet(),n:Math.floor(k.n||0)})})
+    .then(r=>r.json()).then(d=>{ if(d && d.ok){ d.code=k.code; d.zeit=Date.now(); try{ localStorage.setItem(KZ_CACHE,JSON.stringify(d)); }catch(e){} kzAnzeigen(); } return d; }).catch(()=>null); }
+function kzHTML(){ const k=kzLaden(); if(!k || !KLASSE_URL) return ''; let c=kzCache(); if(c && c.code!==k.code) c=null;
+  const summe=c?c.summe:null, ziel=k.ziel||5000, p=summe!=null?Math.min(100,Math.round(summe/ziel*100)):0;
+  const bis=k.bis&&/^\d{4}-\d{2}-\d{2}$/.test(k.bis)&&kaTageBis(k.bis)>=0?` · bis ${kaDatumText(k.bis,true)}`:'';
+  return `<section class="glas kzkachel" id="kzkachel"><div class="kakopf"><span class="kaico kzico">👥</span><div><h2>Klassenziel ${esc(k.code)}</h2><p>${ziel.toLocaleString('de-DE')} richtige Antworten gemeinsam${bis}</p></div></div>
+   <div class="kaziel"><span><b>${summe!=null?Math.floor(summe).toLocaleString('de-DE'):'…'} von ${ziel.toLocaleString('de-DE')}</b>${summe!=null&&summe>=ziel?' 🎉 geschafft!':''}</span><span class="leise">${c?`${c.geraete} dabei · `:''}dein Beitrag ${Math.floor(k.n||0)}</span></div>
+   <span class="balken kzbalken"><i style="width:${p}%"></i></span><p class="katipp">Jede richtige Antwort zählt für die ganze Klasse. Es werden nur Zahlen übertragen, keine Namen.</p></section>`; }
+function kzAnzeigen(){ const alt=$('#kzkachel'); if(alt){ alt.outerHTML=kzHTML(); return; } if(!$('.themen')) return; const html=kzHTML(); if(!html) return; const p=$('.gesamt'); if(p) p.insertAdjacentHTML('afterend',html); }
+let kzGeholt=0;
+function kzKachel(){ if(!$('.themen') || $('#kzkachel')) return; kzAnzeigen();
+  const k=kzLaden(); if(k && KLASSE_URL && Date.now()-kzGeholt>60e3){ kzGeholt=Date.now(); fetch(KLASSE_URL+'?action=klasse&klasse='+encodeURIComponent(k.code)).then(r=>r.json()).then(d=>{ if(d && d.ok){ d.code=k.code; d.zeit=Date.now(); try{ localStorage.setItem(KZ_CACHE,JSON.stringify(d)); }catch(e){} kzAnzeigen(); } }).catch(()=>{}); } }
+
+/* Links der Lehrkraft auswerten: #ka=…, #klasse=… (auch kombiniert mit &) */
+function lehrkraftLink(){ const h=(location.hash||'').slice(1); if(!/(^|&)(ka|klasse)=/.test(h)) return false; const q=new URLSearchParams(h); const msg=[];
+  const ka=q.get('ka'); if(ka==='aus'){ kaSpeichern(null); msg.push('Termin gelöscht'); }
+  else if(ka && /^\d{4}-\d{2}-\d{2}$/.test(ka) && kaTageBis(ka)>=0){ kaSpeichern({datum:ka, bereiche:kaBuchstaben(q.get('bereiche')||''), name:String(q.get('name')||'').replace(/[<>]/g,'').slice(0,30)}); msg.push('📅 Klassenarbeit am '+kaDatumText(ka,true)+' eingetragen'); }
+  const kl=String(q.get('klasse')||'').toUpperCase(); if(kl==='AUS'){ try{ localStorage.removeItem(KZ_KEY); localStorage.removeItem(KZ_CACHE); }catch(e){} msg.push('Klassenziel ausgeschaltet'); }
+  else if(/^[A-Z0-9-]{2,16}$/.test(kl)){ const alt=kzLaden(); const z=parseInt(q.get('ziel'),10); const neu={code:kl, n:alt&&alt.code===kl?alt.n||0:0, ziel:z>0&&z<=1e6?z:(alt&&alt.code===kl?alt.ziel:5000), bis:/^\d{4}-\d{2}-\d{2}$/.test(q.get('bis')||'')?q.get('bis'):(alt&&alt.code===kl?alt.bis:'')};
+    try{ localStorage.setItem(KZ_KEY,JSON.stringify(neu)); }catch(e){} if(KLASSE_URL) msg.push('👥 Klassenziel '+kl+' aktiv'); }
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+  if(msg.length) setTimeout(()=>hinweis(msg.join(' · '),4500),700); return true; }
+window.addEventListener('hashchange',()=>{ if(lehrkraftLink() && !R){ zeigeStart(); } });
+new MutationObserver(()=>{ kaKachel(); kaKnopf(); kzKachel(); }).observe(app,{childList:true});
+
 /* Start: #themen-id öffnet ein Thema direkt */
 const start=()=>{ const id=decodeURIComponent((location.hash||'').slice(1)); const t=THEMEN.find(x=>x.id===id); if (t) { if (!R || R.t!==t) zeigeThema(t); } else if (!id && R===null) zeigeStart(); };
 window.addEventListener('hashchange', ()=>{ const id=(location.hash||'').slice(1); const t=THEMEN.find(x=>x.id===id); if (t && !R) zeigeThema(t); else if (!id && !R) zeigeStart(); });
+lehrkraftLink();
 const id0=decodeURIComponent((location.hash||'').slice(1)), t0=THEMEN.find(x=>x.id===id0);
 t0 ? zeigeThema(t0) : zeigeStart();
 }
