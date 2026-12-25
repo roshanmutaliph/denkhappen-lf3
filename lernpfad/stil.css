@@ -58,3 +58,9 @@ textarea{resize:vertical}.krit{list-style:none;padding:0}.krit .r{color:var(--ok
 @media(max-width:420px){.held{padding:18px 16px}.karte{padding:15px}#dock button{padding:5px 9px}.wer{font-size:.86rem;min-height:104px}.kette{gap:3px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media print{#dock,.haupt,.neben,.link,#netz,#toast{display:none!important}body{background:#fff;color:#000}.karte,.kzeile{break-inside:avoid;border-color:#999}main{padding:0;max-width:none}}
+
+/* Grafiken und Infoseiten */
+.info h3{margin:1.2em 0 .2em}.info h3+p{margin-top:0}.info figure{margin:16px -8px}.info .merke{margin-top:1.4em}.film{margin:14px 0}.film video{width:100%;aspect-ratio:16/9;border-radius:14px;background:#0a2c43;display:block}.filmknopf{display:flex;gap:12px;align-items:center;width:100%;padding:8px;text-align:left;border:1px solid var(--akzent);border-radius:14px;background:var(--feld);font-weight:700}.filmknopf img{width:118px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;flex:none}.filmknopf small{display:block;font-weight:400}
+.grafik{display:block;width:100%;height:auto;font-family:Atkinson,system-ui,sans-serif;hyphens:none}.grafik text{fill:var(--ink)}.grafik .f{font-weight:700}.grafik .le{fill:var(--leise)}
+.grafik .k{fill:var(--karte);stroke:var(--linie);stroke-width:2.5}.grafik .bl{fill:var(--pill);stroke:var(--akzent)}.grafik .gr{fill:var(--okbg);stroke:var(--ok)}.grafik .ro{fill:var(--nobg);stroke:var(--no)}.grafik .ge{fill:var(--midbg);stroke:var(--gelb)}.grafik .rot2{fill:var(--no)}
+.grafik .pf{stroke:var(--leise);stroke-width:4;fill:none}.grafik .ps{fill:var(--leise)}.grafik line.ro{stroke:var(--no)}.grafik polygon.ro{fill:var(--no)}.grafik .st{stroke-dasharray:8 7}

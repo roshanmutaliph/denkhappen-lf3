@@ -202,6 +202,132 @@ N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=(bereich||N.codes.fil
 N.klassenItems = (codes,seed,proSatz=1) => { const r=N.rng(seed), aus=[]; for(const c of codes){ let k=N.itemsVon(c).filter(i=>/^(wahl|duell|fehler)$/.test(i.t)); if(!k.length)k=N.itemsVon(c).filter(i=>/^(korb|multi|zahl)$/.test(i.t)); aus.push(...N.misch(k,r).slice(0,proSatz).map(i=>i.id)); } return aus; };
 })();
 
+// Grafiken zu den Kann-Sätzen: ein SVG je Satz, aufgebaut in Schritten (data-s). Dieselben Grafiken laufen im Erklärvideo.
+(function(){
+const G = LP.grafik = {}, esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+// t: Text (| = neue Zeile), b: Kasten, p: Pfeil, l: Linie, s: Schritt
+const t=(x,y,s,o={})=>{const z=String(s).split('|'),g=o.g||26,h=Math.round(g*1.22);return `<text x="${x}" y="${y}" font-size="${g}" text-anchor="${o.a||'middle'}" class="${o.k||''}${o.f?' f':''}">`+z.map((v,i)=>`<tspan x="${x}" dy="${i?h:0}">${esc(v)}</tspan>`).join('')+'</text>';};
+const b=(x,y,w,h,k,s,o={})=>{const r=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r??14}" class="k ${k}"/>`;if(!s)return r;const g=o.g||26,n=String(s).split('|').length,lh=Math.round(g*1.22);return r+t(o.a==='start'?x+16:x+w/2,y+h/2-(n-1)*lh/2+g*.36,s,{...o,g,k:k+'t'});};
+const p=(x1,y1,x2,y2,k='')=>{const a=Math.atan2(y2-y1,x2-x1),q=(d,w)=>`${(x2-d*Math.cos(a)+w*Math.sin(a)).toFixed(1)},${(y2-d*Math.sin(a)-w*Math.cos(a)).toFixed(1)}`;return `<line x1="${x1}" y1="${y1}" x2="${(x2-12*Math.cos(a)).toFixed(1)}" y2="${(y2-12*Math.sin(a)).toFixed(1)}" class="pf ${k}"/><polygon points="${x2},${y2} ${q(18,10)} ${q(18,-10)}" class="ps ${k}"/>`;};
+const l=(x1,y1,x2,y2,k='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="pf ${k}"/>`;
+const s=(n,...k)=>`<g data-s="${n}">${k.join('')}</g>`;
+const G0=(c,hoehe,alt,...k)=>{G[c]={h:hoehe,alt,svg:k.join('')};};
+const E=(x,y,e,g=46)=>`<text x="${x}" y="${y}" font-size="${g}" text-anchor="middle">${e}</text>`;
+
+G0('A14',430,'Zeitstrahl: Am Dienstag entsteht der Kaufvertrag, das Verpflichtungsgeschäft. Am Freitag wird geliefert, später bezahlt, das ist die Erfüllung. Eigentümer wird der Käufer erst mit der Übergabe.',
+ s(1,t(160,34,'Verpflichtung',{f:1}),b(20,50,280,118,'bl','Dienstag|Kaufvertrag|§ 433 BGB'),t(160,200,'🤝 versprochen',{k:'le'})),
+ s(2,p(305,109,345,109),t(485,34,'Erfüllung',{f:1}),b(350,50,270,118,'gr','Freitag: Übergabe|Später: Zahlung|§ 929 BGB'),t(485,200,'📦 💶 eingelöst',{k:'le'})),
+ s(3,t(20,266,'Wem gehört die Ware?',{a:'start',f:1}),b(20,284,325,58,'ge','noch dem Verkäufer')),
+ s(4,b(350,284,270,58,'gr','dem Käufer'),l(347,240,347,360,'st'),t(347,392,'Übergabe',{f:1})));
+G0('A15',400,'Der Verkäufer muss die Sache übergeben, Eigentum verschaffen und mangelfrei liefern. Der Käufer muss zahlen und abnehmen.',
+ s(1,t(155,36,'Verkäufer',{f:1,g:30}),b(15,54,280,86,'bl','1. Sache|übergeben')),s(2,b(15,152,280,86,'bl','2. Eigentum|verschaffen')),s(3,b(15,250,280,86,'bl','3. mangelfrei|liefern')),
+ s(4,t(485,36,'Käufer',{f:1,g:30}),b(345,54,280,86,'ge','1. Kaufpreis|zahlen')),s(5,b(345,152,280,86,'ge','2. Ware|abnehmen')),
+ s(1,t(155,376,'§ 433 Abs. 1 BGB',{k:'le'})),s(4,t(485,376,'§ 433 Abs. 2 BGB',{k:'le'})));
+G0('A16',380,'Zahlt der Käufer nicht rechtzeitig, droht Zahlungsverzug. Nimmt er die Ware nicht ab, droht Annahmeverzug.',
+ s(1,t(150,36,'Pflicht des Käufers',{f:1}),b(15,56,270,100,'ge','💶 Kaufpreis|zahlen')),s(2,p(292,106,350,106),b(355,56,270,100,'ro','zahlt zu spät:|Zahlungsverzug')),
+ s(3,b(15,186,270,100,'ge','📦 Ware|abnehmen')),s(4,p(292,236,350,236),b(355,186,270,100,'ro','nimmt nicht ab:|Annahmeverzug')),
+ s(5,t(320,340,'Der Vertrag bleibt trotzdem bestehen.',{f:1})));
+G0('A17',470,'Nichtig: von Anfang an unwirksam. Anfechtbar: gültig, bis angefochten wird, dann rückwirkend nichtig. Schwebend unwirksam: wartet auf die Eltern.',
+ s(1,t(20,36,'Nichtig',{a:'start',f:1,g:30}),b(20,50,600,56,'ro','✗ von Anfang an unwirksam')),
+ s(2,t(20,162,'Anfechtbar',{a:'start',f:1,g:30}),b(20,176,330,56,'gr','✓ erst einmal gültig')),
+ s(3,b(360,176,260,56,'ge','Anfechtung!')),s(4,p(600,262,30,262,'ro'),t(320,292,'rückwirkend nichtig (§ 142 BGB)',{k:'le'})),
+ s(5,t(20,352,'Schwebend unwirksam',{a:'start',f:1,g:30}),b(20,366,330,86,'ge','⏳ Vertrag eines|Minderjährigen wartet'),b(370,366,250,86,'','Eltern sagen|Ja oder Nein')));
+G0('A18',450,'Vier Schubladen der Nichtigkeit: Person, Ernst, Form, Inhalt.',
+ s(1,b(15,15,300,200,'bl'),t(165,55,'👤 Person',{f:1,g:30,k:'blt'}),t(165,98,'geschäftsunfähig|bewusstlos, gestört|§ 105 BGB',{k:'blt',g:25})),
+ s(2,b(325,15,300,200,'ge'),t(475,55,'🎭 Ernst',{f:1,g:30,k:'get'}),t(475,98,'Scheingeschäft § 117|Scherz § 118|BGB',{k:'get',g:25})),
+ s(3,b(15,230,300,200,'gr'),t(165,270,'📝 Form',{f:1,g:30,k:'grt'}),t(165,313,'vorgeschriebene|Form fehlt|§ 125 BGB',{k:'grt',g:25})),
+ s(4,b(325,230,300,200,'ro'),t(475,270,'⛔ Inhalt',{f:1,g:30,k:'rot'}),t(475,313,'verboten § 134|sittenwidrig § 138|BGB',{k:'rot',g:25})));
+G0('A19',600,'Wo ist der Fehler passiert? Beim Schreiben, im Kopf, an der Sache, unterwegs, durch Lüge oder Druck.',
+ t(20,34,'Was ist passiert?',{a:'start',f:1}),t(340,34,'Anfechtungsgrund',{a:'start',f:1}),
+ ...[['✍️ vertippt','Erklärungsirrtum|§ 119 Abs. 1'],['💭 Wort falsch|verstanden','Inhaltsirrtum|§ 119 Abs. 1'],['🔍 an der Sache|geirrt','Eigenschaftsirrtum|§ 119 Abs. 2'],['📨 falsch|übermittelt','Übermittlungsirrtum|§ 120']].map(([a,c],i)=>s(i+1,b(15,50+i*92,290,80,'',a),p(310,90+i*92,335,90+i*92),b(340,50+i*92,285,80,'bl',c,{g:25}))),
+ s(5,b(15,422,290,80,'','🤥 belogen|oder bedroht'),p(310,462,335,462),b(340,422,285,80,'ro','Täuschung, Drohung|§ 123',{g:25})),
+ s(6,b(15,520,290,66,'ge','Irrtum:|unverzüglich'),b(340,520,285,66,'ge','Täuschung, Drohung:|1 Jahr',{g:25})));
+G0('A20',560,'Entscheidungsweg: Gab es ein verbindliches Angebot und passt die Bestellung dazu, ist sie die Annahme. Sonst ist sie ein Antrag.',
+ s(1,b(120,12,400,82,'ge','Gab es vorher ein|verbindliches Angebot?')),
+ s(2,p(200,98,160,140,''),t(140,122,'ja',{f:1}),b(15,145,300,82,'ge','Bestellung pünktlich|und unverändert?')),
+ s(3,p(165,232,165,278),t(195,264,'ja',{f:1}),b(15,283,300,82,'bl','Bestellung =|Annahme')),
+ s(4,p(440,98,480,278),t(500,190,'nein',{f:1}),p(318,190,385,278),t(386,232,'nein',{f:1}),b(335,283,290,82,'ge','Bestellung =|Antrag')),
+ s(5,p(480,370,480,404),b(335,408,290,60,'','Bestätigung, Lieferung',{g:25}),p(480,472,480,496)),
+ s(3,p(165,370,165,496)),s(6,b(15,500,610,52,'gr','✓ Kaufvertrag')));
+G0('A21',380,'Drei Teile der Vertragsfreiheit: Abschlussfreiheit, Inhaltsfreiheit, Formfreiheit.',
+ ...[['Abschluss','ob und|mit wem?','🤝','Großhändler|selbst|aussuchen','bl'],['Inhalt','was?','📋','5 % Rabatt|aushandeln','ge'],['Form','wie?','💬','am Telefon|bestellen','gr']].map(([n,f,e,x,k],i)=>s(i+1,b(12+i*210,12,196,350,k),E(110+i*210,70,e),t(110+i*210,118,n,{f:1,g:30,k:k+'t'}),t(110+i*210,160,f,{k:k+'t'}),t(110+i*210,262,x,{k:k+'t',g:25}))));
+G0('A22',470,'Grenzen der Vertragsfreiheit beim Abschluss, beim Inhalt und bei der Form.',
+ ...[['Abschluss','Strom-Grundversorgung,|Kfz-Haftpflicht,|keine Diskriminierung (AGG)','bl'],['Inhalt','Verbote § 134 BGB,|gute Sitten § 138 BGB,|Verbraucherschutz','ge'],['Form','Notar beim|Grundstückskauf|§ 311b BGB','gr']].map(([n,x,k],i)=>s(i+1,b(12,12+i*152,190,138,k,n,{g:30,f:1}),t(228,94+i*152,'🚧',{g:38}),b(256,12+i*152,372,138,'',x,{g:25}))));
+G0('A23',560,'Treppe der Formvorschriften: Textform, Schriftform, öffentliche Beglaubigung, notarielle Beurkundung.',
+ s(4,b(12,12,616,124,'ro'),t(30,52,'🏛️ Notarielle Beurkundung',{a:'start',f:1,g:29,k:'rot'}),t(30,88,'Notar: ganzer Inhalt (§ 128 BGB)|Grundstückskauf',{a:'start',k:'rot'})),
+ s(3,b(62,148,566,124,'ge'),t(80,188,'🔏 Öffentliche Beglaubigung',{a:'start',f:1,g:29,k:'get'}),t(80,224,'Notar: nur Unterschrift (§ 129 BGB)|Anmeldung zum Handelsregister',{a:'start',k:'get',g:25})),
+ s(2,b(112,284,516,124,'bl'),t(130,324,'✍️ Schriftform',{a:'start',f:1,g:29,k:'blt'}),t(130,360,'eigene Unterschrift (§ 126 BGB)|Kündigung des Arbeitsvertrags',{a:'start',k:'blt'})),
+ s(1,b(162,420,466,124,''),t(180,460,'📧 Textform',{a:'start',f:1,g:29}),t(180,496,'lesbar, ohne Unterschrift|z. B. E-Mail (§ 126b BGB)',{a:'start'})),
+ s(5,p(24,544,24,150,''),t(40,484,'immer|strenger',{g:24,k:'le',a:'start'})));
+G0('A24',500,'AGB gelten gegenüber Verbrauchern bei Hinweis, Lesemöglichkeit und Einverständnis. Eine persönliche Absprache geht vor.',
+ s(1,b(12,12,616,64,'bl','👉 1. deutlicher Hinweis',{a:'start',f:1})),s(2,b(12,86,616,64,'bl','👀 2. Möglichkeit zum Lesen',{a:'start',f:1})),s(3,b(12,160,616,64,'bl','👍 3. Kunde ist einverstanden',{a:'start',f:1})),
+ s(4,p(320,230,320,262),b(12,268,616,62,'gr','✓ Die AGB gelten (§ 305 Abs. 2 BGB)',{f:1})),
+ s(5,b(12,356,300,128,'ge','💬 Persönliche|Absprache|§ 305b BGB'),t(341,430,'>',{g:44,f:1}),b(370,356,258,128,'','📄 AGB')));
+G0('A25',450,'In die AGB gehört, was für alle gleich ist. In den Vertrag gehört das Persönliche.',
+ s(1,b(12,12,330,420,'bl'),t(177,54,'📄 AGB',{f:1,g:30,k:'blt'}),t(177,88,'für alle gleich',{k:'blt'})),
+ s(2,t(34,142,'🚚 Lieferung|💶 Zahlung, Verzug|🔑 Eigentumsvorbehalt|🔧 Mängel, Haftung|📍 Erfüllungsort,|      Gerichtsstand',{a:'start',k:'blt',g:27})),
+ s(3,b(362,12,266,420,'ge'),t(495,54,'🖊️ Vertrag',{f:1,g:30,k:'get'}),t(495,88,'nur dieser Kunde',{k:'get'}),t(384,142,'🙂 Name|🚗 Fahrzeug|🏷️ Preis|📅 Termin',{a:'start',k:'get',g:27})));
+G0('A26',420,'AGB sparen Zeit und Geld, können aber Kunden benachteiligen. Deshalb schützt das BGB.',
+ s(1,b(12,12,300,220,'gr'),t(162,54,'👍 Nutzen',{f:1,g:30,k:'grt'}),t(162,98,'spart Zeit und Kosten|gleiche Abläufe|weniger Streit|Risiken begrenzen',{k:'grt',g:25})),
+ s(2,b(328,12,300,220,'ro'),t(478,54,'⚠️ Gefahr',{f:1,g:30,k:'rot'}),t(478,98,'einseitig formuliert|klein gedruckt|selten gelesen',{k:'rot',g:25})),
+ s(3,p(478,236,420,284,'ro'),b(12,290,616,114,'bl','🛡️ Schutz durch das BGB|Unfaire Klauseln sind unwirksam|(§§ 305 bis 310 BGB)',{g:27})));
+G0('A27',470,'Drei Arten von Ersatzteilen, geordnet nach Vorgabe und Qualität.',
+ s(1,l(12,150,628,150,'st'),t(628,106,'Qualität des|Originals',{a:'end',k:'le',g:24})),
+ s(2,b(24,150,184,200,'gr','📦|Original|nach Vorgabe',{f:1,g:26})),
+ s(3,b(228,112,184,238,'bl','📦|gleich-|wertig',{f:1,g:26})),
+ s(4,b(432,230,184,120,'ro','📦 unter-|schiedlich',{f:1,g:26})),
+ s(2,t(116,384,'Vorgaben des|Fahrzeug-|herstellers',{g:24})),s(3,t(320,384,'anderer Herstel-|ler, mindestens|so gut',{g:24})),s(4,t(524,384,'erreicht das|Original nicht',{g:24})));
+G0('A28',430,'Ein Zulieferer fertigt das gleiche Teil für zwei Schachteln. Beide enthalten ein Originalteil.',
+ s(1,b(150,12,340,92,'','🏭 Zulieferer fertigt nach|Vorgabe der Automarke')),
+ s(2,p(230,108,150,158),b(12,162,290,104,'bl','📦 Schachtel der|Automarke')),s(3,p(410,108,490,158),b(338,162,290,104,'ge','📦 Schachtel des|Zulieferers')),
+ s(4,p(157,270,250,318),p(483,270,390,318),b(12,322,616,92,'gr','Gleiche Fertigung =|beides Originalteile',{f:1,g:29})));
+G0('B1',500,'Besitz heißt haben, Eigentum heißt gehören. Beim Leasing, beim Dieb und in der Bücherei fallen beide auseinander.',
+ s(1,b(12,12,300,150,'ge','🖐️ Besitz|„Ich habe es.“|§ 854 BGB',{g:28})),s(2,b(328,12,300,150,'bl','📜 Eigentum|„Es gehört mir.“|§ 903 BGB',{g:28})),
+ s(3,t(20,212,'Beispiele',{a:'start',f:1}),b(12,230,190,76,'','🚗 Leasing',{f:1}),b(212,230,200,76,'ge','Fahrschule'),b(422,230,206,76,'bl','Leasingfirma')),
+ s(4,b(12,316,190,76,'','📖 Bücherei',{f:1}),b(212,316,200,76,'ge','du'),b(422,316,206,76,'bl','Bücherei')),
+ s(5,b(12,402,190,76,'','🕵️ Diebstahl',{f:1}),b(212,402,200,76,'ge','der Dieb'),b(422,402,206,76,'bl','der Bestohlene',{g:25})));
+G0('B2',450,'Einfacher Eigentumsvorbehalt: Der Käufer fährt das Auto ab dem ersten Tag. Eigentümer wird er mit der letzten Rate.',
+ s(1,b(12,12,190,76,'','🚗 Übergabe',{f:1}),b(214,12,220,76,'','Rate 1 … 23'),b(446,12,182,76,'gr','Rate 24 ✓',{f:1})),
+ s(2,t(20,136,'Wer besitzt das Auto?',{a:'start',f:1}),b(12,152,616,60,'ge','🖐️ die Käuferin')),
+ s(3,t(20,262,'Wem gehört das Auto?',{a:'start',f:1}),b(12,278,422,60,'bl','📜 dem Verkäufer')),s(4,b(446,278,182,60,'ge','der Käuferin'),l(440,96,440,348,'st')),
+ s(5,t(320,396,'Alles bezahlt? Dann geht das Eigentum|automatisch über (§ 449 BGB).')));
+G0('B3',480,'Verlängerter Eigentumsvorbehalt: Der Händler verkauft weiter, die Forderung gegen den Endkunden geht an den Lieferer.',
+ s(1,b(12,12,200,92,'bl','🏭 Lieferer',{f:1}),p(216,58,424,58),t(320,44,'Ware'),b(428,12,200,92,'ge','🏪 Händler',{f:1}),t(528,136,'Rechnung offen',{k:'le',g:25})),
+ s(2,p(528,150,528,238),t(540,204,'Ware',{a:'start'}),b(428,242,200,92,'gr','🙂 Kunde',{f:1}),t(528,366,'jetzt Eigentümer',{k:'le',g:25})),
+ s(3,p(424,288,130,110,'ro'),t(60,212,'💶 Forderung',{a:'start',f:1,g:29,k:'rot2'})),
+ s(4,b(12,392,616,76,'ro','Ware weg? Der Lieferer bekommt|die Forderung gegen den Kunden.',{g:27})));
+G0('B4',430,'Erweiterter Eigentumsvorbehalt: Erst wenn alle Rechnungen bezahlt sind, gehört die Ware dem Käufer.',
+ s(1,b(12,12,300,104,'gr','Mai: Lack geliefert|✓ bezahlt',{g:27})),s(2,b(328,12,300,104,'ro','Juni: Lack geliefert|✗ noch offen',{g:27})),
+ s(3,p(162,120,250,166),p(478,120,390,166),b(12,170,616,92,'bl','📜 Mai-Lack und Juni-Lack|gehören noch dem Lieferer',{g:28})),
+ s(4,p(320,268,320,304),b(12,308,616,104,'ge','Erst wenn ALLE Rechnungen bezahlt|sind, gehört dem Händler die Ware.',{g:28})));
+G0('C1',430,'Interne Bezugsquellen liegen im Betrieb, externe außerhalb.',
+ s(1,b(12,12,300,400,'bl'),t(162,56,'🏢 intern',{f:1,g:30,k:'blt'}),t(162,90,'schnell, bewährt',{k:'blt'}),t(34,146,'Liefererdatei|Artikeldatei|alte Angebote|Einkaufsstatistik|Kolleginnen und|Kollegen',{a:'start',k:'blt',g:27})),
+ s(2,b(328,12,300,400,'ge'),t(478,56,'🌍 extern',{f:1,g:30,k:'get'}),t(478,90,'neue Lieferer',{k:'get'}),t(350,146,'Internet, B2B|Fachmessen|Fachzeitschriften|Kataloge|Branchenbuch|Vertreter, IHK',{a:'start',k:'get',g:27})));
+G0('C2',480,'Bestandteile einer bestimmten Anfrage: Was, wie gut, wie viel, wann, zu welchen Bedingungen.',
+ s(1,b(12,12,616,52,'','✉️ Anfrage: unverbindlich und formfrei',{f:1})),
+ ...[['Was?','Ladekabel Typ 2, 5 m'],['Wie gut?','11 kW, geprüfte Qualität'],['Wie viel?','40 Stück'],['Wann?','Lieferung bis 12. März'],['Bedingungen?','Preis, Rabatt, Skonto, Fracht']].map(([q,a],i)=>s(i+2,b(12,76+i*80,210,70,'bl',q,{f:1}),b(232,76+i*80,396,70,'',a))));
+G0('C3',470,'Zahlungszeitpunkte: Vorauszahlung vor der Lieferung, Zahlung bei Lieferung, Zahlungsziel danach. Skonto belohnt schnelle Zahlung.',
+ s(1,p(20,130,624,130),b(222,96,196,68,'','📦 Lieferung',{f:1})),
+ s(2,b(12,12,196,72,'ro','Voraus-|zahlung'),t(110,196,'Risiko:|Käufer',{k:'le'})),
+ s(3,b(222,12,196,72,'gr','Zug um Zug'),t(320,196,'Risiko:|gering',{k:'le'})),s(4,b(432,12,196,72,'ge','Zahlungsziel|20 Tage'),t(530,196,'Risiko:|Verkäufer',{k:'le'})),
+ s(5,t(20,284,'Rechnung 500 €, 3 % Skonto in 8 Tagen',{a:'start',f:1}),b(12,302,246,70,'gr','Tag 1 bis 8')),s(6,b(268,302,360,70,'ge','Tag 9 bis 20')),
+ s(5,t(135,412,'485 €',{f:1,g:32})),s(6,t(448,412,'500 €',{f:1,g:32})),s(6,t(320,454,'Skonto = Belohnung für Tempo',{k:'le'})));
+const st=[['Listeneinkaufspreis','20 × 50 €','1.000 €','bl'],['− Rabatt 10 %','von 1.000 €','− 100 €',''],['Zieleinkaufspreis','','900 €','bl'],['− Skonto 2 %','von 900 €','− 18 €',''],['Bareinkaufspreis','','882 €','bl'],['+ Bezugskosten','Fracht','+ 30 €',''],['Bezugspreis','','912 €','gr']];
+G0('C4',490,'Rechenschema: Listeneinkaufspreis 1.000 Euro, minus Rabatt 100, Zieleinkaufspreis 900, minus Skonto 18, Bareinkaufspreis 882, plus Fracht 30, Bezugspreis 912 Euro.',
+ ...st.map(([n,x,w,k],i)=>s(i+1,b(12,10+i*67,616,60,k),t(28,49+i*67,n,{a:'start',f:!!k,k:k?k+'t':''}),x?t(440,49+i*67,x,{a:'end',k:'le',g:24}):'',t(612,49+i*67,w,{a:'end',f:1,g:28,k:k?k+'t':''}))));
+G0('C5',480,'Scoring-Tabelle: Gewicht mal Punkte. Lieferer A kommt auf 6,0, Lieferer B auf 7,5 Punkte.',
+ s(1,b(12,12,250,64,'','Kriterium',{f:1}),b(12,86,250,84,'bl','Preis'),b(12,180,250,84,'bl','Lieferzeit')),
+ s(2,b(270,12,110,64,'','Gew.',{f:1}),b(270,86,110,84,'','50 %'),b(270,180,110,84,'','50 %')),
+ s(3,b(388,12,116,64,'','A',{f:1}),b(512,12,116,64,'','B',{f:1}),b(388,86,116,84,'','8|Punkte',{g:25}),b(512,86,116,84,'','6|Punkte',{g:25}),b(388,180,116,84,'','4|Punkte',{g:25}),b(512,180,116,84,'','9|Punkte',{g:25})),
+ s(4,t(20,316,'A: 0,5 × 8 + 0,5 × 4 = 4,0 + 2,0',{a:'start'}),t(20,354,'B: 0,5 × 6 + 0,5 × 9 = 3,0 + 4,5',{a:'start'})),
+ s(5,b(12,380,300,84,'','A: 6,0 Punkte',{g:29}),b(328,380,300,84,'gr','✓ B: 7,5 Punkte',{f:1,g:29})));
+G0('C6',400,'Vorteile: ganzes Bild, nachvollziehbar, anpassbar. Nachteile: subjektiv, aufwendig, scheinbar genau.',
+ s(1,b(12,12,300,300,'gr'),t(162,58,'👍 Vorteile',{f:1,g:30,k:'grt'}),t(162,112,'zählt mehr als|nur den Preis',{k:'grt',g:27})),s(2,t(162,196,'nachvollziehbar',{k:'grt',g:27}),t(162,246,'passt zum Betrieb',{k:'grt',g:27})),
+ s(3,b(328,12,300,300,'ro'),t(478,58,'👎 Nachteile',{f:1,g:30,k:'rot'}),t(478,112,'subjektiv: Menschen|vergeben Punkte',{k:'rot',g:27})),s(4,t(478,196,'kostet Zeit',{k:'rot',g:27}),t(478,246,'wirkt genauer,|als es ist',{k:'rot',g:27})),
+ s(5,t(320,366,'Mehr sehen, aber nicht ganz objektiv.',{f:1})));
+G.bild = c => { const g=G[c]; if(!g)return null; const d=new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ${g.h}" class="grafik" role="img" aria-label="${esc(g.alt).replace(/"/g,'&quot;')}">${g.svg}</svg>`,'image/svg+xml'); return document.importNode(d.documentElement,true); };
+})();
+
 // Mikrowelten: rechnen den rechtlichen oder kaufmännischen Zustand aus den Schaltern aus.
 (function(){
 const {h,md,leeren}=LP.ui, N=LP.kern; const S=LP.sims={};
@@ -392,7 +518,7 @@ app.anmeldung=(hinweis)=>{ let art='an'; const f=h('div.karte'); const mal=()=>{
    art==='neu'&&feld('pin2','PIN wiederholen',{required:true,type:'password',inputmode:'numeric',maxlength:6,autocomplete:'new-password'}),
    h('label.haken',{},kurz,' Das ist nicht mein eigenes Gerät'),m,los);
   f.append(h('div.segm.breit',{},[['an','Anmelden'],['neu','Neu hier']].map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===art),klick:()=>{art=v;hinweis='';mal();}},t))),form); if(art==='an')f.append(h('p.klein',{},'PIN vergessen? Deine Lehrkraft kann dir eine neue geben.')); };
- mal(); neu('anmeldung',h('div.held',{},h('p.ober',{},'Automobilkaufleute · Lernfeld 3'),h('h1',{tabindex:'-1'},'Lernpfad LF 3'),h('p',{},'Dein Weg zur Klassenarbeit: Du übst genau das, was du noch nicht kannst.')),f,h('p.mitte',{},link('Erst einmal ohne Anmeldung ausprobieren',()=>{Object.assign(d,{probe:true,token:'',kennung:'Probe',st:N.neu()});Z.merke('probe',true);app.start();})),h('p.mitte.klein',{},link('Welche Daten werden gespeichert?',app.daten))); };
+ mal(); neu('anmeldung',h('div.held',{},h('p.ober',{},'Automobilkaufleute · Lernfeld 3'),h('h1',{tabindex:'-1'},'Lernpfad LF 3'),h('p',{},'Dein Weg zur Klassenarbeit: Du übst genau das, was du noch nicht kannst.')),f,h('p.mitte',{},link('Erst einmal ohne Anmeldung ausprobieren',()=>{Object.assign(d,{probe:true,token:'',kennung:'Probe',st:N.neu()});Z.merke('probe',true);app.start();})),h('p.mitte.klein',{},link('Welche Daten werden gespeichert?',app.daten)),h('p.mitte.klein',{},h('a',{href:'lehrer.html'},'Für Lehrkräfte: zum Lehrkraftbereich'))); };
 app.neuAnmelden=t=>{ d.token=''; Z.merke('token',''); app.anmeldung(t||'Bitte melde dich neu an.'); };
 app.erklaerung=()=>fenster('So funktioniert dein Lernpfad',[h('ol.schritte',{},['**Warm-up:** A1 bis '+N.folge[N.WARM.size-1]+' kurz wiederholen.','**Stationen:** Für jeden Kann-Satz gibt es eine Erklärung und Aufgaben. Drei richtige in Folge, dann ist er erarbeitet.','**Fehler sind okay:** Du bekommst eine Erklärung und sofort eine ähnliche Aufgabe.','**Am nächsten Tag** fragt die Seite nach, ob es noch sitzt. Erst dann ist der Kann-Satz gesichert.'].map(t=>h('li',{},md(t))))],[['Los geht’s',1,'haupt']]);
 
@@ -425,8 +551,13 @@ app.stand=()=>{ const z=N.zaehle(d.st),offen=N.codes.length-z.fertig-z.sicher,t=
 const detail=c=>{ const x=N.von(d.st,c),i=LP.kapVon(c),o=N.kapOffen(d.st,i,d.cfg),sperr=x.s==='offen'&&N.plan(d.st,d.cfg).muss.length>0,g=Object.keys(x.tags).sort((a,b)=>x.tags[b]-x.tags[a]);
  neu('detail',link('‹ Zurück',()=>kapitel(i)),h('p.ober',{},'Kann-Satz '+c),h('h1',{tabindex:'-1',kl:'kleiner'},kSatz(c)),h('p',{},chip(x)),
  h('section.karte',{},h('h2',{},'Was du hier gemacht hast'),x.n?[h('p',{},`${x.n} Aufgaben, davon ${x.r} richtig. Geübt am: `+x.tg.map(datum).join(', ')+'.'),h('p.nachweis',{},!N.WARM.has(c)&&[h('span',{kl:x.s2?'ja':''},(x.s2?'✓':'○')+' an einem Fall angewendet'),h('span',{kl:x.bg?'ja':''},(x.bg?'✓':'○')+' begründet'),h('span',{kl:x.pf?'ja':''},(x.pf?'✓':'○')+' Profi-Aufgabe')]),x.wd&&N.fertig(x)&&h('p.klein',{},'Nächste Wiederholung: '+datum(x.wd)),g.length>0&&h('p',{},'Achte auf: '+g.slice(0,3).map(t=>LP.tags[t].n).join('; '))]:h('p',{},'Noch nichts. Hier ist alles offen.')),
- !o&&h('p.hinweis',{},'Das Kapitel ist noch nicht offen. Die Erklärung kannst du schon lesen.'),h('div.knopfreihe',{},o&&haupt(sperr?'Erst Wiederholungen erledigen':x.n?'Weiter üben':'Station starten',()=>sperr?weiter():station(c)),neben('Erklärung lesen',async()=>{await karte(c);detail(c);}),o&&x.n>0&&N.itemsVon(c).some(i=>i.s===3)&&neben('Profi-Aufgabe',()=>station(c,{profi:true})))); };
+ !o&&h('p.hinweis',{},'Das Kapitel ist noch nicht offen. Die Erklärung kannst du schon lesen.'),h('div.knopfreihe',{},o&&haupt(sperr?'Erst Wiederholungen erledigen':x.n?'Weiter üben':'Station starten',()=>sperr?weiter():station(c)),neben(LP.kann[c].info?'📖 Infoseite':'Erklärung lesen',async()=>{await info(c,'Zurück');detail(c);}),o&&x.n>0&&N.itemsVon(c).some(i=>i.s===3)&&neben('Profi-Aufgabe',()=>station(c,{profi:true})))); };
 
+// ---------- Infoseite: Fall, Video, Grafik, Erklärung. Ohne Infotext bleibt es bei der Erklärkarte.
+const film=v=>{ const f=(LP.filme||{})[v]; if(!f)return null; const box=h('div.film',{}); box.append(h('button.filmknopf',{type:'button',klick:()=>{ const e=h('video',{src:'videos/'+v+'.mp4?v='+f.v,poster:'videos/'+v+'.jpg?v='+f.v,controls:true,playsinline:true,preload:'metadata','aria-label':'Erklärvideo: '+f.t}); leeren(box).append(e); LP.ui.stumm(); e.play().catch(()=>{}); }},h('img',{src:'videos/'+v+'.jpg?v='+f.v,alt:'',loading:'lazy'}),h('span',{},'▶ Video: '+f.t,h('small',{},f.d+' Minuten, mit Untertiteln')))); return box; };
+const info=(c,knopf='Verstanden, jetzt üben')=>{ const k=LP.kann[c],i=k.info; if(!i)return karte(c); return new Promise(ok=>{ const text=[i.sit,...i.abs.flatMap(([u,t])=>[u+'.',t]),'Merke: '+k.merke].join(' ');
+ neu('aufgabe',kopf(c),h('section.karte.info',{},h('p.ober',{},'Infoseite zu '+c),h('h2',{tabindex:'-1'},k.kurz),h('div.bsp',{},h('b',{},'Der Fall'),h('p',{},md(i.sit))),film(i.v),h('figure',{},LP.grafik.bild(c)),i.abs.map(([u,t])=>[h('h3',{},u),h('p',{},md(t))]),h('p.merke',{},'💡 ',k.merke),i.buch&&h('p.klein',{},'📘 Zum Nachlesen im Arbeitsheft: '+i.buch),neben('🔊 Vorlesen',()=>LP.ui.lies(text))),haupt(knopf,ok)); }); };
+app.info=info;
 // ---------- Erklärkarte
 const karte=(c,anders)=>new Promise(ok=>{ const k=LP.kann[c]; const text=[k.kurz,...(anders?[k.anders]:k.punkte||[]),!anders&&k.bsp,'Merke: '+k.merke].filter(Boolean).join(' '); neu('aufgabe',kopf(c),h('section.karte.erkl',{},h('p.ober',{},anders?'Noch einmal anders erklärt':'Erklärung zu '+c),h('h2',{tabindex:'-1'},anders&&k.anders?'Stell es dir so vor':k.kurz),anders&&k.anders?h('p.gross',{},md(k.anders)):[k.punkte&&h('ul',{},k.punkte.map(p=>h('li',{},md(p)))),k.bsp&&h('div.bsp',{},h('b',{},'Beispiel'),h('p',{},md(k.bsp)))],h('p.merke',{},'💡 ',k.merke),neben('🔊 Vorlesen',()=>LP.ui.lies(text))),haupt('Verstanden, weiter',ok)); });
 const kopf=(c,extra)=>h('div.akopf',{},h('button.zu',{type:'button','aria-label':'Beenden',klick:app.start},'✕'),c&&h('div.kmini',{},h('b',{},c),' ',LP.kann[c].t),extra);
@@ -446,8 +577,8 @@ const runde=async(it,o={})=>{ const c=it.k, feld=h('div.karte.aufg'); neu('aufga
 let lauf=0;
 const station=async(c,o={})=>{ const ich=++lauf,noch=()=>ich===lauf&&ort==='aufgabe'; const warm=N.WARM.has(c); let x=N.von(d.st,c),sicher,erste=x.n===0;const frei=N.fertig(x);
  if(o.profi){ const it=N.itemsVon(c).find(i=>i.s===3); await runde(it,{modus:'profi'}); if(noch())detail(c); return; }
- if(erste&&!warm){ const w=await new Promise(ok=>{ neu('aufgabe',kopf(c),h('section.karte',{},h('p.ober',{},'Check-in'),h('h2',{tabindex:'-1'},kSatz(c)),h('p',{},'Schätz dich ein, bevor es losgeht. Sei ehrlich, das bestimmt deinen Weg.'),h('div.opts',{},[['ja','Das kann ich schon'],['unsicher','Ich bin unsicher'],['neu','Das ist neu für mich']].map(([v,t])=>h('button.opt',{type:'button',klick:()=>ok(v)},t))))); });
-  if(w==='neu')await karte(c); else sicher=w==='ja'; if(!noch())return; }
+ if(erste&&!warm){ const w=await new Promise(ok=>{ neu('aufgabe',kopf(c),h('section.karte',{},h('p.ober',{},'Check-in'),h('h2',{tabindex:'-1'},kSatz(c)),h('p',{},'Schätz dich ein, bevor es losgeht. Sei ehrlich, das bestimmt deinen Weg.'),h('div.opts',{},[['neu','Das ist neu für mich'],['unsicher','Ich bin unsicher'],['ja','Das kann ich schon']].map(([v,t])=>h('button.opt',{type:'button',klick:()=>ok(v)},t))))); });
+  if(w==='ja')sicher=true; else await info(c); if(!noch())return; }
  let tag='',vor=false;
  for(let n=0;n<14;n++){ x=N.von(d.st,c); if(N.fertig(x)&&!(frei&&n<3))break; const check=x.n===0&&sicher!==undefined; const it=N.naechste(d.st,c,{tag,check:check||(warm&&x.n===0)}); const r=await runde(it,{modus:check?'check':'loop',sicher:check?sicher:undefined}); if(ich!==lauf)return; tag=r.erg==='nein'?r.tag:'';
   if(r.res.art==='hilfe'){ neu('aufgabe',kopf(c),h('section.karte',{},h('h2',{tabindex:'-1'},'Zeit für Hilfe'),h('p',{},'Du hast dich angestrengt, aber dieser Kann-Satz will noch nicht. Das ist normal.'),h('ul',{},h('li',{},'Frag jemanden aus der Klasse, der ihn schon hat.'),h('li',{},'Deine Lehrkraft sieht in ihrer Übersicht, dass du hier Hilfe brauchst.'),h('li',{},'Morgen legt dir die Seite den Kann-Satz noch einmal vor.')),h('p.merke',{},'💡 ',LP.kann[c].merke)),haupt('Weiter mit etwas anderem',app.start)); return; }
