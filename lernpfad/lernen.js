@@ -192,7 +192,18 @@ N.eingriff = (st,lk={}) => { let n=0; for(const c in lk){ const e=lk[c], x=st.k[
   if(e.a==='haken'){x.s='fertig';x.hi=0;x.lo=0;x.iv=0;x.wd=N.plus(d,3);x.fertigAm=d;x.hk=1;} if(e.a==='wdh'){x.s='wackelt';x.se=0;x.lo=0;x.hi=0;x.seit=d;x.wd=d;x.hk=0;} } return n; };
 N.vereine = (a,b) => { const z=N.neu(); for(const c of new Set([...Object.keys(a.k||{}),...Object.keys(b.k||{})])){ const x=a.k?.[c],y=b.k?.[c]; z.k[c]=!x?y:!y?x:(x.ts>=y.ts?x:y); }
  const wa=a.wh,wb=b.wh; if(wa||wb) z.wh=!wa?wb:!wb?wa:wa.d===wb.d?(wa.n>=wb.n?wa:wb):(wa.d>wb.d?wa:wb); z.n=Math.max(a.n||0,b.n||0); z.ts=Math.max(a.ts||0,b.ts||0); z.tage=[...new Set([...(a.tage||[]),...(b.tage||[])])].sort().slice(-60);
+ for(const f of ['er','sz']){ const x=a[f]||{},y=b[f]||{}; if(a[f]||b[f]){ z[f]={}; for(const c of new Set([...Object.keys(x),...Object.keys(y)])) z[f][c]=!x[c]?y[c]:!y[c]?x[c]:(x[c].ts>=y[c].ts?x[c]:y[c]); } }
  const p={}; [...(a.ps||[]),...(b.ps||[])].forEach(e=>p[e.ts]=e); z.ps=Object.values(p).sort((x,y)=>x.ts-y.ts).slice(-10); return z; };
+
+// ---------- Lernszenarien: st.sz[id] = {v1,v2 (Abstimmung vorher/nachher), r (Ergebnis je Schritt), t (Begründung), e (Tag gelöst), sp (verschoben: Tag, Anzahl)}
+N.szVon = (st,id) => st.sz?.[id]||{};
+N.szFolge = s => N.misch(s.v.map((_,i)=>i),N.rng(N.hash(s.id)));
+// Einstieg vor der ersten Station des Kapitels, Lösung nach der letzten. Was schon im Unterricht war, wird nicht aufgedrängt.
+N.szPlan = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d); if(p.muss.length||(p.stationen[0]&&N.WARM.has(p.stationen[0]))) return null;
+ for(const s of LP.szen||[]){ const x=N.szVon(st,s.id),neu=s.k.filter(c=>!N.WARM.has(c)); if(x.e||neu.length*2<=s.k.length||(x.sp&&(x.sp[0]===d||x.sp[1]>=2))||!N.kapOffen(st,s.kap,cfg,d)) continue;
+  if(neu.every(c=>N.fertig(N.von(st,c)))) return {s,art:'loesen'};
+  if(x.v1===undefined&&neu.includes(p.stationen[0])&&!neu.some(c=>N.fertig(N.von(st,c)))) return {s,art:'start'}; }
+ return null; };
 
 // ---------- Prüfungstraining: gemischt, gewichtet nach Schwächen, ohne die echten Aufgaben
 N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=(bereich||N.codes.filter(c=>!LP.kapitel[0].k.includes(c)).concat(['A8','A11','A13'])); const nach=cs.map(c=>{const x=N.von(st,c);return [r()+(x.s==='wackelt'?.6:x.s==='sicher'?-.3:x.s==='offen'?-.5:.1),c];}).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
@@ -493,6 +504,70 @@ A.weg=()=>{ const d=LP.app.d; if(!d.token||d.probe||!A.lies('neu',false)||!LP.AP
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&LP.app&&LP.app.d.token)A.sync(); });
 })();
 
+// Lernweg: neue Kann-Sätze in vier Schritten erarbeiten und Lernszenarien lösen.
+// t = Helfer aus app.js: {neu,kopf,haupt,neben,link,film,merke,anlauf,weiter,start,station,info,opt}
+LP.lernweg = t => {
+const {h,md,leeren,toast}=LP.ui,N=LP.kern; const L={}; const st=()=>LP.app.d.st;
+const kurz=(s,n)=>String(s||'').trim().slice(0,n);
+const er=(c,x)=>{ const s=st(); (s.er||={})[c]=Object.assign({},s.er[c],x,{ts:Date.now()}); t.merke(); };
+const sz=(id,x)=>{ const s=st(); (s.sz||={})[id]=Object.assign({},s.sz[id],x,{ts:Date.now()}); t.merke(); };
+const weg=(namen,i)=>h('ol.weg',{'aria-label':'Dein Weg'},namen.map((n,j)=>h('li',{kl:j<i?'fertig':j===i?'jetzt':'','aria-current':j===i?'step':null},n)));
+const lies=x=>t.link('🔊 Vorlesen',()=>LP.ui.lies(x));
+const zeigNeu=e=>{ e.setAttribute('tabindex','-1'); e.focus({preventScroll:true}); e.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); };
+// Auswahl mit fester Reihenfolge; richtig ist immer die erste Antwort der Liste. zeig = Rückmeldung einfärben
+const wahl=(o,r,f,zeig)=>{ const b=h('div.opts',{role:'group','aria-label':'Antworten'}); r.forEach(i=>{ b.append(h('button.opt',{type:'button','data-r':zeig&&i===0?'1':null,klick:e=>{ const el=e.currentTarget; b.querySelectorAll('button').forEach(x=>x.disabled=true); if(zeig){ el.classList.add(i===0?'r':'f'); el.append(h('span.zeichen',{},i===0?' ✓':' ✗')); if(i!==0){const x=b.querySelector('[data-r]');x.classList.add('r');x.append(h('span.zeichen',{},' ✓'));} } else el.classList.add('an'); f(i); }},md(o[i]))); }); return b; };
+const folge=(o,seed)=>N.misch(o.map((_,i)=>i),N.rng(N.hash(seed)));
+
+// ---------- Neuen Kann-Satz erarbeiten: vermuten, verstehen, Merksatz, zurück zum Fall
+const WEG=['Vermuten','Verstehen','Merksatz','Auflösen'];
+L.erarbeite=async c=>{ const k=LP.kann[c],i=k.info,noch=t.anlauf(); const alles={v:-1};
+ // 1. Vermuten
+ const a=await new Promise(ok=>t.neu('aufgabe',t.kopf(c),weg(WEG,0),h('section.karte',{},h('p.ober',{},'Der Fall'),h('p.gross',{tabindex:'-1'},md(i.sit)),h('h2.frage',{},i.tipp.q),h('p.klein',{},'Was sagt dein Bauchgefühl? Hier gibt es noch kein Richtig oder Falsch.'),wahl(i.tipp.o,folge(i.tipp.o,c),ok),lies(i.sit+' '+i.tipp.q)),h('p.mitte',{},t.link('Lieber alles auf einer Seite lesen',()=>ok(-1)))));
+ if(!noch())return; if(a<0)return t.info(c); er(c,{v:a});
+ // 2. Verstehen: kurze Abschnitte, dazwischen je eine Frage
+ await new Promise(ok=>{ const abs=i.abs.filter(x=>x[0]!=='Zurück zum Fall'),box=h('div'); t.neu('aufgabe',t.kopf(c),weg(WEG,1),h('section.karte.info',{},h('p.ober',{},'Infoseite zu '+c),h('h2',{tabindex:'-1'},k.kurz),t.film(i.v),h('figure',{},LP.grafik.bild(c)),lies([k.kurz,...abs.flatMap(([u,x])=>[u+'.',x])].join(' '))),box);
+  let n=0; const teil=(sprung)=>{ if(n>=abs.length){ const m=h('div',{},i.buch&&h('p.klein',{},'📘 Zum Nachlesen im Arbeitsheft: '+i.buch),t.haupt('Weiter zum Merksatz',ok)); box.append(m); return; }
+   const q=i.chk.find(x=>x[0]>=n),bis=q?q[0]:abs.length-1; const s=h('section.karte.info.teil',{},abs.slice(n,bis+1).map(([u,x])=>[h('h3',{},u),h('p',{},md(x))])); n=bis+1; box.append(s); if(sprung)zeigNeu(s);
+   if(!q)return teil(); const f=h('div.kurzfrage',{},h('p.ober',{},'Kurz-Frage'),h('p',{},h('b',{},q[1])),wahl(q[2],folge(q[2],c+q[1]),r=>{ f.append(h('p.antw',{role:'status',kl:r===0?'gut':'nah'},r===0?'Genau. ':'Nicht ganz. ',q[3])); if(n<abs.length)f.append(t.haupt('Weiter lesen',e=>{e.currentTarget.remove();teil(true);})); else teil(); },true)); s.append(f); };
+  teil(); });
+ if(!noch())return;
+ // 3. Eigener Merksatz
+ await new Promise(ok=>{ const alt=st().er?.[c]?.w||''; const ta=h('textarea',{rows:3,maxlength:240,'aria-label':'Dein Merksatz',placeholder:i.satz}); ta.value=alt; const m=h('div',{role:'status'}); const schreiben=!t.opt().einfach;
+  const vergl=()=>{ const w=kurz(ta.value,240); if(schreiben&&w.split(/\s+/).length<4){leeren(m).append(h('p.klein',{},'Schreibe bitte einen ganzen Satz. Oder sag ihn laut und tippe unten.'));return;} if(schreiben)er(c,{w}); zeig(); };
+  const zeig=()=>{ leeren(m).append(h('p.merke',{},'💡 ',k.merke),h('p',{},'Vergleiche: Steht das Wichtigste auch in deinem Satz? Du kannst ihn noch ändern.'),t.haupt('Weiter zum Fall',()=>{const w=kurz(ta.value,240);if(schreiben&&w.split(/\s+/).length>=4)er(c,{w});ok();})); knopf.hidden=true; if(laut)laut.hidden=true; };
+  const knopf=t.haupt(schreiben?'Mit dem Merksatz der Seite vergleichen':'Ich habe ihn gesagt',schreiben?vergl:zeig),laut=schreiben&&t.link('Ich sage ihn lieber laut',zeig);
+  t.neu('aufgabe',t.kopf(c),weg(WEG,2),h('section.karte',{},h('p.ober',{},'In eigenen Worten'),h('h2',{tabindex:'-1'},schreiben?'Schreibe deinen Merksatz':'Sag deinen Merksatz laut oder in Gedanken'),h('p',{},'Ohne zurückzublättern: Was ist das Wichtigste? So kannst du anfangen:'),h('p.starter',{},'„'+i.satz+'“'),schreiben&&ta,schreiben&&h('p.klein',{},'Rechtschreibung zählt nicht. Schreibe keine Namen. Deinen Satz findest du später unter „Mein Stand“.'),knopf,laut,m)); });
+ if(!noch())return;
+ // 4. Zurück zum Fall
+ await new Promise(ok=>{ const lo=i.tipp.n||(i.abs.find(x=>x[0]==='Zurück zum Fall')||[,k.merke])[1]; const m=h('div',{role:'status'}); t.neu('aufgabe',t.kopf(c),weg(WEG,3),h('section.karte',{},h('p.ober',{},'Zurück zum Fall'),h('p',{tabindex:'-1'},md(i.sit)),h('h2.frage',{},i.tipp.q),h('p.klein',{},'Dein Bauchgefühl war: „'+i.tipp.o[a]+'“ Was sagst du jetzt?'),wahl(i.tipp.o,folge(i.tipp.o,c),r=>{ er(c,{n:r}); m.append(h('h3',{},r===0?(a===0?'Richtig, und jetzt weißt du auch, warum':'Richtig. Du hast dazugelernt'):'Noch nicht ganz'),h('p',{},md(lo)),t.haupt('Jetzt üben',ok)); m.scrollIntoView({block:'nearest'}); },true),m)); });
+};
+
+// ---------- Lernszenarien
+const PH=['Fall','Gefühl','Lösen','Entscheiden','Vergleich'];
+const fallBox=(s,auf)=>h('details.karte.kl.fallbox',{open:!!auf},h('summary',{},'📄 Den Fall noch einmal lesen'),h('p',{},s.rolle),s.sit.map(x=>h('p',{},md(x))));
+const kopfS=(s,extra)=>t.kopf(null,h('span.zaehler',{},extra||'Lernszenario'));
+const X=s=>N.szVon(st(),s.id);
+L.szene=async(s,art)=>{ const noch=t.anlauf(); let x=X(s);
+ if(x.v1===undefined){ const v=await new Promise(ok=>t.neu('aufgabe',kopfS(s),weg(PH,0),h('section.karte.szene',{},h('p.ober',{},'Lernszenario · '+LP.kapitel[s.kap].n),h('h1',{tabindex:'-1',kl:'kleiner'},s.t),h('p.klein',{},s.rolle),s.sit.map(y=>h('p.gross',{},md(y))),h('h2.frage',{},s.frage),h('p.klein',{},'Entscheide spontan, ohne nachzuschlagen. Es wird nicht bewertet.'),wahl(s.v,N.szFolge(s),ok),lies([s.t+'.',s.rolle,...s.sit,s.frage].join(' '))),art&&h('p.mitte',{},t.link('Später machen',()=>{spaeter(s);t.weiter();})))); if(!noch())return; sz(s.id,{v1:v}); x=X(s);
+  if(art!=='loesen'){ const los=await new Promise(ok=>t.neu('aufgabe',kopfS(s),weg(PH,1),h('section.karte',{},h('p.ober',{},s.t),h('h2',{tabindex:'-1'},'Dein Bauchgefühl ist gemerkt'),h('p.blase',{},'„'+s.v[v]+'“'),h('p',{},'Sitzt jemand neben dir? Vergleicht eure Antworten und nennt je einen Grund.'),h('h3',{},'Das musst du klären, um sicher zu entscheiden:'),h('ul',{},s.wissen.map(w=>h('li',{},w))),h('p.klein',{},art==='start'?'Dafür erarbeitest du jetzt die Stationen. Danach löst du den Fall mit Begründung.':'Du kannst den Fall jetzt lösen oder zuerst die Stationen machen.')),art==='start'?[t.haupt('Erste Station starten',()=>ok(0)),h('p.mitte',{},t.link('Fall sofort lösen',()=>ok(1)))]:[t.haupt('Fall jetzt lösen',()=>ok(1)),h('p.mitte',{},t.link('Später lösen',()=>ok(2)))])); if(!noch())return; if(los===0)return t.weiter(); if(los===2)return t.start(); } }
+ else if(art==='loesen'&&!x.r?.length&&!x.e){ const los=await new Promise(ok=>t.neu('aufgabe',kopfS(s),weg(PH,1),h('section.karte',{},h('p.ober',{},'Lernszenario'),h('h1',{tabindex:'-1',kl:'kleiner'},s.t),h('p',{},'Du hast die Stationen dazu geschafft. Jetzt löst du den Fall vom Anfang.'),h('p.klein',{},'Dein Bauchgefühl war:'),h('p.blase',{},'„'+s.v[x.v1]+'“'),h('p.klein',{},`Etwa ${s.min} Minuten. Du kannst unterbrechen und später weitermachen.`)),fallBox(s,true),t.haupt('Fall lösen',()=>ok(1)),h('p.mitte',{},t.link('Später machen',()=>ok(0))))); if(!noch())return; if(!los){spaeter(s);return t.weiter();} }
+ if(x.e)return L.schluss(s);
+ // Lösen
+ const alle=[...s.sch,s.text]; let r=(x.r||[]).slice(0,alle.length);
+ for(let n=r.length;n<alle.length;n++){ const it=alle[n],letzter=n===s.sch.length,feld=h('div.karte.aufg'); t.neu('aufgabe',kopfS(s,`${n+1} von ${alle.length}`),weg(PH,letzter?3:2),fallBox(s),h('div.werkz',{},h('span.stufe',{},it.k+' · '+(letzter?'Deine Entscheidung':'Schritt '+(n+1))),h('button.link',{type:'button',klick:()=>LP.ui.lies(LP.auf.vorlese(it))},'🔊 Vorlesen')),feld);
+  const e=await LP.auf.zeige(it,feld,{einfach:t.opt().einfach}); if(!noch())return; r=[...r,e.erg==='ok'?1:e.erg==='halb'?2:0]; sz(s.id,{r,...(letzter&&e.text?{t:kurz(e.text,500)}:{})});
+  await new Promise(ok=>{ const b=h('div.rueck',{kl:e.erg,role:'status',tabindex:'-1'}); LP.ui.an(b,[h('h3',{},letzter?(e.erg==='ok'?'Gut begründet':'Danke für deine Antwort'):e.erg==='ok'?'Richtig':e.erg==='halb'?'Fast':'Noch nicht richtig'),e.fb&&h('p',{},e.fb),!e.fb&&e.erg==='nein'&&LP.tags[e.tag]&&h('p',{},LP.tags[e.tag].h),it.e&&h('p',{},it.e),t.haupt(letzter?'Zum Vergleich':'Weiter',ok)]); feld.after(b); b.focus({preventScroll:true}); b.scrollIntoView({block:'nearest'}); }); if(!noch())return; }
+ // Vergleich mit dem Bauchgefühl
+ const v2=await new Promise(ok=>t.neu('aufgabe',kopfS(s),weg(PH,4),h('section.karte',{},h('p.ober',{},s.t),h('h2.frage',{tabindex:'-1'},s.frage),h('p',{},'Du hast den Fall gelöst. Wie entscheidest du jetzt?'),wahl(s.v,N.szFolge(s),ok)))); if(!noch())return; sz(s.id,{v2,e:N.tag()}); L.schluss(s); };
+const spaeter=s=>{ const p=X(s).sp; sz(s.id,{sp:[N.tag(),(p?.[1]||0)+1]}); };
+L.schluss=s=>{ const x=X(s),alle=[...s.sch,s.text],falsch=[...new Set(alle.filter((_,i)=>x.r[i]===0).map(i=>i.k))]; const gl=x.v1===x.v2;
+ t.neu('aufgabe',kopfS(s),weg(PH,5),h('section.karte',{},h('p.ober',{},'Lernszenario gelöst'),h('h1',{tabindex:'-1',kl:'kleiner'},s.t),h('p',{},h('b',{},s.frage)),h('div.vorher',{},h('div',{},h('small',{},'Dein Bauchgefühl'),h('p',{},(x.v1===0?'✓ ':'')+s.v[x.v1])),h('div',{},h('small',{},'Deine Entscheidung'),h('p',{},(x.v2===0?'✓ ':'')+s.v[x.v2]))),h('p',{},x.v2===0?(gl?'Dein Gefühl war richtig. Jetzt kannst du es auch begründen.':'Du hast deine Meinung geändert, weil du jetzt mehr weißt.'):'Schau dir die Lösung noch einmal genau an.'),h('h3',{},'Lösung'),h('p',{},md(s.loes)),h('p.merke',{},'💡 ',s.merke),x.t&&h('details.kl',{},h('summary',{},'Deine Begründung und die Musterlösung'),h('p',{},'„'+x.t+'“'),h('p.klein',{},'Muster: '+s.text.muster))),
+ falsch.length>0&&h('section.karte',{},h('h2',{},'Das lohnt sich noch einmal'),h('p',{},'Hier warst du im Fall unsicher:'),h('div.knopfreihe',{},falsch.map(c=>t.neben(c+' üben',()=>t.station(c))))),t.haupt('Weiter',t.weiter),h('p.mitte',{},t.link('Fall noch einmal lösen',()=>{sz(s.id,{r:[],e:'',v2:undefined});L.szene(s);}))); };
+L.karte=s=>{ const x=X(s); return h('button.kap.szkarte',{type:'button',klick:()=>L.szene(s)},h('span.ki',{'aria-hidden':'true'},'🎬'),h('span.kt',{},h('b',{},s.t),h('small',{},(x.e?'✓ gelöst':x.r?.length?'angefangen':x.v1!==undefined?'Bauchgefühl abgegeben, noch nicht gelöst':'Lernszenario')+' · etwa '+s.min+' Minuten · '+s.k.join(', ')))); };
+L.liste=()=>t.neu('szenarien',t.link('‹ Zurück',t.start),h('h1',{tabindex:'-1'},'Lernszenarien'),h('p',{},'Fälle aus dem Autohaus, passend zu eurem Unterricht. Erst entscheidest du aus dem Bauch, dann löst du den Fall und vergleichst.'),h('div.kaps',{},LP.szen.map(L.karte)));
+L.saetze=()=>{ const e=st().er||{}; return N.codes.filter(c=>e[c]?.w).map(c=>[c,e[c].w]); };
+return L; };
+
 // Schüleransicht
 (function(){
 const {h,md,leeren,$,toast,fenster,balken,datum}=LP.ui,N=LP.kern,Z=LP.netz,S=LP.sims; const app=LP.app={};
@@ -523,26 +598,30 @@ app.anmeldung=(hinweis)=>{ let art='an'; const f=h('div.karte'); const mal=()=>{
   f.append(h('div.segm.breit',{},[['an','Anmelden'],['neu','Neu hier']].map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===art),klick:()=>{art=v;hinweis='';mal();}},t))),form); if(art==='an')f.append(h('p.klein',{},'PIN vergessen? Deine Lehrkraft kann dir eine neue geben.')); };
  mal(); neu('anmeldung',h('div.held',{},h('p.ober',{},'Automobilkaufleute · Lernfeld 3'),h('h1',{tabindex:'-1'},'Lernpfad LF 3'),h('p',{},'Dein Weg zur Klassenarbeit: Du übst genau das, was du noch nicht kannst.')),f,h('p.mitte',{},link('Erst einmal ohne Anmeldung ausprobieren',()=>{Object.assign(d,{probe:true,token:'',kennung:'Probe',st:N.neu()});Z.merke('probe',true);app.start();})),h('p.mitte.klein',{},link('Welche Daten werden gespeichert?',app.daten)),h('p.mitte.klein',{},h('a',{href:'lehrer.html'},'Für Lehrkräfte: zum Lehrkraftbereich'))); };
 app.neuAnmelden=t=>{ d.token=''; Z.merke('token',''); app.anmeldung(t||'Bitte melde dich neu an.'); };
-app.erklaerung=()=>fenster('So funktioniert dein Lernpfad',[h('ol.schritte',{},['**Warm-up:** A1 bis '+N.folge[N.WARM.size-1]+' kurz wiederholen.','**Stationen:** Für jeden Kann-Satz gibt es eine Erklärung und Aufgaben. Drei richtige in Folge, dann ist er erarbeitet.','**Fehler sind okay:** Du bekommst eine Erklärung und sofort eine ähnliche Aufgabe.','**Am nächsten Tag** fragt die Seite nach, ob es noch sitzt. Erst dann ist der Kann-Satz gesichert.'].map(t=>h('li',{},md(t))))],[['Los geht’s',1,'haupt']]);
+app.erklaerung=()=>fenster('So funktioniert dein Lernpfad',[h('ol.schritte',{},['**Warm-up:** A1 bis '+N.folge[N.WARM.size-1]+' kurz wiederholen.','**Neues erarbeiten:** Du vermutest zuerst, liest dann in kurzen Schritten, schreibst deinen Merksatz und gehst zurück zum Fall.','**Üben:** Drei richtige in Folge, dann ist der Kann-Satz erarbeitet.','**Lernszenarien:** Ein Kapitel beginnt mit einem Fall aus dem Autohaus. Am Ende löst du ihn mit Begründung.','**Fehler sind okay:** Du bekommst eine Erklärung und sofort eine ähnliche Aufgabe.','**Am nächsten Tag** fragt die Seite nach, ob es noch sitzt. Erst dann ist der Kann-Satz gesichert.'].map(t=>h('li',{},md(t))))],[['Los geht’s',1,'haupt']]);
 
+// ---------- Lernweg (Erarbeitung und Lernszenarien, siehe lernweg.js)
+const W=LP.lernweg({neu:(...a)=>neu(...a),kopf:(...a)=>kopf(...a),haupt,neben,link,film:v=>film(v),info:c=>info(c),station:c=>station(c),weiter:()=>weiter(),start:()=>app.start(),opt:()=>opt,merke:()=>{d.st.ts=Date.now();speichern();},anlauf:()=>{const ich=++lauf;return ()=>ich===lauf&&ort==='aufgabe';}}); app.lernweg=W;
 // ---------- Start
 const kurzText=(k,i)=>{ if(i===0)return k.u; const w=k.k.filter(c=>N.WARM.has(c)); return !w.length?k.u:w.length===k.k.length?'Kurze Wiederholung '+w[0]+' bis '+w[w.length-1]:k.u+' ('+w.join(', ')+' nur kurz)'; };
-app.start=()=>{ const p=N.plan(d.st,d.cfg),z=N.zaehle(d.st),t=tageBis(),ziel=d.cfg.min||2,neuTag=!d.st.n; const warmOffen=[...N.WARM].filter(c=>!N.fertig(N.von(d.st,c)));
+app.start=()=>{ const p=N.plan(d.st,d.cfg),sz=N.szPlan(d.st,d.cfg),z=N.zaehle(d.st),t=tageBis(),ziel=d.cfg.min||2,neuTag=!d.st.n; const warmOffen=[...N.WARM].filter(c=>!N.fertig(N.von(d.st,c)));
  const next=p.muss[0]||p.stationen[0]; let titel,text,knopf;
  if(p.muss.length){titel='Heute dran: '+p.muss.length+(p.muss.length===1?' Wiederholung':' Wiederholungen');text='Erst festigen, dann weiter. Danach öffnen sich die neuen Stationen.';knopf='Wiederholung starten';}
  else if(warmOffen.length&&p.stationen[0]&&N.WARM.has(p.stationen[0])){titel=neuTag?'Starte mit dem Warm-up':'Warm-up fortsetzen';text='Eine Aufgabe je Kann-Satz. Was sitzt, ist sofort erledigt.';knopf=neuTag?'Warm-up starten':'Weiter';}
+ else if(sz){titel='Lernszenario: '+sz.s.t;text=sz.art==='start'?'Ein neues Kapitel beginnt mit einem Fall aus dem Autohaus. Was sagt dein Bauchgefühl?':'Du weißt jetzt genug, um den Fall vom Anfang zu lösen.';knopf=sz.art==='start'?'Zum Fall':'Fall lösen';}
  else if(next){titel='Nächste Station: '+next;text=kSatz(next);knopf='Station starten';}
  else {titel='Für heute ist alles geschafft';text=N.codes.every(c=>N.fertig(N.von(d.st,c)))?'Alle Kann-Sätze sind erarbeitet. Nutze das Prüfungstraining.':'Komm morgen wieder. Dann sind Wiederholungen dran oder neue Kapitel offen.';}
  neu('start',h('div.held',{},h('p.ober',{},(d.probe?'Probemodus, nichts wird gespeichert':'Kennung '+d.kennung+(d.cfg.klasse?' · '+d.cfg.klasse:''))),h('h1',{tabindex:'-1'},t>1?`Noch ${t} Tage bis zur Klassenarbeit`:t===1?'Morgen ist die Klassenarbeit':t===0?'Heute ist die Klassenarbeit':'Weiter im Lernfeld 3'),balken(N.prozent(d.st),'Gesamtfortschritt'),h('p',{},`${z.fertig+z.sicher} von ${N.codes.length} Kann-Sätzen erarbeitet, davon ${z.sicher} gesichert`)),
  h('div',{id:'ckb'}),
  h('section.karte.heute',{},h('h2',{},titel),h('p',{},text),h('p.klein',{},`Tagesziel: ${Math.min(p.heute,ziel)} von ${ziel} Kann-Sätzen neu erarbeitet`+(p.heute>=ziel?' ✓':'')),knopf&&haupt(knopf,weiter),!knopf&&N.kapOffen(d.st,7,d.cfg)&&haupt('Prüfungstraining',pruefStart)),
  h('h2',{},'Deine Kapitel'),h('div.kaps',{},LP.kapitel.map((k,i)=>{ const o=N.kapOffen(d.st,i,d.cfg),f=k.k.filter(c=>N.fertig(N.von(d.st,c))).length; const zu=d.cfg.kap?.[i]; return h('button.kap',{type:'button',kl:o?(k.k.length&&f===k.k.length?'ganz':''):'zu',klick:()=>o?(i===7?pruefStart():kapitel(i)):toast(zu==='zu'?'Dieses Kapitel hat deine Lehrkraft noch geschlossen.':'Schließe zuerst das Kapitel davor ab.'+(/^\d/.test(zu||'')?' Spätestens am '+datum(zu)+' öffnet es sich.':''))},h('span.ki',{'aria-hidden':'true'},o?k.i:'🔒'),h('span.kt',{},h('b',{},k.n),h('small',{},kurzText(k,i)),k.k.length>0&&balken(100*f/k.k.length,k.n)),k.k.length>0&&h('span.kz2',{},f+'/'+k.k.length)); })),
+ h('h2',{},'Fälle aus dem Autohaus'),h('button.kap',{type:'button',klick:W.liste},h('span.ki',{'aria-hidden':'true'},'🎬'),h('span.kt',{},h('b',{},'Lernszenarien'),h('small',{},'Erst raten, dann mit Begründung entscheiden')),h('span.kz2',{},LP.szen.filter(s=>N.szVon(d.st,s.id).e).length+'/'+LP.szen.length)),
  h('p.mitte',{},link('So funktioniert der Lernpfad',app.erklaerung))); checkBanner(); };
 const checkBanner=()=>{ const b=$('#ckb'); if(!b)return; leeren(b); const c=d.check; if(c&&c.bis>Date.now()&&!Z.lies('ck',[]).includes(c.id))b.append(h('section.karte.check',{},h('h2',{},'📣 Klassen-Check läuft'),h('p',{},`${c.items.length} kurze Fragen. Alle bekommen dieselben.`),haupt('Mitmachen',()=>klassenCheck(c)))); };
 app.nachSync=e=>{ const s=$('#netz'); if(s){s.hidden=d.probe||Z.status==='ok';} if(ort==='start'){ e?app.start():checkBanner(); } };
 setInterval(()=>{ if((ort==='start')&&d.token&&!d.probe&&document.visibilityState==='visible'&&LP.API)Z.ruf('puls',{token:d.token}).then(r=>{d.cfg=r.cfg;d.check=r.check;Z.merke('cfg',r.cfg);checkBanner();}).catch(()=>{}); },25000);
 
-const kapitel=i=>{ const k=LP.kapitel[i],muss=N.plan(d.st,d.cfg).muss.length; neu('kapitel',link('‹ Zurück',app.start),h('h1',{tabindex:'-1'},k.i+' '+k.n),h('p',{},k.u),muss>0&&h('p.hinweis',{},'Heute sind erst noch Wiederholungen dran. Neue Stationen öffnen sich danach.'),h('div.liste',{},k.k.map(zeileK)),k.w&&S[k.w==='baum'?'baum':k.w]&&k.w!=='baum'&&neben('Werkzeug öffnen: '+S[k.w].titel,()=>werkzeug(k.w))); };
+const kapitel=i=>{ const k=LP.kapitel[i],muss=N.plan(d.st,d.cfg).muss.length; neu('kapitel',link('‹ Zurück',app.start),h('h1',{tabindex:'-1'},k.i+' '+k.n),h('p',{},k.u),muss>0&&h('p.hinweis',{},'Heute sind erst noch Wiederholungen dran. Neue Stationen öffnen sich danach.'),LP.szen.filter(s=>s.kap===i).map(W.karte),h('div.liste',{},k.k.map(zeileK)),k.w&&S[k.w==='baum'?'baum':k.w]&&k.w!=='baum'&&neben('Werkzeug öffnen: '+S[k.w].titel,()=>werkzeug(k.w))); };
 const zeileK=c=>{ const x=N.von(d.st,c); return h('button.kzeile',{type:'button',klick:()=>detail(c)},h('span.code',{},c),h('span.kt',{},LP.kann[c].t,h('small',{},chip(x),x.hk?' von der Lehrkraft abgehakt':'',x.tg.length?' · zuletzt '+datum(x.tg[x.tg.length-1]):''))); };
 
 // ---------- Mein Stand
@@ -550,10 +629,12 @@ app.stand=()=>{ const z=N.zaehle(d.st),offen=N.codes.length-z.fertig-z.sicher,t=
  neu('stand',h('h1',{tabindex:'-1'},'Mein Stand'),h('div.kacheln',{},[['sicher','gesichert'],['fertig','erarbeitet'],['arbeit','in Arbeit'],['wackelt','wackelt'],['offen','noch offen']].map(([s,n])=>h('div.kachel',{kl:s},h('b',{},z[s]),h('span',{},IK[s]+' '+n)))),
  h('section.karte',{},h('h2',{},'Bis zur Klassenarbeit'),h('p',{},offen?`Noch ${offen} Kann-Sätze in ${t} Tagen. Das sind etwa ${Math.max(1,Math.ceil(offen/Math.max(1,t-2)))} pro Tag, wenn du zwei Tage zum Wiederholen frei lässt.`:'Alles erarbeitet. Bleib mit den Wiederholungen dran.'),h('p.klein',{},`Du hast an ${d.st.tage.length} ${d.st.tage.length===1?'Tag':'Tagen'} geübt und ${d.st.n} Aufgaben bearbeitet.`),ps.length>0&&h('p',{},'Prüfungstraining: '+ps.slice(-4).map(p=>Math.round(100*p.r/p.n)+' %').join(', '))),
  top.length>0&&h('section.karte',{},h('h2',{},'Das übst du gerade'),h('ul.tipps',{},top.map(g=>h('li',{},h('b',{},LP.tags[g].n),h('span',{},LP.tags[g].h))))),
+ W.saetze().length>0&&h('details.karte.kl',{},h('summary',{},'Meine Merksätze ',h('small',{},W.saetze().length)),h('ul.tipps',{},W.saetze().map(([c,w])=>h('li',{},h('b',{},c+' '+LP.kann[c].t),h('span',{},w))))),
  h('h2',{},'Meine Kann-Liste'),h('p.klein',{},'○ noch offen · … in Arbeit · ⚠ wackelt · ✓ erarbeitet · ★ gesichert (auch an einem späteren Tag gekonnt)'),LP.kapitel.slice(0,7).map(k=>h('details.karte.kl',{open:k!==LP.kapitel[0]},h('summary',{},k.i+' '+k.n+' ',h('small',{},k.k.filter(c=>N.fertig(N.von(d.st,c))).length+'/'+k.k.length)),h('div.liste',{},k.k.map(zeileK)))),neben('Drucken oder als PDF sichern',()=>{document.querySelectorAll('details').forEach(x=>x.open=true);print();})); };
 const detail=c=>{ const x=N.von(d.st,c),i=LP.kapVon(c),o=N.kapOffen(d.st,i,d.cfg),sperr=x.s==='offen'&&N.plan(d.st,d.cfg).muss.length>0,g=Object.keys(x.tags).sort((a,b)=>x.tags[b]-x.tags[a]);
  neu('detail',link('‹ Zurück',()=>kapitel(i)),h('p.ober',{},'Kann-Satz '+c),h('h1',{tabindex:'-1',kl:'kleiner'},kSatz(c)),h('p',{},chip(x)),
  h('section.karte',{},h('h2',{},'Was du hier gemacht hast'),x.n?[h('p',{},`${x.n} Aufgaben, davon ${x.r} richtig. Geübt am: `+x.tg.map(datum).join(', ')+'.'),h('p.nachweis',{},!N.WARM.has(c)&&[h('span',{kl:x.s2?'ja':''},(x.s2?'✓':'○')+' an einem Fall angewendet'),h('span',{kl:x.bg?'ja':''},(x.bg?'✓':'○')+' begründet'),h('span',{kl:x.pf?'ja':''},(x.pf?'✓':'○')+' Profi-Aufgabe')]),x.wd&&N.fertig(x)&&h('p.klein',{},'Nächste Wiederholung: '+datum(x.wd)),g.length>0&&h('p',{},'Achte auf: '+g.slice(0,3).map(t=>LP.tags[t].n).join('; '))]:h('p',{},'Noch nichts. Hier ist alles offen.')),
+ d.st.er?.[c]?.w&&h('section.karte',{},h('h2',{},'Dein Merksatz'),h('p',{},'„'+d.st.er[c].w+'“')),
  !o&&h('p.hinweis',{},'Das Kapitel ist noch nicht offen. Die Erklärung kannst du schon lesen.'),h('div.knopfreihe',{},o&&haupt(sperr?'Erst Wiederholungen erledigen':x.n?'Weiter üben':'Station starten',()=>sperr?weiter():station(c)),neben(LP.kann[c].info?'📖 Infoseite':'Erklärung lesen',async()=>{await info(c,'Zurück');detail(c);}),o&&x.n>0&&N.itemsVon(c).some(i=>i.s===3)&&neben('Profi-Aufgabe',()=>station(c,{profi:true})))); };
 
 // ---------- Infoseite: Fall, Video, Grafik, Erklärung. Ohne Infotext bleibt es bei der Erklärkarte.
@@ -581,7 +662,7 @@ let lauf=0;
 const station=async(c,o={})=>{ const ich=++lauf,noch=()=>ich===lauf&&ort==='aufgabe'; const warm=N.WARM.has(c); let x=N.von(d.st,c),sicher,erste=x.n===0;const frei=N.fertig(x);
  if(o.profi){ const it=N.itemsVon(c).find(i=>i.s===3); await runde(it,{modus:'profi'}); if(noch())detail(c); return; }
  if(erste&&!warm){ const w=await new Promise(ok=>{ neu('aufgabe',kopf(c),h('section.karte',{},h('p.ober',{},'Check-in'),h('h2',{tabindex:'-1'},kSatz(c)),h('p',{},'Schätz dich ein, bevor es losgeht. Sei ehrlich, das bestimmt deinen Weg.'),h('div.opts',{},[['neu','Das ist neu für mich'],['unsicher','Ich bin unsicher'],['ja','Das kann ich schon']].map(([v,t])=>h('button.opt',{type:'button',klick:()=>ok(v)},t))))); });
-  if(w==='ja')sicher=true; else await info(c); if(!noch())return; }
+  if(w==='ja')sicher=true; else { if(LP.kann[c].info?.tipp)await W.erarbeite(c); else await info(c); if(ort!=='aufgabe'||lauf>ich+1)return; lauf=ich; } if(!noch())return; }
  let tag='',vor=false;
  for(let n=0;n<14;n++){ x=N.von(d.st,c); if(N.fertig(x)&&!(frei&&n<3))break; const check=x.n===0&&sicher!==undefined; const it=N.naechste(d.st,c,{tag,check:check||(warm&&x.n===0)}); const r=await runde(it,{modus:check?'check':'loop',sicher:check?sicher:undefined}); if(ich!==lauf)return; tag=r.erg==='nein'?r.tag:'';
   if(r.res.art==='hilfe'){ neu('aufgabe',kopf(c),h('section.karte',{},h('h2',{tabindex:'-1'},'Zeit für Hilfe'),h('p',{},'Du hast dich angestrengt, aber dieser Kann-Satz will noch nicht. Das ist normal.'),h('ul',{},h('li',{},'Frag jemanden aus der Klasse, der ihn schon hat.'),h('li',{},'Deine Lehrkraft sieht in ihrer Übersicht, dass du hier Hilfe brauchst.'),h('li',{},'Morgen legt dir die Seite den Kann-Satz noch einmal vor.')),h('p.merke',{},'💡 ',LP.kann[c].merke)),haupt('Weiter mit etwas anderem',app.start)); return; }
@@ -592,6 +673,7 @@ const geschafft=(c,art)=>{ if(N.WARM.has(c)&&art!=='geuebt')return weiter(); con
  p.heute===ziel&&art==='erarbeitet'&&h('p.hinweis',{},`🎉 Tagesziel geschafft: ${ziel} Kann-Sätze heute.`),h('div.knopfreihe',{},(p.muss.length||p.stationen.length)&&haupt('Weiter',weiter),profi&&neben('Profi-Aufgabe dazu',()=>station(c,{profi:true})),neben('Schluss für jetzt',app.start))); };
 // Immer das Wichtigste zuerst: wackelnde Kann-Sätze, fällige Wiederholungen, dann Neues
 const weiter=async()=>{ const p=N.plan(d.st,d.cfg); if(p.muss.length){ const c=p.muss[0],x=N.von(d.st,c); if(!N.fertig(x)){ if(x.hi&&x.wd<=N.tag()){x.hi=0;x.lo=0;x.wd='';} return station(c); } const ich=++lauf; const r=await runde(N.naechste(d.st,c,{wdh:true}),{modus:'wdh',zaehler:'Wiederholung, noch '+p.muss.length}); if(ich!==lauf)return; if(r.res.art==='wackelt'){await karte(c);if(ich!==lauf)return;return station(c);} return weiter(); }
+ const sz=N.szPlan(d.st,d.cfg); if(sz)return W.szene(sz.s,sz.art);
  if(p.stationen.length)return station(p.stationen[0]); app.start(); };
 
 // ---------- Prüfungstraining

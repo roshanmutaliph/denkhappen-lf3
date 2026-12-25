@@ -15,3 +15,6 @@
 .frageb summary .fb{display:inline-grid;width:calc(100% - 26px);vertical-align:middle}.fb span:last-child{white-space:nowrap}.zl .kt b{display:inline}.gitter .mini{white-space:nowrap;font-size:.72rem}
 
 #kwahl{width:auto;min-height:44px;font-weight:700;border:2px solid var(--akzent);border-radius:11px;padding:6px 10px}#kwahl[hidden]{display:none}
+
+.frageb2 summary{cursor:pointer;min-height:40px}.frageb2 summary small{display:block}.frageb2>details{margin:10px 0}.stimme{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(60px,1fr) 2em;gap:4px 12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--linie)}.stimme .vb{margin:0}.stimme.ja>span:first-child{color:var(--ok);font-weight:700}
+.gross3{font-size:clamp(20px,2.1vw,32px);max-width:1150px}.gross3 h1{font-size:1.5em}.gross3 h2{font-size:1.2em}.gross3 h3{font-size:1em}.gross3 .abc li{margin:.4em 0}.grossk{margin-top:22px}
