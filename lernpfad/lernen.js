@@ -1,0 +1,484 @@
+// Kleine Oberflächen-Helfer. Texte werden immer als Text gesetzt, nie als HTML.
+(function(){
+const U = LP.ui = {};
+U.h = (tag,a,...kinder) => { const [t,...kl]=tag.split('.'); const e=document.createElement(t||'div'); if(kl.length)e.className=kl.join(' ');
+ for(const k in (a||{})){ const v=a[k]; if(v===undefined||v===null||v===false)continue; if(k==='on')for(const ev in v)e.addEventListener(ev,v[ev]); else if(k==='klick')e.addEventListener('click',v); else if(k==='stil')for(const s in v)e.style.setProperty(s,v[s]); else if(k==='kl')e.className+=' '+v; else if(['value','checked','disabled','selected'].includes(k))e[k]=v; else e.setAttribute(k,v===true?'':v); }
+ U.an(e,kinder); return e; };
+U.an = (e,k) => { for(const x of k.flat(9)) if(x!==null&&x!==undefined&&x!==false&&x!=='') e.append(x.nodeType?x:document.createTextNode(String(x))); return e; };
+U.md = t => { const aus=[]; String(t||'').split(/(\*\*[^*]+\*\*)/).forEach(s=>{ if(s.startsWith('**'))aus.push(U.h('strong',{},s.slice(2,-2))); else if(s)aus.push(s); }); return aus; };
+U.$ = (s,e=document) => e.querySelector(s);
+U.leeren = e => { while(e.firstChild)e.firstChild.remove(); return e; };
+let tt; U.toast = (t,art='') => { let b=U.$('#toast'); if(!b){b=U.h('div',{id:'toast',role:'status','aria-live':'polite'});document.body.append(b);} b.textContent=t; b.className='da '+art; clearTimeout(tt); tt=setTimeout(()=>b.className='',Math.max(2600,t.length*55)); };
+U.fenster = (titel,inhalt,knoepfe=[['Schließen']]) => new Promise(ok=>{ const alt=document.activeElement; const zu=w=>{d.close();d.remove();alt&&alt.focus&&alt.focus();ok(w);};
+ const d=U.h('dialog.fenster',{'aria-label':titel},U.h('h2',{},titel),U.h('div.finhalt',{},inhalt),U.h('div.fknoepfe',{},knoepfe.map(([n,w,kl])=>U.h('button',{type:'button',kl:kl||'',klick:()=>zu(w)},n))));
+ d.addEventListener('cancel',e=>{e.preventDefault();zu(undefined);}); document.body.append(d); d.showModal(); });
+U.balken = (p,name) => U.h('div.balken',{role:'progressbar','aria-valuenow':Math.round(p),'aria-valuemin':0,'aria-valuemax':100,'aria-label':name||'Fortschritt'},U.h('i',{stil:{width:Math.max(0,Math.min(100,p))+'%'}}));
+U.datum = t => { if(!t)return '–'; const [y,m,d]=String(t).slice(0,10).split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}); };
+// Vorlesen: Stimme des Geräts, kein Dienst im Internet nötig
+U.lies = t => { if(!('speechSynthesis' in window)){U.toast('Vorlesen geht in diesem Browser nicht.');return;} const s=speechSynthesis; if(s.speaking){s.cancel();return;} const u=new SpeechSynthesisUtterance(t.replace(/\*\*/g,'').replace(/§§/g,'Paragrafen').replace(/§/g,'Paragraf').replace(/BGB/g,'B G B')); u.lang='de-DE'; u.rate=.95; const v=s.getVoices().find(v=>v.lang==='de-DE'&&v.localService)||s.getVoices().find(v=>v.lang.startsWith('de')); if(v)u.voice=v; s.speak(u); };
+U.stumm = () => { try{speechSynthesis.cancel();}catch(e){} };
+})();
+
+// Lernpfad LF 3 – Kern: reine Logik ohne Oberfläche (läuft auch im Test unter Node)
+(function(){
+const N = LP.kern = {};
+
+// ---------- Kapitel
+LP.kapitel = [
+ {n:'Warm-up',u:'Kurze Wiederholung A1 bis A13',i:'🔥',k:['A1','A2','A3','A4','A5','A6','A7','A8','A9','A10','A11','A12','A13']},
+ {n:'Vertrag und Pflichten',u:'Was ein Kaufvertrag auslöst',i:'🤝',k:['A14','A15','A16','A20'],w:'vertrag'},
+ {n:'Wenn Verträge wackeln',u:'Nichtig oder anfechtbar?',i:'⚖️',k:['A17','A18','A19'],w:'baum'},
+ {n:'Freiheit, Form und AGB',u:'Was erlaubt ist und wo Grenzen sind',i:'📜',k:['A21','A22','A23','A24','A25','A26']},
+ {n:'Ersatzteile',u:'Original, gleichwertig, unterschiedlich',i:'🔧',k:['A27','A28']},
+ {n:'Wem gehört das?',u:'Besitz, Eigentum, Eigentumsvorbehalt',i:'🔑',k:['B1','B2','B3','B4'],w:'eigentum'},
+ {n:'Richtig einkaufen',u:'Lieferer finden, rechnen, entscheiden',i:'🛒',k:['C1','C2','C3','C4','C5','C6'],w:'angebot'},
+ {n:'Prüfungstraining',u:'Gemischte Aufgaben auf Zeit',i:'🎯',k:[]}
+];
+LP.kapVon = c => LP.kapitel.findIndex(x=>x.k.includes(c));
+N.WARM = new Set(LP.kapitel[0].k);
+N.codes = LP.kapitel.flatMap(x=>x.k);
+N.STATUS = {offen:'noch offen',arbeit:'in Arbeit',wackelt:'wackelt',fertig:'erarbeitet',sicher:'gesichert'};
+
+// ---------- Hilfen
+N.tag = (d=new Date()) => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+N.plus = (tag,n) => { const [y,m,d]=tag.split('-').map(Number); return N.tag(new Date(y,m-1,d+n,12)); };
+N.diff = (a,b) => { const f=t=>{const [y,m,d]=t.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5}; return Math.round(f(b)-f(a)); };
+N.rng = seed => { let a=(seed>>>0)||1; return ()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; };
+N.hash = s => { let h=2166136261; for(const c of String(s)){ h^=c.codePointAt(0); h=Math.imul(h,16777619);} return h>>>0; };
+N.misch = (arr,r=Math.random) => { const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+N.item = id => (N._idx ||= Object.fromEntries(LP.items.map(i=>[i.id,i])))[id];
+N.itemsVon = c => (N._von ||= LP.items.reduce((m,i)=>{(m[i.k] ||= []).push(i);return m;},{}))[c]||[];
+N.tagsVon = it => { const t=new Set(); if(it.tag)t.add(it.tag); for(const l of [it.o,it.g,it.alt]) (l||[]).forEach(x=>Array.isArray(x)&&x[1]&&t.add(x[1])); (it.diag||[]).forEach(d=>t.add(d[1])); return t; };
+N.hauptTag = c => { N._ht ||= {}; if(N._ht[c]) return N._ht[c]; const z={}; N.itemsVon(c).forEach(i=>N.tagsVon(i).forEach(t=>z[t]=(z[t]||0)+1)); return N._ht[c]=Object.keys(z).sort((a,b)=>z[b]-z[a])[0]||''; };
+const REG=/^(duell|text|sim|baum|fehler|kalk)$/;
+N.begruendet = it => REG.test(it.t);
+
+// ---------- Zahlen
+N.zahl = s => { s=String(s??'').replace(/[\s€%]|EUR|Stück|Punkte/gi,'').replace(/[−–]/g,'-'); if(!s) return NaN;
+ if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
+ return /^-?\d*\.?\d+$|^-?\d+\.$/.test(s)?parseFloat(s):NaN; };
+N.euro = c => (c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+N.pruefZahl = (it,s) => { const v=N.zahl(s); if(isNaN(v)) return {leer:true};
+ if(Math.abs(v-it.z)<=(it.tol??0.011)) return {ok:true};
+ const d=(it.diag||[]).find(d=>Math.abs(v-d[0])<=0.011); return {ok:false,tag:d?d[1]:it.tag,fb:d?d[2]:''}; };
+
+// ---------- Bezugskalkulation (alles in Cent)
+const ART=[['Scheinwerfer',38,95],['Batterien',52,98],['Ladekabel',88,145],['Dachträger',64,120],['Kindersitze',72,135],['Wagenheber',34,68],['Stoßdämpfer',41,79],['Fußmattensets',14,32],['Starthilfekabel',12,28],['Kompressoren',36,74]];
+const w=(r,a)=>a[Math.floor(r()*a.length)];
+N.rechne = a => { const st=(a.staffel||[]).filter(s=>a.menge>=s[0]); const rs=a.staffel?(st.length?st[st.length-1][1]:0):a.rabatt;
+ const lep=a.menge*a.preis, rab=Math.round(lep*rs/100+1e-7), zep=lep-rab, sko=Math.round(zep*a.skonto/100+1e-7), bep=zep-sko, bk=a.bkArt==='stueck'?a.bk*a.menge:a.bk, bp=bep+bk;
+ return {rs,lep,rab,zep,sko,bep,bk,bp,stk:Math.round(bp/a.menge)}; };
+N.kalkAufgabe = (gen,seed) => { const r=N.rng(seed); const [art,lo,hi]=w(r,ART); const preis=()=>(lo+Math.floor(r()*(hi-lo)))*100+w(r,[0,0,50,90,20]);
+ const basis=()=>({name:'',menge:w(r,[12,15,20,24,25,30,40,45,50,60]),preis:preis(),rabatt:w(r,[4,5,8,10,12,15]),skonto:w(r,[2,3]),bk:w(r,[18,24,35,45,60])*100,bkArt:'pauschal'});
+ const a=basis(); a.art=art;
+ if(gen==='leicht'){ a.menge=w(r,[10,20,30,40]); a.preis=Math.round(a.preis/500)*500; a.rabatt=w(r,[5,10]); a.skonto=2; }
+ if(gen==='mittel'){ a.bkArt='stueck'; a.bk=w(r,[60,80,120,150,45]); }
+ if(gen==='staffel'){ const s1=w(r,[10,20]), s2=s1+w(r,[20,30]); a.staffel=[[s1,w(r,[4,5])],[s2,w(r,[8,10])],[s2+50,w(r,[12,15])]]; a.menge=w(r,[s1+w(r,[2,5]),s2,s2+w(r,[4,10]),s2+45]); }
+ if(gen==='vergleich'){ for(let v=0;v<200;v++){ const A=basis(),B=basis(); B.menge=A.menge; A.art=B.art=art; A.name='A';B.name='B';
+   A.bkArt='stueck'; A.bk=w(r,[50,80,110,140]); B.preis=Math.round(A.preis*(1.03+r()*0.12)/10)*10; B.rabatt=A.rabatt+w(r,[4,6,8]); if(r()<.5){B.bk=0;B.bkArt='frei';}
+   const x=N.rechne(A),y=N.rechne(B); const q=Math.abs(x.bp-y.bp)/Math.min(x.bp,y.bp); if(q>.008&&q<.08) return {gen,ang:[A,B],besser:x.bp<y.bp?0:1}; } }
+ if(a.menge===80&&a.preis===8200) a.preis=8400;
+ return {gen,ang:[a]}; };
+N.kalkText = a => { const z=[`${a.menge} ${a.art}`,`Listenpreis ${N.euro(a.preis)} € je Stück`]; z.push(a.staffel?'Mengenrabatt: '+a.staffel.map(s=>`ab ${s[0]} Stück ${s[1]} %`).join(', '):`${a.rabatt} % Rabatt`); z.push(`${a.skonto} % Skonto (wird genutzt)`);
+ z.push(a.bkArt==='frei'?'Lieferung frei Haus':a.bkArt==='stueck'?`Bezugskosten ${N.euro(a.bk)} € je Stück`:`Bezugskosten ${N.euro(a.bk)} € pauschal je Lieferung`); return z; };
+N.kalkZeilen = {leicht:['lep','rab','zep','sko','bep','bk','bp'],mittel:['lep','rab','zep','sko','bep','bk','bp'],staffel:['lep','zep','bep','bp'],vergleich:['zep','bep','bp']};
+N.ZEILE = {lep:'Listeneinkaufspreis',rab:'− Liefererrabatt',zep:'= Zieleinkaufspreis',sko:'− Liefererskonto',bep:'= Bareinkaufspreis',bk:'+ Bezugskosten',bp:'= Bezugspreis'};
+// Prüft Zeile für Zeile mit Folgefehlern: Wer oben falsch lag, unten aber richtig weiterrechnet, bekommt das gesagt.
+N.kalkPruef = (a,ein) => { const s=N.rechne(a), z={}, aus=[]; const nah=(x,y)=>Math.abs(x-y)<=1; let erster=null;
+ const W=k=>z[k]!==undefined?z[k]:null; const cent=k=>{const v=N.zahl(ein[k]);return isNaN(v)?null:Math.round(v*100);};
+ for(const k of ['lep','rab','zep','sko','bep','bk','bp']) if(k in ein) z[k]=cent(k);
+ const g=(k,f)=>W(k)!==null?W(k):f; // eigener Wert, sonst richtiger Folgewert
+ const lep=g('lep',s.lep), rab=g('rab',Math.round(lep*s.rs/100+1e-7)), zep=g('zep',lep-rab), sko=g('sko',Math.round(zep*a.skonto/100+1e-7)), bep=g('bep',zep-sko), bk=g('bk',s.bk);
+ const soll={lep:s.lep,rab:Math.round(lep*s.rs/100+1e-7),zep:lep-(('rab' in ein)?rab:Math.round(lep*s.rs/100+1e-7)),sko:Math.round(zep*a.skonto/100+1e-7),bep:zep-(('sko' in ein)?sko:Math.round(zep*a.skonto/100+1e-7)),bk:s.bk,bp:bep+bk};
+ const alle=(a.staffel||[]).map(x=>x[1]).filter(p=>p!==s.rs);
+ const diag={
+  lep:v=>['RECHNEN',nah(v,a.preis)?'Das ist der Preis für ein Stück. Nimm ihn mal die Menge.':'Rechne Menge mal Preis.'],
+  rab:v=>alle.some(p=>nah(v,lep*p/100))?['RABATT','Du hast die falsche Rabattstufe genommen. Schau, ab welcher Menge sie gilt.']:['RABATT','Rechne den Rabatt vom Listeneinkaufspreis.'],
+  zep:v=>nah(v,lep+rab)?['RABATT','Rabatt wird abgezogen, nicht aufgeschlagen.']:nah(v,rab)?['RABATT','Das ist nur der Rabatt. Ziehe ihn vom Listeneinkaufspreis ab.']:alle.some(p=>nah(v,lep-lep*p/100))?['RABATT','Du hast die falsche Rabattstufe genommen.']:['RECHNEN','Listeneinkaufspreis minus Rabatt.'],
+  sko:v=>nah(v,lep*a.skonto/100)?['BASIS','Du hast das Skonto vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.']:['RECHNEN','Skonto in Prozent vom Zieleinkaufspreis.'],
+  bep:v=>nah(v,zep-lep*a.skonto/100)?['BASIS','Du hast das Skonto vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.']:nah(v,zep+sko)?['SKONTO','Skonto wird abgezogen, nicht aufgeschlagen.']:nah(v,zep)?['SKONTO','Hier fehlt der Skontoabzug.']:['RECHNEN','Zieleinkaufspreis minus Skonto.'],
+  bk:v=>a.bkArt==='stueck'&&nah(v,a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:['BEZUG','Lies noch einmal nach, wie die Bezugskosten angegeben sind.'],
+  bp:v=>nah(v,bep-bk)?['BEZUG','Bezugskosten kommen dazu, sie werden nicht abgezogen.']:nah(v,bep)&&bk?['BEZUG','Hier fehlen die Bezugskosten.']:a.bkArt==='stueck'&&nah(v,bep+a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,bep+a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:nah(v,s.stk)?['RECHNEN','Das ist der Preis je Stück. Gefragt ist die ganze Menge.']:['RECHNEN','Bareinkaufspreis plus Bezugskosten.']};
+ for(const k in z){ const v=z[k]; if(v===null){aus.push({k,leer:true});continue;}
+  if(nah(v,s[k])) aus.push({k,ok:true}); else if(nah(v,soll[k])) aus.push({k,ok:false,folge:true,soll:s[k]});
+  else { const [tag,fb]=diag[k](v); if(!erster) erster={k,tag,fb}; aus.push({k,ok:false,tag,fb,soll:s[k]}); } }
+ return {zeilen:aus,ok:aus.every(x=>x.ok),leer:aus.some(x=>x.leer),erster,s}; };
+
+// ---------- Freitext: erst Regeln, dann (falls eingeschaltet) KI
+N.pruefText = (it,text) => { const t=String(text||'').toLowerCase().replace(/\s+/g,' ').trim(); const worte=t.split(' ').filter(x=>/[a-zäöüß]{2,}/.test(x));
+ if(worte.length<6) return {kurz:true};
+ if(new Set(worte).size/worte.length<.4||!/[aeiouäöü]/.test(t)) return {kurz:true};
+ const treffer=it.krit.map(k=>new RegExp(k.rx,'i').test(t)); const n=treffer.filter(Boolean).length;
+ return {treffer,n,von:it.krit.length,ok:n===it.krit.length,halb:n<it.krit.length&&n>=it.krit.length/2}; };
+
+// ---------- Lernstand je Kann-Satz
+const IV=[1,3,7,14];
+N.neu = () => ({v:1,k:{},ps:[],n:0,tage:[],ts:0});
+N.leer = () => ({s:'offen',n:0,r:0,f:0,se:0,fr:0,s2:0,bg:0,kw:0,iv:0,wd:'',seit:'',tg:[],tags:{},lz:[],hi:0,lo:0,sch:0,pf:0,ts:0});
+N.von = (st,c) => st.k[c] || N.leer();
+N.fertig = x => x.s==='fertig'||x.s==='sicher';
+N.ziel = c => N.WARM.has(c)?1:3;
+// Wie viele richtige Antworten in Folge fehlen noch?
+N.fortschritt = (x,c) => { if(N.fertig(x)) return 1; const z=N.noetig(x,c); const teile=[Math.min(x.se,z)/z]; if(!N.WARM.has(c)){teile.push(x.s2?1:0,x.bg?1:0); return Math.min(.95,teile[0]*.6+teile[1]*.2+teile[2]*.2);} return Math.min(.9,teile[0]); };
+N.noetig = (x,c) => N.WARM.has(c)?(x.f?2:1):x.s==='wackelt'?2:x.sch?2:3;
+
+/* Verbucht eine Antwort.
+   erg: 'ok' | 'halb' | 'nein'; o:{sicher:true|false|undefined, tag, schnell:bool (geraten?), modus:'check'|'loop'|'wdh'|'pruef'|'klasse'} */
+N.buche = (st,it,erg,o={},jetzt=new Date()) => {
+ const c=it.k, x=st.k[c]=Object.assign(N.leer(),st.k[c]), d=N.tag(jetzt), warm=N.WARM.has(c); const vorher=x.s;
+ if(N.fertig(x)&&x.wd&&x.wd<=d) st.wh={d,n:(st.wh?.d===d?st.wh.n:0)+1};
+ x.n++; st.n++; x.ts=st.ts=+jetzt; if(!x.seit) x.seit=d;
+ if(!x.tg.includes(d)){x.tg.push(d); if(x.tg.length>12)x.tg.shift();}
+ if(!st.tage.includes(d)){st.tage.push(d); if(st.tage.length>60)st.tage.shift();}
+ x.lz=[it.id,...x.lz.filter(i=>i!==it.id)].slice(0,6);
+ let art='';
+ if(o.schnell&&erg==='ok') erg='halb'; // zu schnell für Lesen und Denken: zählt nicht als Beweis
+ if(erg==='ok'){
+  x.r++; x.fr=0; x.se++; if(it.s>=2)x.s2=1; if(N.begruendet(it))x.bg=1; if(it.s===3)x.pf=1;
+  if(x.n===1&&o.sicher===true) x.sch=1;
+  if(N.fertig(x)){ if(x.wd&&d>=x.wd){ x.iv=Math.min(x.iv+1,IV.length-1); x.s='sicher'; x.wd=N.plus(d,IV[x.iv]); art='gesichert'; } }
+  else { if(x.s==='offen') x.s='arbeit';
+   const passt=warm||x.s==='wackelt'||(x.s2&&x.bg);
+   if(x.se>=N.noetig(x,c)&&passt&&!(warm&&x.n===1&&o.sicher===false)){ x.s='fertig'; x.iv=0; x.wd=N.plus(d,warm?3:IV[0]); x.hi=0; x.lo=0; x.fertigAm=d; art=vorher==='wackelt'?'repariert':'erarbeitet'; } }
+ } else if(erg==='halb'){ if(x.s==='offen')x.s='arbeit'; }
+ else {
+  x.f++; x.fr++; x.se=0; x.lo++; if(o.sicher===true)x.kw++;
+  const t=o.tag||N.hauptTag(c); if(t){x.tags[t]=(x.tags[t]||0)+1;}
+  if(N.fertig(x)){ x.s='wackelt'; x.wd=d; x.lo=1; x.seit=d; art='wackelt'; } else if(x.s==='offen') x.s='arbeit';
+  if(x.lo>=5&&!x.hi){ x.hi=1; x.wd=N.plus(d,1); art='hilfe'; }
+ }
+ return {art,x,vorher,erg}; };
+
+// Fehlerart: hilft Lernenden und Lehrkraft, den Fehler einzuordnen
+N.fehlerArt = (x,o) => { const t=o.tag; if(t&&((x.tags[t]||0)>=2||o.sicher===true)) return 'konzept'; if(x.r>=3&&x.fr<=1) return 'fluechtig'; return 'luecke'; };
+
+// Nächste Aufgabe in der Schleife: Zwilling zum Fehler, sonst das, was zum Nachweis noch fehlt
+N.naechste = (st,c,o={},r=Math.random) => { const x=N.von(st,c), alle=N.itemsVon(c).filter(i=>!(o.ohne||[]).includes(i.id)); const neu=i=>{const p=x.lz.indexOf(i.id);return p<0?0:6-p;};
+ let k=alle.filter(i=>i.id!==x.lz[0]); if(!k.length)k=alle;
+ const punkte=i=>{ let p=-3*neu(i)+r();
+  if(i.s===3) p-=N.fertig(x)||o.profi?0:7;
+  if(o.tag&&N.tagsVon(i).has(o.tag)) p+=5;
+  if(x.fr>=2) p+=i.s===1?6:0;
+  else if(x.se===0&&x.n>0) p+=i.s===1?2:1;
+  else if(x.se>=1){ if(!x.s2&&i.s===2)p+=4; if(!x.bg&&N.begruendet(i))p+=4; }
+  if(o.check) p+=(i.s===2&&/^(wahl|korb|fehler)$/.test(i.t))?8:0;
+  if(o.wdh) p+=i.s>=2&&i.t!=='sim'&&i.t!=='text'?4:0;
+  if(o.typ&&i.t===o.typ) p-=3;
+  return p; };
+ return k.map(i=>[punkte(i),i]).sort((a,b)=>b[0]-a[0])[0]?.[1]; };
+
+// ---------- Kapitel öffnen und Tagesplan
+N.kapFertig = (st,i) => LP.kapitel[i].k.every(c=>{const x=N.von(st,c);return N.fertig(x)||x.s==='wackelt'||x.hi;});
+N.kapOffen = (st,i,cfg={},d=N.tag()) => { if(i===0) return true; const z=(cfg.kap||{})[i]; if(z==='auf')return true; if(z==='zu')return false; if(z&&/^\d{4}/.test(z)&&d>=z) return true;
+ if(i===7) return [1,2,3,4,5,6].every(j=>N.kapFertig(st,j)); return N.kapFertig(st,i-1)&&N.kapOffen(st,i-1,cfg,d); };
+N.faellig = (st,d=N.tag()) => N.codes.filter(c=>{const x=st.k[c];return x&&x.wd&&x.wd<=d&&(N.fertig(x)||x.s==='wackelt'||x.hi);})
+ .sort((a,b)=>{const p=c=>(st.k[c].s==='wackelt'?0:st.k[c].hi?1:2);return p(a)-p(b)||st.k[a].wd.localeCompare(st.k[b].wd);});
+N.plan = (st,cfg={},d=N.tag()) => { const f=N.faellig(st,d), rest=Math.max(0,8-(st.wh?.d===d?st.wh.n:0)), w=f.filter(c=>!N.fertig(st.k[c])), muss=w.concat(f.filter(c=>N.fertig(st.k[c])).slice(0,rest)), stat=[];
+ for(let i=0;i<7;i++) if(N.kapOffen(st,i,cfg,d)) for(const c of LP.kapitel[i].k){const x=N.von(st,c); if(!N.fertig(x)&&x.s!=='wackelt'&&!(x.hi&&x.wd>d)) stat.push(c);}
+ return {muss,rest:f.length-muss.length,stationen:stat,heute:N.codes.filter(c=>st.k[c]?.fertigAm===d&&!N.WARM.has(c)).length}; };
+N.zaehle = st => { const z={offen:0,arbeit:0,wackelt:0,fertig:0,sicher:0}; N.codes.forEach(c=>z[N.von(st,c).s]++); return z; };
+N.prozent = st => Math.round(100*N.codes.reduce((s,c)=>s+N.fortschritt(N.von(st,c),c),0)/N.codes.length);
+// Hängt fest: seit mindestens zwei Tagen begonnen und nicht geschafft, oder drei Fehlversuche ohne Erfolg
+N.haengt = (x,d=N.tag()) => (x.s==='arbeit'||x.s==='wackelt')&&(x.hi===1||x.lo>=3||(x.seit&&N.diff(x.seit,d)>=2));
+
+// ---------- Lehrkraft-Eingriffe übernehmen, Stände zusammenführen
+N.eingriff = (st,lk={}) => { let n=0; for(const c in lk){ const e=lk[c], x=st.k[c]=Object.assign(N.leer(),st.k[c]); if(!e||(x.lk||0)>=e.ts) continue; x.lk=e.ts; n++; x.ts=Math.max(x.ts,e.ts); const d=N.tag(new Date(e.ts));
+  if(e.a==='haken'){x.s='fertig';x.hi=0;x.lo=0;x.iv=0;x.wd=N.plus(d,3);x.fertigAm=d;x.hk=1;} if(e.a==='wdh'){x.s='wackelt';x.se=0;x.lo=0;x.hi=0;x.seit=d;x.wd=d;x.hk=0;} } return n; };
+N.vereine = (a,b) => { const z=N.neu(); for(const c of new Set([...Object.keys(a.k||{}),...Object.keys(b.k||{})])){ const x=a.k?.[c],y=b.k?.[c]; z.k[c]=!x?y:!y?x:(x.ts>=y.ts?x:y); }
+ const wa=a.wh,wb=b.wh; if(wa||wb) z.wh=!wa?wb:!wb?wa:wa.d===wb.d?(wa.n>=wb.n?wa:wb):(wa.d>wb.d?wa:wb); z.n=Math.max(a.n||0,b.n||0); z.ts=Math.max(a.ts||0,b.ts||0); z.tage=[...new Set([...(a.tage||[]),...(b.tage||[])])].sort().slice(-60);
+ const p={}; [...(a.ps||[]),...(b.ps||[])].forEach(e=>p[e.ts]=e); z.ps=Object.values(p).sort((x,y)=>x.ts-y.ts).slice(-10); return z; };
+
+// ---------- Prüfungstraining: gemischt, gewichtet nach Schwächen, ohne die echten Aufgaben
+N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=(bereich||N.codes.filter(c=>!N.WARM.has(c)).concat(['A8','A11','A13'])); const nach=cs.map(c=>{const x=N.von(st,c);return [r()+(x.s==='wackelt'?.6:x.s==='sicher'?-.3:x.s==='offen'?-.5:.1),c];}).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+ const aus=[]; const mussC=nach.filter(c=>c==='C4').concat(nach.filter(c=>c!=='C4')); for(const c of mussC){ if(aus.length>=n)break; const k=N.itemsVon(c).filter(i=>i.t!=='sim'&&(i.s>=2||N.WARM.has(c))&&(i.t!=='text'||aus.filter(y=>y.t==='text').length<2)); if(k.length) aus.push(k[Math.floor(r()*k.length)]); }
+ return N.misch(aus,r); };
+// Klassen-Check: alle bekommen dieselben Aufgaben
+N.klassenItems = (codes,seed,proSatz=1) => { const r=N.rng(seed), aus=[]; for(const c of codes){ let k=N.itemsVon(c).filter(i=>/^(wahl|duell|fehler)$/.test(i.t)); if(!k.length)k=N.itemsVon(c).filter(i=>/^(korb|multi|zahl)$/.test(i.t)); aus.push(...N.misch(k,r).slice(0,proSatz).map(i=>i.id)); } return aus; };
+})();
+
+// Mikrowelten: rechnen den rechtlichen oder kaufmännischen Zustand aus den Schaltern aus.
+(function(){
+const {h,md,leeren}=LP.ui, N=LP.kern; const S=LP.sims={};
+const wahl=(name,opts,wert,f)=>h('fieldset.schalter',{},h('legend',{},name),h('div.segm',{},opts.map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===wert),klick:()=>f(v)},t))));
+const zeile=(l,w,kl)=>h('div.zst',{kl},h('span',{},l),h('b',{},w));
+
+// ---- Vertragswerkstatt
+S.vertrag={titel:'Vertragswerkstatt',start:()=>({a:'bind',b:'gleich',c:'nichts',l:'nein',z:'nein'}),
+ rechne:s=>{ let v=false,durch='',best='–'; const bind=s.a==='bind';
+  if(s.b==='keine'){best='keine Bestellung';}
+  else if(bind&&s.b==='gleich'){best='Annahme';v=true;durch='die Bestellung (Annahme)';}
+  else {best='Antrag'; if(s.c==='best'){v=true;durch='die Auftragsbestätigung (Annahme)';} else if(s.l==='ja'){v=true;durch='die Lieferung (Annahme durch Handeln)';}}
+  const gel=v&&s.l==='ja'; return {best,v,durch,gel,eig:gel?'Käufer':'Verkäufer',bes:gel?'Käufer':'Verkäufer',bez:v&&s.z==='ja'}; },
+ bau:(box,s,neu)=>{ const r=S.vertrag.rechne(s); box.append(
+  wahl('1. Der Verkäufer schickt …',[['bind','verbindliches Angebot'],['frei','Angebot „ohne Obligo“'],['werb','Prospekt an alle']],s.a,v=>neu({a:v})),
+  wahl('2. Der Käufer bestellt …',[['gleich','unverändert und pünktlich'],['anders','mit anderem Preis'],['keine','gar nicht']],s.b,v=>neu({b:v})),
+  wahl('3. Der Verkäufer …',[['nichts','sagt nichts'],['best','schickt Auftragsbestätigung']],s.c,v=>neu({c:v})),
+  wahl('4. Lieferung (ohne Eigentumsvorbehalt)',[['nein','noch nicht'],['ja','ist erfolgt']],s.l,v=>neu({l:v})),
+  wahl('5. Zahlung',[['nein','noch nicht'],['ja','ist erfolgt']],s.z,v=>neu({z:v})),
+  h('div.zustand',{'aria-live':'polite'},zeile('Bestellung ist …',r.best),zeile('Kaufvertrag',r.v?'besteht':'besteht nicht',r.v?'gut':'offen'),r.v&&h('p.klein',{},'Entstanden durch '+r.durch+'.'),
+   zeile('Eigentümer der Ware',r.v||s.l==='nein'?r.eig:'Verkäufer'),zeile('Kaufpreis',r.bez?'bezahlt':r.v?'noch offen':'keine Pflicht'),
+   !r.v&&s.l==='ja'&&h('p.klein',{},'Ohne Bestellung wurde Ware geschickt. Dadurch entsteht kein Kaufvertrag.'))); },
+ ziele:{v_vertrag_kein_eigentum:{ok:s=>{const r=S.vertrag.rechne(s);return r.v&&r.eig==='Verkäufer';},w:'Warum ist der Käufer hier noch nicht Eigentümer?',o:['Es fehlen Einigung und Übergabe der Ware.',['Er hat den Vertrag nicht unterschrieben.','FORMIMM'],['Der Kaufvertrag ist noch schwebend unwirksam.','SCHWEB']]},
+  v_bestellung_antrag:{ok:s=>{const r=S.vertrag.rechne(s);return r.v&&r.best==='Antrag';},w:'Wodurch ist der Vertrag hier zustande gekommen?',o:['Durch Bestätigung oder Lieferung des Verkäufers',['Durch die Bestellung des Käufers','BESTELL'],['Durch die Bezahlung der Rechnung','KV_LIEF']]}}};
+
+// ---- Eigentums-Tracker
+S.eigentum={titel:'Eigentums-Tracker',start:()=>({ev:'einfach',w:'lager',z:'nein',x:'nein'}),
+ rechne:s=>{ const offen=s.z==='nein', alles=!offen&&s.x==='nein'; let sich=[],eig,bes,grund='';
+  const nochLief=s.ev==='ohne'?false:s.ev==='erweitert'?!alles:offen;
+  if(s.w==='lager'){bes='Händler';eig=nochLief?'Lieferer':'Händler'; if(nochLief)sich.push('Eigentum an der Ware'); grund=s.ev==='ohne'?'Ohne Vorbehalt geht das Eigentum mit der Übergabe über.':nochLief?(offen?'Diese Rechnung ist noch offen.':'Diese Rechnung ist bezahlt, aber eine andere noch nicht.'):'Die Bedingung ist erfüllt: Es ist bezahlt.';}
+  if(s.w==='verkauft'){bes='Endkunde';eig='Endkunde'; if(s.ev==='verl'&&offen)sich.push('Forderung gegen den Endkunden'); grund='Der Endkunde hat die Ware gutgläubig vom Händler erworben.';}
+  if(s.w==='verarbeitet'){bes='Händler';eig=s.ev==='verl'&&offen?'Lieferer und Händler (neue Sache)':'Händler (neue Sache)'; if(s.ev==='verl'&&offen)sich.push('Miteigentum an der neuen Sache'); grund='Aus der Ware ist eine neue Sache geworden.';}
+  return {eig,bes,sich,grund,offen}; },
+ bau:(box,s,neu)=>{ const r=S.eigentum.rechne(s); const p=(n,i)=>h('div.wer',{kl:(r.bes===n?'hat ':'')+(r.eig.includes(n)?'gehoert':'')},h('span.ico',{'aria-hidden':'true'},i),h('b',{},n),h('small',{},[r.bes===n&&'Besitzer',r.eig.includes(n)&&(r.eig.includes('und')?'Miteigentümer':'Eigentümer')].filter(Boolean).join(' und ')||'–'));
+  box.append(wahl('Vereinbart ist …',[['ohne','kein Eigentumsvorbehalt'],['einfach','einfacher'],['verl','verlängerter'],['erweitert','erweiterter']],s.ev,v=>neu({ev:v})),
+  wahl('Die Ware …',[['lager','liegt beim Händler im Lager'],['verkauft','ist auf Rechnung weiterverkauft'],['verarbeitet','ist verarbeitet']],s.w,v=>neu({w:v})),
+  wahl('Rechnung für diese Ware',[['nein','offen'],['ja','bezahlt']],s.z,v=>neu({z:v})),
+  wahl('Andere Rechnungen beim selben Lieferer',[['nein','keine offen'],['ja','noch eine offen']],s.x,v=>neu({x:v})),
+  h('div.kette',{},p('Lieferer','🏭'),h('span',{'aria-hidden':'true'},'→'),p('Händler','🏪'),h('span',{'aria-hidden':'true'},'→'),p('Endkunde','🙂')),
+  h('div.zustand',{'aria-live':'polite'},h('p',{},r.grund),zeile('Sicherheit des Lieferers',r.sich.length?r.sich.join(', '):(r.offen||s.x==='ja')?'keine':'nicht nötig',r.sich.length?'gut':'offen'))); },
+ ziele:{e_einfach_erlischt:{ok:s=>s.ev==='einfach'&&s.w!=='lager'&&s.z==='nein',w:'Warum hat der Lieferer hier keine Sicherheit mehr?',o:['Die Ware gehört jetzt einem anderen oder ist verarbeitet.',['Er hat die Rechnung zu spät geschrieben.','EVART'],['Der Händler hat alle Rechnungen bezahlt.','EVART']]},
+  e_forderung:{ok:s=>s.ev==='verl'&&s.w==='verkauft'&&s.z==='nein',w:'Welche Sicherheit hat der Lieferer jetzt?',o:['Die Forderung gegen den Endkunden',['Das Eigentum an der verkauften Ware','EVFORD'],['Den Besitz an der verkauften Ware','EVFORD']]},
+  e_erweitert:{ok:s=>s.ev==='erweitert'&&s.w==='lager'&&s.z==='ja'&&s.x==='ja',w:'Warum gehört die bezahlte Ware noch dem Lieferer?',o:['Weil noch eine andere Rechnung offen ist',['Weil die Ware noch nicht verkauft ist','EVART'],['Weil Firmen nie Eigentümer werden','EVART']]}}};
+
+// ---- Angebots-Labor
+const AA={menge:10,preis:4200,rabatt:5,skonto:2,bk:0,bkArt:'frei'},AB={preis:3900,rabatt:8,skonto:2,bk:9000,bkArt:'pauschal'};
+S.angebot={titel:'Angebots-Labor',start:()=>({m:10,f:90}),
+ rechne:s=>{const a=N.rechne({...AA,menge:s.m}),b=N.rechne({...AB,menge:s.m,bk:s.f*100});return {a,b,sieger:a.bp<b.bp?'A':a.bp>b.bp?'B':'='};},
+ bau:(box,s,neu)=>{ const r=S.angebot.rechne(s),mx=Math.max(r.a.stk,r.b.stk); const regler=(n,k,min,max,st,e)=>h('label.regler',{},h('span',{},n,h('b',{},' '+s[k]+' '+e)),h('input',{type:'range',min,max,step:st,value:s[k],'data-k':k,on:{input:ev=>neu({[k]:+ev.target.value},ev.target)}}));
+  const bal=(n,x,t)=>h('div.vgl',{kl:r.sieger===n?'sieg':''},h('b',{},'Angebot '+n),h('small',{},t),h('div.vb',{},h('i',{stil:{width:x.stk/mx*100+'%'}})),h('span',{},N.euro(x.stk)+' € je Stück'),r.sieger===n&&h('em',{},'✓ günstiger'));
+  box.append(regler('Bestellmenge','m',5,80,1,'Stück'),regler('Fracht von Angebot B (pauschal)','f',0,150,10,'€'),h('div',{'aria-live':'polite'},bal('A',r.a,'42,00 €, 5 % Rabatt, 2 % Skonto, frei Haus'),bal('B',r.b,`39,00 €, 8 % Rabatt, 2 % Skonto, ${s.f} € Fracht je Lieferung`))); },
+ ziele:{a_kippt:{ok:s=>s.f>=60&&S.angebot.rechne(s).sieger==='B',w:'Warum wird Angebot B bei großer Menge günstiger?',o:['Die pauschale Fracht verteilt sich auf mehr Stück.',['Die Fracht wird bei B je Stück berechnet.','BEZUG'],['Der Rabatt von B steigt mit jedem Stück.','RABATT']]}}};
+
+// ---- Scoring-Labor
+const KR=['Preis','Qualität','Lieferzeit'],PT={A:[9,5,4],B:[5,9,7],C:[6,6,9]};
+S.scoring={titel:'Scoring-Labor',start:()=>({g:[70,20,10]}),
+ rechne:s=>{const p={};for(const l in PT)p[l]=Math.round(PT[l].reduce((x,v,i)=>x+v*s.g[i],0))/100;const m=Math.max(...Object.values(p));return {p,sieger:Object.keys(p).filter(l=>p[l]===m).join(' und ')};},
+ bau:(box,s,neu)=>{ const r=S.scoring.rechne(s); const setz=(i,v)=>{ const g=s.g.slice(),rest=100-v,a=[0,1,2].filter(j=>j!==i),su=g[a[0]]+g[a[1]]; g[i]=v; g[a[0]]=su?Math.round(rest*g[a[0]]/su/5)*5:Math.round(rest/10)*5; g[a[1]]=rest-g[a[0]]; return g; };
+  box.append(...KR.map((k,i)=>h('label.regler',{},h('span',{},'Gewicht '+k,h('b',{},' '+s.g[i]+' %')),h('input',{type:'range',min:0,max:100,step:5,value:s.g[i],'data-k':'g'+i,on:{input:ev=>neu({g:setz(i,+ev.target.value)},ev.target)}}))),
+  h('p.klein',{},'Zusammen immer 100 %. Die Punkte in der Tabelle bleiben gleich.'),
+  h('div.tabrahmen',{},h('table',{},h('thead',{},h('tr',{},h('th',{},'Lieferer'),KR.map(k=>h('th',{},k)),h('th',{},'Summe'))),h('tbody',{'aria-live':'polite'},Object.keys(PT).map(l=>h('tr',{kl:r.sieger.includes(l)?'sieg':''},h('th',{},l),PT[l].map(v=>h('td',{},v)),h('td',{},h('b',{},r.p[l].toFixed(2).replace('.',',')),r.sieger.includes(l)&&' ✓'))))))); },
+ ziele:{s_kippt:{ok:s=>!S.scoring.rechne(s).sieger.includes('A'),w:'Was hast du damit gezeigt?',o:['Das Ergebnis hängt davon ab, wie man gewichtet.',['Lieferer A hat plötzlich schlechtere Punkte.','SCORE'],['Der Preis darf nie das höchste Gewicht haben.','SUBJ']]}}};
+
+// Zeichnet eine Mikrowelt; hält den Fokus auf dem Regler
+S.zeige=(name,box,beiAenderung)=>{ const d=S[name]; let s=d.start(); const mal=fokus=>{ const k=fokus?.dataset?.k, a=document.activeElement, i=a&&box.contains(a)&&a.tagName==='BUTTON'?[...box.querySelectorAll('button')].indexOf(a):-1; leeren(box); d.bau(box,s,(neu,el)=>{s={...s,...neu};if(el&&el.type==='range'&&d.live){d.live();}mal(el);beiAenderung&&beiAenderung(s);}); if(k)box.querySelector(`[data-k="${k}"]`)?.focus(); else if(i>=0)box.querySelectorAll('button')[i]?.focus(); }; mal(); return {stand:()=>s}; };
+
+// ---- Entscheidungsbaum
+S.baum={gueltig:[
+ {q:'Ist eine Person geschäftsunfähig oder bewusstlos?',h:'Unter 7 Jahren, volltrunken, krankhaft gestört',ja:'nichtig'},
+ {q:'Ist die Erklärung nicht ernst gemeint?',h:'Scheingeschäft oder Scherz',ja:'nichtig'},
+ {q:'Fehlt eine vorgeschriebene Form, oder ist der Inhalt verboten oder sittenwidrig?',h:'Notar oder Unterschrift fehlt, Verbot, Wucher',ja:'nichtig'},
+ {q:'Gab es einen Irrtum, eine Täuschung oder eine Drohung?',h:'Vertippt, falsch verstanden, belogen, bedroht. Motivirrtum zählt nicht.',ja:'anfechtbar',nein:'wirksam'}]};
+})();
+
+// Zeichnet eine Aufgabe und liefert das Ergebnis: {erg:'ok'|'halb'|'nein', tag, fb, text, ms}
+(function(){
+const {h,md,leeren}=LP.ui,N=LP.kern,S=LP.sims; const A=LP.auf={};
+const txt=x=>Array.isArray(x)?x[0]:x, grund=x=>Array.isArray(x)?{tag:x[1]||'',fb:x[2]||''}:{};
+A.vorlese = it => { const o=(it.o||it.g||it.b||it.seg||[]).map(txt); return [it.f,it.t==='duell'?'Azubi Tim sagt: '+it.tim+' Hat er recht?':it.q,it.t==='wahl'||it.t==='multi'?'Antworten: '+o.join('. ')+'.':''].filter(Boolean).join(' '); };
+const knopf=(t,f,kl)=>h('button.haupt',{type:'button',kl,klick:f},t);
+const auswahl=(opts,f,name)=>{ const b=h('div.opts',{role:'group','aria-label':name||'Antworten'}); opts.forEach(o=>b.append(h('button.opt',{type:'button',klick:e=>f(o,e.currentTarget,b)},md(txt(o))))); return b; };
+const sperre=b=>b.querySelectorAll('button,input,textarea,select').forEach(x=>x.disabled=true);
+const markiere=(b,el,ok,richtig)=>{ el.classList.add(ok?'r':'f'); el.append(h('span.zeichen',{},ok?' ✓':' ✗')); if(!ok)[...b.children].forEach(x=>{if(x.dataset.r||x.textContent===richtig){x.classList.add('r');x.append(h('span.zeichen',{},' ✓'));}}); };
+
+/* o: {einfach:bool (Auswählen statt Schreiben), seed, still:bool (keine Rückmeldung, Prüfungsmodus), ki:fn} */
+A.zeige = (it,box,o={}) => new Promise(fertig=>{
+ const t0=Date.now(); let zu=false; const ende=(erg,x={})=>{ if(zu)return; zu=true; const ms=Date.now()-t0; const lang=((it.f||'')+(it.q||'')+(it.tim||'')).length; fertig({erg,ms,schnell:!o.klasse&&ms<Math.min(3500,900+lang*9)&&it.t!=='kalk',...x}); };
+ const r=o.seed?N.rng(o.seed):Math.random; const mix=a=>N.misch(a,r); const bau=(...k)=>LP.ui.an(box,k);
+ leeren(box); if(it.f)bau(h('p.fall',{},md(it.f))); if(it.t!=='duell')bau(h('h2.frage',{tabindex:'-1'},it.q));
+
+ const T={
+ wahl(){ const b=auswahl(mix(it.o),(x,el)=>{ const ok=x===it.o[0]; sperre(b); if(!o.still)markiere(b,el,ok,it.o[0]); else el.classList.add('an'); ende(ok?'ok':'nein',{...grund(x),antwort:txt(x)}); }); bau(b); },
+ multi(){ const an=new Set(); const b=h('div.opts',{role:'group'}); mix(it.o).forEach(x=>{const e=h('button.opt.haken',{type:'button','aria-pressed':'false',klick:()=>{an.has(x)?an.delete(x):an.add(x);e.setAttribute('aria-pressed',an.has(x));k.disabled=an.size!==it.r;}},md(txt(x)));e._x=x;b.append(e);});
+  const k=knopf('Prüfen',()=>{ sperre(b);k.remove(); const falsch=[...an].filter(Array.isArray); if(!o.still)[...b.children].forEach(e=>{const ri=!Array.isArray(e._x);if(an.has(e._x)||ri){e.classList.add(ri?'r':'f');e.append(h('span.zeichen',{},ri?(an.has(e._x)?' ✓':' ✓ fehlte'):' ✗'));}});
+   ende(!falsch.length?'ok':falsch.length===1&&it.r>=3?'halb':'nein',falsch.length?grund(falsch[0]):{}); }); k.disabled=true; bau(h('p.klein',{},`Wähle genau ${it.r}.`),b,k); },
+ korb(){ const w=new Map(); const liste=h('div.korb'); const xs=mix(it.x); xs.forEach(x=>{ const z=h('div.kz',{},h('p',{},md(x[0]))),s=h('div.segm',{role:'group','aria-label':x[0]}); it.b.forEach((n,i)=>s.append(h('button',{type:'button','aria-pressed':'false',klick:e=>{w.set(x,i);[...s.children].forEach((c,j)=>c.setAttribute('aria-pressed',j===i));k.disabled=w.size<xs.length;}},n))); z.append(s); z._x=x; liste.append(z); });
+  const k=knopf('Prüfen',()=>{ sperre(liste);k.remove(); const f=xs.filter(x=>w.get(x)!==x[1]); if(!o.still)[...liste.children].forEach(z=>{const ok=w.get(z._x)===z._x[1];z.classList.add(ok?'r':'f');z.append(h('small',{},ok?'✓ richtig':'✗ richtig ist: '+it.b[z._x[1]]));}); ende(!f.length?'ok':f.length===1&&xs.length>=4?'halb':'nein',{tag:f.length>1?it.tag||N.hauptTag(it.k):''}); }); k.disabled=true; bau(liste,k); },
+ paare(){ const re=mix(it.p.map(p=>p[1])),w={}; const liste=h('div.korb'); const L=mix(it.p); L.forEach(p=>{ const s=h('select',{'aria-label':p[0],on:{change:e=>{w[p[0]]=e.target.value;k.disabled=Object.values(w).filter(Boolean).length<L.length;}}},h('option',{value:''},'bitte wählen'),re.map(x=>h('option',{value:x},x))); const z=h('div.kz',{},h('p',{},h('b',{},p[0])),s); z._p=p; liste.append(z); });
+  const k=knopf('Prüfen',()=>{ sperre(liste);k.remove(); const f=L.filter(p=>w[p[0]]!==p[1]); if(!o.still)[...liste.children].forEach(z=>{const ok=w[z._p[0]]===z._p[1];z.classList.add(ok?'r':'f');z.append(h('small',{},ok?'✓ richtig':'✗ richtig ist: '+z._p[1]));}); ende(f.length?'nein':'ok',{tag:f.length?it.tag||N.hauptTag(it.k):''}); }); k.disabled=true; bau(liste,k); },
+ reihe(){ let a=mix(it.r); for(let v=0;v<9&&a.join()===it.r.join();v++)a=mix(it.r); const gew=[]; const oben=h('ol.folge'),unten=h('div.opts'); const mal=()=>{ leeren(oben);leeren(unten); gew.forEach((x,i)=>oben.append(h('li',{},h('button',{type:'button',title:'Zurücklegen',klick:()=>{gew.splice(i,1);mal();}},x)))); a.filter(x=>!gew.includes(x)).forEach(x=>unten.append(h('button.opt',{type:'button',klick:()=>{gew.push(x);mal();}},x))); k.disabled=gew.length<a.length; };
+  const k=knopf('Prüfen',()=>{ sperre(oben);k.remove(); const fa=gew.filter((x,i)=>x!==it.r[i]).length; if(!o.still)[...oben.children].forEach((e,i)=>e.classList.add(gew[i]===it.r[i]?'r':'f')); if(fa&&!o.still)bau(h('p.klein',{},'Richtig ist: '+it.r.join(' → '))); ende(!fa?'ok':fa===2&&a.length>=5?'halb':'nein',{tag:fa?it.tag||N.hauptTag(it.k):''}); }); bau(h('p.klein',{},'Tippe die Schritte in der richtigen Reihenfolge an. Noch einmal tippen legt sie zurück.'),oben,unten,k); mal(); },
+ luecke(){ const teile=it.lt.split(/(\{[^}]+\})/),soll=teile.filter(x=>x[0]==='{').map(x=>x.slice(1,-1)),ist=soll.map(()=>null); let akt=0; const worte=mix([...soll,...(it.abl||[])]); const p=h('p.lt'),b=h('div.worte'); const mal=()=>{ leeren(p);leeren(b); let i=0; teile.forEach(x=>{ if(x[0]!=='{'){p.append(x);return;} const j=i++; p.append(h('button.lk',{type:'button','aria-label':'Lücke '+(j+1),kl:j===akt?'akt':'',klick:()=>{ist[j]=null;akt=j;mal();}},ist[j]||'____')); }); worte.filter(w=>!ist.includes(w)).forEach(w=>b.append(h('button.opt',{type:'button',klick:()=>{ if(akt<0||akt>=ist.length||ist[akt])akt=ist.indexOf(null); if(akt<0)return; ist[akt]=w; akt=ist.indexOf(null); mal(); }},w))); k.disabled=ist.includes(null); };
+  const k=knopf('Prüfen',()=>{ sperre(p);leeren(b);k.remove(); const f=ist.filter((w,i)=>w!==soll[i]).length; if(!o.still){[...p.querySelectorAll('.lk')].forEach((e,i)=>e.classList.add(ist[i]===soll[i]?'r':'f'));if(f)bau(h('p.klein',{},'Richtig: '+soll.join(', ')));} ende(f?'nein':'ok',{tag:f?it.tag||N.hauptTag(it.k):''}); }); bau(p,b,k); mal(); },
+ duell(){ bau(h('div.tim',{},h('span.kopf',{'aria-hidden':'true'},'🧑‍🔧'),h('div',{},h('small',{},'Azubi Tim behauptet:'),h('p.blase',{tabindex:'-1'},'„'+it.tim+'“')))); const u=h('div.zwei'); bau(h('h2.frage',{tabindex:'-1'},'Hat Tim recht?'),u);
+  const urteil=v=>{ const ok1=v===it.st; sperre(u); [...u.children][v?0:1].classList.add(o.still?'an':ok1?'r':'f'); if(!ok1&&!o.still){ bau(h('p.klein',{},it.st?'Tim hat hier recht. Welcher Grund stimmt?':'Tim liegt hier falsch. Welcher Grund stimmt?')); } else bau(h('p.klein',{},'Und warum? Wähle den passenden Grund.'));
+   const b=auswahl(mix(it.g),(x,el)=>{ const ok=x===it.g[0]; sperre(b); if(!o.still)markiere(b,el,ok,it.g[0]); else el.classList.add('an'); const g=ok?{}:grund(x); ende(ok1&&ok?'ok':'nein',{tag:g.tag||N.hauptTag(it.k),fb:g.fb||'',antwort:(v?'stimmt: ':'stimmt nicht: ')+txt(x)}); }); bau(b); };
+  u.append(h('button.opt',{type:'button',klick:()=>urteil(true)},'👍 Ja, stimmt'),h('button.opt',{type:'button',klick:()=>urteil(false)},'👎 Nein, stimmt nicht')); },
+ fehler(){ const b=h('div.opts'); it.seg.forEach((s,i)=>b.append(h('button.opt.satz',{type:'button',klick:e=>{ const ok=i===it.x; sperre(b); if(o.still)e.currentTarget.classList.add('an'); else{ e.currentTarget.classList.add(ok?'r':'f'); if(!ok)b.children[it.x].classList.add('r'); } ende(ok?'ok':'nein',{tag:ok?'':it.tag,antwort:s}); }},h('span.nr',{},i+1),s))); bau(b); },
+ zahl(){ const i=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Ergebnis in '+it.einheit}); const m=h('p.klein',{role:'status'}); const los=()=>{ const p=N.pruefZahl(it,i.value); if(p.leer){m.textContent='Gib bitte eine Zahl ein, zum Beispiel 12,50.';return;} i.disabled=true;k.remove(); if(!o.still)i.classList.add(p.ok?'r':'f'); ende(p.ok?'ok':'nein',{tag:p.tag,fb:p.fb,antwort:i.value}); }; const k=knopf('Prüfen',los); i.addEventListener('keydown',e=>e.key==='Enter'&&los()); bau(h('div.zahl',{},i,h('span',{},it.einheit)),m,k); },
+ kalk(){ const a=N.kalkAufgabe(it.gen,o.seed||Math.floor(Math.random()*1e9)),z=N.kalkZeilen[it.gen],F=[]; a.ang.forEach((x,n)=>{ const t=h('div.kalk',{},a.ang.length>1&&h('h3',{},'Angebot '+x.name),h('ul',{},N.kalkText(x).map(l=>h('li',{},l)))),f={}; const s=N.rechne(x); if(!z.includes('lep'))t.append(h('div.kr',{},h('span',{},'Listeneinkaufspreis'),h('b',{},N.euro(s.lep)+' €'))); z.forEach(k=>{ f[k]=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':N.ZEILE[k]+(x.name?' Angebot '+x.name:'')}); t.append(h('label.kr',{},h('span',{},N.ZEILE[k],it.gen==='leicht'&&({lep:h('small',{},'Menge × Preis'),rab:h('small',{},'vom Listeneinkaufspreis'),sko:h('small',{},'vom Zieleinkaufspreis')})[k]),h('span.ef',{},f[k],' €'))); }); F.push([x,f,t]); bau(t); });
+  let best=null; const wahlB=a.ang.length>1&&h('div.zwei',{role:'group','aria-label':'Günstigeres Angebot'},a.ang.map((x,i)=>h('button.opt',{type:'button','aria-pressed':'false',klick:e=>{best=i;[...wahlB.children].forEach((c,j)=>c.setAttribute('aria-pressed',j===i));}},'Angebot '+x.name+' ist günstiger'))); const m=h('p.klein',{role:'status'}); let versuch=0;
+  const k=knopf('Prüfen',()=>{ const erg=F.map(([x,f])=>N.kalkPruef(x,Object.fromEntries(Object.entries(f).map(([k,i])=>[k,i.value])))); if(erg.some(e=>e.leer)||(wahlB&&best===null)){m.textContent=wahlB&&best===null&&!erg.some(e=>e.leer)?'Entscheide noch, welches Angebot günstiger ist.':'Fülle bitte alle Felder aus. Kommazahlen mit Komma, zum Beispiel 882,00.';return;}
+   const ok=erg.every(e=>e.ok)&&(!wahlB||best===a.besser); const er=erg.map(e=>e.erster).find(Boolean); versuch++;
+   if(!ok&&versuch===1&&!o.still&&er){ F.forEach(([,f],n)=>erg[n].zeilen.forEach(q=>{f[q.k].classList.remove('r','f','ff');f[q.k].classList.add(q.ok?'r':q.folge?'ff':'f');})); m.textContent='Prüfe die rot markierte Zeile „'+N.ZEILE[er.k].replace(/^[−=+] /,'')+'“. Tipp: '+er.fb+' Du hast noch einen Versuch.'; T._1=er; return; }
+   box.querySelectorAll('input,button').forEach(x=>x.disabled=true); k.remove(); m.textContent=''; if(!o.still)F.forEach(([,f,t],n)=>{erg[n].zeilen.forEach(q=>{f[q.k].classList.remove('r','f','ff');f[q.k].classList.add(q.ok?'r':q.folge?'ff':'f');if(!q.ok)f[q.k].closest('label').append(h('small.loes',{},(q.folge?'Folgefehler, richtig weitergerechnet. ':'')+'Richtig: '+N.euro(q.soll)+' €'));});});
+   if(!o.still&&wahlB){wahlB.children[best].classList.add(best===a.besser?'r':'f');bau(h('p.klein',{},`Bezugspreis A: ${N.euro(erg[0].s.bp)} €, B: ${N.euro(erg[1].s.bp)} €. Angebot ${a.ang[a.besser].name} ist günstiger.`));}
+   const e1=T._1||er; ende(ok?(versuch===1?'ok':'halb'):'nein',{tag:ok&&versuch===1?'':e1?.tag||'RECHNEN',fb:ok&&versuch>1?'Im zweiten Versuch richtig. Rechne gleich noch eine Aufgabe, dann sitzt es.':er?.fb||(wahlB&&best!==a.besser?'Entscheidend ist der niedrigere Bezugspreis.':'')}); }); if(wahlB)bau(wahlB); bau(h('p.klein',{},'Runde jeden Schritt auf zwei Nachkommastellen.'),m,k); },
+ sim(){ const d=S[it.sim],z=d.ziele[it.ziel],b=h('div.sim'); bau(b); const s=S.zeige(it.sim,b,()=>{m.textContent='';}); const m=h('p.klein',{role:'status'}); let v=0; const k=knopf('Ziel prüfen',()=>{ if(!z.ok(s.stand())){ v++; m.textContent=v<3?'Noch nicht. Ändere einen Schalter und beobachte, was passiert.':'Noch nicht. Lies die Aufgabe noch einmal und ändere immer nur einen Schalter.'; return; } sperre(b);k.remove(); m.textContent='✓ Ziel erreicht. '+z.w; const w=auswahl(mix(z.o),(x,el)=>{ const ok=x===z.o[0]; sperre(w); if(!o.still)markiere(w,el,ok,z.o[0]); ende(ok?(v>4?'halb':'ok'):'nein',{...grund(x),antwort:txt(x)}); }); bau(w); }); bau(m,k); m.before(b); },
+ baum(){ const n=S.baum[it.baum]; let i=0,falsch=0; const b=h('div.baum'); bau(b); const schritt=()=>{ const q=n[i],z=h('div.bs',{},h('p',{},h('b',{},(i+1)+'. '+q.q),h('small',{},q.h)),h('div.zwei',{},['ja','nein'].map(a=>h('button.opt',{type:'button',klick:e=>{ const ok=a===it.pfad[i]; const el=e.currentTarget; if(!ok){falsch++;el.classList.add('f');el.disabled=true;z.append(h('p.klein',{role:'status'},'Schau noch einmal in den Fall. Hier passt „'+it.pfad[i]+'“.'));} else el.classList.add('r'); sperre(z); if(!ok)[...z.querySelectorAll('.opt')].find(x=>x!==el).classList.add('r'); const w=it.pfad[i]; if(w==='ja'||i===n.length-1){ urteil(); } else {i++;schritt();} }},a==='ja'?'Ja':'Nein')))); b.append(z); };
+  const urteil=()=>{ const r=mix(['nichtig','anfechtbar','wirksam']); const w=auswahl(r,(x,el)=>{ const ok=x===it.erg; sperre(w); markiere(w,el,ok,it.erg); ende(ok&&!falsch?'ok':ok&&falsch===1?'halb':'nein',{tag:it.tag,antwort:x}); }); bau(h('p',{},h('b',{},'Also ist das Rechtsgeschäft …')),w); }; schritt(); },
+ text(){ let modus=o.einfach?'wahl':'text'; const f=h('div'); const mal=()=>{ leeren(f); if(modus==='wahl'){ f.append(h('p.klein',{},`Wähle die ${it.altr} Sätze, die in eine gute Antwort gehören.`)); const an=new Set(),b=h('div.opts'); mix(it.alt).forEach(x=>{const e=h('button.opt.haken',{type:'button','aria-pressed':'false',klick:()=>{an.has(x)?an.delete(x):an.add(x);e.setAttribute('aria-pressed',an.has(x));k.disabled=an.size!==it.altr;}},txt(x));e._x=x;b.append(e);}); const k=knopf('Prüfen',()=>{ sperre(f);k.remove(); const fa=[...an].filter(Array.isArray); if(!o.still)[...b.children].forEach(e=>{const ri=!Array.isArray(e._x);if(an.has(e._x)||ri)e.classList.add(ri?'r':'f');}); ende(fa.length?'nein':'ok',{...(fa.length?grund(fa[0]):{}),auswahl:true}); }); k.disabled=true; f.append(b,k,h('button.link',{type:'button',klick:()=>{modus='text';mal();}},'Lieber selbst schreiben')); return; }
+   const ta=h('textarea',{rows:5,maxlength:900,'aria-label':'Deine Antwort',placeholder:'Schreibe in ganzen Sätzen. Rechtschreibung wird nicht bewertet.'}); const m=h('div',{role:'status'}); let runde=0; const k=knopf('Prüfen',los); const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+   const sp=SR&&h('button.neben',{type:'button',klick:()=>{ if(!sp._ok){sp._ok=1;LP.ui.toast('Dein Browser wandelt Sprache oft bei Google oder Apple in Text um. Sag keine Namen. Tippe noch einmal, um zu starten.');return;} const s=new SR(); s.lang='de-DE'; s.onresult=e=>{ta.value=(ta.value+' '+e.results[0][0].transcript).trim();}; s.onend=()=>sp.classList.remove('an'); s.onerror=()=>LP.ui.toast('Das Mikrofon hat nicht funktioniert.'); sp.classList.add('an'); s.start(); }},'🎤 Sprechen');
+   async function los(){ const p=N.pruefText(it,ta.value); if(p.kurz){leeren(m).append(h('p.klein',{},'Schreibe bitte mindestens einen ganzen Satz mit Begründung.'));return;} if(o.still){sperre(f);ende(p.ok?'ok':p.halb?'halb':'nein',{text:ta.value,treffer:p.treffer,tag:it.tag});return;}
+    runde++; let tr=p.treffer,ki=null; if(o.ki){ k.disabled=true; leeren(m).append(h('p.klein',{},'Deine Antwort wird gelesen …')); try{ki=await o.ki(it,ta.value,runde);}catch(e){ki=null;} k.disabled=false; if(ki&&ki.kriterien)tr=ki.kriterien; }
+    const n=tr.filter(Boolean).length,ok=n===tr.length; leeren(m).append(h('ul.krit',{},it.krit.map((c,i)=>h('li',{kl:tr[i]?'r':'o'},(tr[i]?'✓ ':'○ ')+c.t))),ki?.rueckmeldung&&h('p.kibox',{},h('b',{},'KI-Rückmeldung: '),ki.rueckmeldung));
+    const abgabe=(erg,x)=>{sperre(f);k.remove();sp&&sp.remove();m.append(h('details.muster',{open:erg!=='ok'},h('summary',{},'Musterlösung'),h('p',{},it.muster)));ende(erg,{text:ta.value,treffer:tr,tag:erg==='ok'?'':it.tag,ki:!!ki,...x});};
+    if(ok)return abgabe('ok'); if(runde===1){ k.textContent='Verbesserte Antwort prüfen'; m.append(h('p',{},ki?.nachfrage||'Ergänze die Punkte mit ○. Dann prüfe noch einmal.')); return; }
+    k.disabled=true; m.append(h('details.muster',{open:true},h('summary',{},'Musterlösung'),h('p',{},it.muster)),h('p',{},'Vergleiche ehrlich: Stehen die Punkte mit ○ sinngemäß in deiner Antwort?'),h('div.zwei',{},h('button.opt',{type:'button',klick:e=>{e.currentTarget.parentNode.remove();sperre(f);ende(n>=tr.length/2?'ok':'halb',{text:ta.value,treffer:tr,selbst:1});}},'Ja, nur anders gesagt'),h('button.opt',{type:'button',klick:e=>{e.currentTarget.parentNode.remove();sperre(f);ende(n>=tr.length/2?'halb':'nein',{text:ta.value,treffer:tr,tag:it.tag});}},'Nein, das fehlt noch'))); }
+   f.append(ta,h('p.klein',{},'Schreibe keine echten Namen in deine Antwort.'),m,h('div.knopfreihe',{},k,sp),h('button.link',{type:'button',klick:()=>{modus='wahl';mal();}},'Lieber Sätze auswählen')); }; bau(f); mal(); }
+ };
+ T[it.t]();
+});
+})();
+
+// Verbindung zum Server. Erst auf dem Gerät speichern, dann abgleichen.
+(function(){
+const N=LP.kern, P='lp3.'; const A=LP.netz={};
+A.ruf = async (aktion,daten={},zeit=30000) => { if(!LP.API) throw {fehler:'Der Server ist noch nicht verbunden.',code:'netz'}; const c=new AbortController(),t=setTimeout(()=>c.abort(),zeit); let r;
+ try{ const a=await fetch(LP.API,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aktion,...daten}),signal:c.signal}); r=await a.json(); }
+ catch(e){ throw {fehler:'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.',code:'netz'}; } finally{clearTimeout(t);} if(!r.ok) throw r; return r; };
+// Eigenes Gerät: localStorage. Fremdes Gerät: nur bis das Fenster zugeht.
+const kurz=()=>{try{return sessionStorage.getItem(P+'kurz')==='1'}catch(e){return false}}; const lager=()=>kurz()?sessionStorage:localStorage; const mem={};
+A.lies=(k,s)=>{try{const v=lager().getItem(P+k);return v===null?s:JSON.parse(v);}catch(e){return k in mem?mem[k]:s;}};
+A.merke=(k,v)=>{mem[k]=v;try{lager().setItem(P+k,JSON.stringify(v));}catch(e){}};
+A.vergiss=()=>{ for(const l of ['localStorage','sessionStorage']) try{const s=window[l];Object.keys(s).filter(k=>k.startsWith(P)&&k!==P+'opt').forEach(k=>s.removeItem(k));}catch(e){} };
+A.modus=an=>{try{an?sessionStorage.setItem(P+'kurz','1'):sessionStorage.removeItem(P+'kurz');}catch(e){}};
+let laeuft=null,t=null,warte=0; A.status='ok';
+A.sync=()=>laeuft||(laeuft=(async()=>{ const d=LP.app.d; if(!d.token||d.probe) return;
+ try{ for(let v=0;v<3;v++){ const q=A.lies('q',[]).slice(0,120), b=q.length?q[0].t+'-'+q.length:'', neu=A.lies('neu',false), ts=d.st.ts, rev=d.rev;
+   const r=await A.ruf('sync',{token:d.token,rev,stand:neu?d.st:null,b,ev:q}); if(q.length)A.merke('q',A.lies('q',[]).slice(q.length));
+   const fremd=r.stand!==undefined; if(fremd){ if(r.stand)d.st=N.vereine(d.st,r.stand); } else if(neu&&d.st.ts===ts)A.merke('neu',false);
+   d.rev=r.rev; d.cfg=r.cfg; d.lk=r.lk; d.check=r.check; const e=N.eingriff(d.st,r.lk); if(e){A.merke('neu',true);LP.ui.toast('Deine Lehrkraft hat etwas in deiner Kann-Liste geändert.');}
+   A.merke('stand',d.st);A.merke('rev',d.rev);A.merke('cfg',d.cfg); A.status='ok';warte=0; LP.app.nachSync&&LP.app.nachSync(e||fremd);
+   if(!A.lies('neu',false)&&!A.lies('q',[]).length)break; } }
+ catch(x){ if(x.code==='login')LP.app.neuAnmelden(x.fehler); else {A.status='offline';warte=Math.min(8,(warte||.5)*2);} LP.app.nachSync&&LP.app.nachSync(0); } })().finally(()=>{laeuft=null;A.plane();}));
+A.plane=()=>{clearTimeout(t);t=setTimeout(()=>document.visibilityState==='visible'?A.sync():A.plane(),(45+Math.random()*20)*1000*Math.max(1,warte));};
+A.bald=()=>{clearTimeout(t);t=setTimeout(A.sync,1500+Math.random()*2500);};
+A.weg=()=>{ const d=LP.app.d; if(!d.token||d.probe||!A.lies('neu',false)||!LP.API)return; try{fetch(LP.API,{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aktion:'sync',token:d.token,rev:d.rev,stand:d.st,b:'',ev:[]})}).catch(()=>{});}catch(e){} };
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&LP.app&&LP.app.d.token)A.sync(); });
+})();
+
+// Schüleransicht
+(function(){
+const {h,md,leeren,$,toast,fenster,balken,datum}=LP.ui,N=LP.kern,Z=LP.netz,S=LP.sims; const app=LP.app={};
+const d=app.d={token:Z.lies('token',''),kennung:Z.lies('kennung',''),probe:Z.lies('probe',false),st:Object.assign(N.neu(),Z.lies('stand',null)||{}),rev:Z.lies('rev',-1),cfg:Z.lies('cfg',{ka:'2027-01-20',min:2,kap:{}}),lk:{},check:null};
+let opt=Object.assign({gross:0,dunkel:null,einfach:false,ton:true},(()=>{try{return JSON.parse(localStorage.getItem('lp3.opt'))||{}}catch(e){return {}}})());
+const optMerke=()=>{try{localStorage.setItem('lp3.opt',JSON.stringify(opt));}catch(e){} design();};
+const design=()=>{ const r=document.documentElement; r.dataset.gross=opt.gross; if(opt.dunkel===null)delete r.dataset.farbe; else r.dataset.farbe=opt.dunkel?'dunkel':'hell'; };
+const IK={offen:'○',arbeit:'…',wackelt:'⚠',fertig:'✓',sicher:'★'};
+const inh=()=>$('#inhalt'); let ort='start';
+const neu=(name,...k)=>{ ort=name; LP.ui.stumm(); const b=leeren(inh()); LP.ui.an(b,k); document.querySelectorAll('#dock button').forEach(x=>x.setAttribute('aria-current',x.dataset.o===name?'page':'false')); $('#dock').hidden=!(d.token||d.probe)||name==='aufgabe'; scrollTo(0,0); const f=b.querySelector('[tabindex="-1"]'); f&&f.focus({preventScroll:true}); };
+const speichern=e=>{ Z.merke('stand',d.st); if(d.probe)return; Z.merke('neu',true); if(e){const q=Z.lies('q',[]);q.push(e);Z.merke('q',q.slice(-600));} Z.bald(); };
+const haupt=(t,f,kl)=>h('button.haupt',{type:'button',kl,klick:f},t), neben=(t,f,kl)=>h('button.neben',{type:'button',kl,klick:f},t), link=(t,f)=>h('button.link',{type:'button',klick:f},t);
+const chip=x=>h('span.status',{kl:x.s},IK[x.s]+' '+N.STATUS[x.s]);
+const tageBis=()=>N.diff(N.tag(),d.cfg.ka||'2027-01-20');
+const kSatz=c=>'Ich kann '+LP.kann[c].t+'.';
+
+// ---------- Anmeldung
+app.anmeldung=(hinweis)=>{ let art='an'; const f=h('div.karte'); const mal=()=>{ leeren(f); const e={}; const feld=(n,l,a,hilf)=>h('label.feld',{},l,e[n]=h('input',{autocomplete:'off',autocapitalize:'characters',spellcheck:'false',...a}),hilf&&h('small',{},hilf)); const m=h('p.fehler',{role:'alert'},hinweis||'');
+  const kurz=h('input',{type:'checkbox'}); const los=h('button.haupt',{type:'submit'},art==='an'?'Anmelden':'Konto anlegen');
+  const form=h('form',{on:{submit:async ev=>{ ev.preventDefault(); if(art==='neu'&&e.pin.value!==e.pin2.value){m.textContent='Die beiden PINs sind verschieden.';return;} los.disabled=true; m.textContent='Einen Moment …';
+    try{ const k=e.kennung.value.trim().toUpperCase(); const r=await Z.ruf(art==='an'?'anmelden':'registrieren',{kennung:k,pin:e.pin.value,code:e.code?.value,kurz:kurz.checked}); if(d.probe||(d.kennung&&d.kennung!==r.kennung)||!d.kennung){Z.vergiss();d.st=N.neu();} Z.modus(kurz.checked); Object.assign(d,{token:r.token,kennung:r.kennung,probe:false,rev:-1}); Z.merke('token',r.token);Z.merke('kennung',r.kennung);Z.merke('stand',d.st); m.textContent='Dein Lernstand wird geladen …'; await Z.sync(); app.start(); if(art==='neu')app.erklaerung(); }
+    catch(x){ m.textContent=x.fehler||'Das hat nicht geklappt.'; los.disabled=false; } }}},
+   art==='neu'&&feld('code','Klassencode',{required:true,placeholder:'LF3-…'},'Den bekommst du von deiner Lehrkraft.'),
+   feld('kennung','Deine Kennung',{required:true,maxlength:4,placeholder:'zum Beispiel 07AB',autocomplete:'username'},art==='neu'?'Zwei Ziffern und zwei Buchstaben. Benutze die Kennung, die du von deiner Lehrkraft bekommen hast. Bitte keinen Namen.':''),
+   feld('pin',art==='neu'?'Denk dir eine PIN aus (6 Ziffern)':'PIN (6 Ziffern)',{required:true,type:'password',inputmode:'numeric',maxlength:6,pattern:'[0-9]{6}',autocomplete:art==='neu'?'new-password':'current-password'}),
+   art==='neu'&&feld('pin2','PIN wiederholen',{required:true,type:'password',inputmode:'numeric',maxlength:6,autocomplete:'new-password'}),
+   h('label.haken',{},kurz,' Das ist nicht mein eigenes Gerät'),m,los);
+  f.append(h('div.segm.breit',{},[['an','Anmelden'],['neu','Neu hier']].map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===art),klick:()=>{art=v;hinweis='';mal();}},t))),form); if(art==='an')f.append(h('p.klein',{},'PIN vergessen? Deine Lehrkraft kann dir eine neue geben.')); };
+ mal(); neu('anmeldung',h('div.held',{},h('p.ober',{},'Automobilkaufleute · Lernfeld 3'),h('h1',{tabindex:'-1'},'Lernpfad LF 3'),h('p',{},'Dein Weg zur Klassenarbeit: Du übst genau das, was du noch nicht kannst.')),f,h('p.mitte',{},link('Erst einmal ohne Anmeldung ausprobieren',()=>{Object.assign(d,{probe:true,token:'',kennung:'Probe',st:N.neu()});Z.merke('probe',true);app.start();})),h('p.mitte.klein',{},link('Welche Daten werden gespeichert?',app.daten))); };
+app.neuAnmelden=t=>{ d.token=''; Z.merke('token',''); app.anmeldung(t||'Bitte melde dich neu an.'); };
+app.erklaerung=()=>fenster('So funktioniert dein Lernpfad',[h('ol.schritte',{},['**Warm-up:** A1 bis A13 kurz wiederholen.','**Stationen:** Für jeden Kann-Satz gibt es eine Erklärung und Aufgaben. Drei richtige in Folge, dann ist er erarbeitet.','**Fehler sind okay:** Du bekommst eine Erklärung und sofort eine ähnliche Aufgabe.','**Am nächsten Tag** fragt die Seite nach, ob es noch sitzt. Erst dann ist der Kann-Satz gesichert.'].map(t=>h('li',{},md(t))))],[['Los geht’s',1,'haupt']]);
+
+// ---------- Start
+app.start=()=>{ const p=N.plan(d.st,d.cfg),z=N.zaehle(d.st),t=tageBis(),ziel=d.cfg.min||2,neuTag=!d.st.n; const warmOffen=LP.kapitel[0].k.filter(c=>!N.fertig(N.von(d.st,c)));
+ const next=p.muss[0]||p.stationen[0]; let titel,text,knopf;
+ if(p.muss.length){titel='Heute dran: '+p.muss.length+(p.muss.length===1?' Wiederholung':' Wiederholungen');text='Erst festigen, dann weiter. Danach öffnen sich die neuen Stationen.';knopf='Wiederholung starten';}
+ else if(warmOffen.length&&p.stationen[0]&&N.WARM.has(p.stationen[0])){titel=neuTag?'Starte mit dem Warm-up':'Warm-up fortsetzen';text='Eine Aufgabe je Kann-Satz. Was sitzt, ist sofort erledigt.';knopf=neuTag?'Warm-up starten':'Weiter';}
+ else if(next){titel='Nächste Station: '+next;text=kSatz(next);knopf='Station starten';}
+ else {titel='Für heute ist alles geschafft';text=N.codes.every(c=>N.fertig(N.von(d.st,c)))?'Alle Kann-Sätze sind erarbeitet. Nutze das Prüfungstraining.':'Komm morgen wieder. Dann sind Wiederholungen dran oder neue Kapitel offen.';}
+ neu('start',h('div.held',{},h('p.ober',{},(d.probe?'Probemodus, nichts wird gespeichert':'Kennung '+d.kennung)),h('h1',{tabindex:'-1'},t>1?`Noch ${t} Tage bis zur Klassenarbeit`:t===1?'Morgen ist die Klassenarbeit':t===0?'Heute ist die Klassenarbeit':'Weiter im Lernfeld 3'),balken(N.prozent(d.st),'Gesamtfortschritt'),h('p',{},`${z.fertig+z.sicher} von ${N.codes.length} Kann-Sätzen erarbeitet, davon ${z.sicher} gesichert`)),
+ h('div',{id:'ckb'}),
+ h('section.karte.heute',{},h('h2',{},titel),h('p',{},text),h('p.klein',{},`Tagesziel: ${Math.min(p.heute,ziel)} von ${ziel} Kann-Sätzen neu erarbeitet`+(p.heute>=ziel?' ✓':'')),knopf&&haupt(knopf,weiter),!knopf&&N.kapOffen(d.st,7,d.cfg)&&haupt('Prüfungstraining',pruefStart)),
+ h('h2',{},'Deine Kapitel'),h('div.kaps',{},LP.kapitel.map((k,i)=>{ const o=N.kapOffen(d.st,i,d.cfg),f=k.k.filter(c=>N.fertig(N.von(d.st,c))).length; const zu=d.cfg.kap?.[i]; return h('button.kap',{type:'button',kl:o?(k.k.length&&f===k.k.length?'ganz':''):'zu',klick:()=>o?(i===7?pruefStart():kapitel(i)):toast(zu==='zu'?'Dieses Kapitel hat deine Lehrkraft noch geschlossen.':'Schließe zuerst das Kapitel davor ab.'+(/^\d/.test(zu||'')?' Spätestens am '+datum(zu)+' öffnet es sich.':''))},h('span.ki',{'aria-hidden':'true'},o?k.i:'🔒'),h('span.kt',{},h('b',{},k.n),h('small',{},k.u),k.k.length>0&&balken(100*f/k.k.length,k.n)),k.k.length>0&&h('span.kz2',{},f+'/'+k.k.length)); })),
+ h('p.mitte',{},link('So funktioniert der Lernpfad',app.erklaerung))); checkBanner(); };
+const checkBanner=()=>{ const b=$('#ckb'); if(!b)return; leeren(b); const c=d.check; if(c&&c.bis>Date.now()&&!Z.lies('ck',[]).includes(c.id))b.append(h('section.karte.check',{},h('h2',{},'📣 Klassen-Check läuft'),h('p',{},`${c.items.length} kurze Fragen. Alle bekommen dieselben.`),haupt('Mitmachen',()=>klassenCheck(c)))); };
+app.nachSync=e=>{ const s=$('#netz'); if(s){s.hidden=d.probe||Z.status==='ok';} if(ort==='start'){ e?app.start():checkBanner(); } };
+setInterval(()=>{ if((ort==='start')&&d.token&&!d.probe&&document.visibilityState==='visible'&&LP.API)Z.ruf('puls',{token:d.token}).then(r=>{d.cfg=r.cfg;d.check=r.check;Z.merke('cfg',r.cfg);checkBanner();}).catch(()=>{}); },25000);
+
+const kapitel=i=>{ const k=LP.kapitel[i],muss=N.plan(d.st,d.cfg).muss.length; neu('kapitel',link('‹ Zurück',app.start),h('h1',{tabindex:'-1'},k.i+' '+k.n),h('p',{},k.u),muss>0&&h('p.hinweis',{},'Heute sind erst noch Wiederholungen dran. Neue Stationen öffnen sich danach.'),h('div.liste',{},k.k.map(zeileK)),k.w&&S[k.w==='baum'?'baum':k.w]&&k.w!=='baum'&&neben('Werkzeug öffnen: '+S[k.w].titel,()=>werkzeug(k.w))); };
+const zeileK=c=>{ const x=N.von(d.st,c); return h('button.kzeile',{type:'button',klick:()=>detail(c)},h('span.code',{},c),h('span.kt',{},LP.kann[c].t,h('small',{},chip(x),x.hk?' von der Lehrkraft abgehakt':'',x.tg.length?' · zuletzt '+datum(x.tg[x.tg.length-1]):''))); };
+
+// ---------- Mein Stand
+app.stand=()=>{ const z=N.zaehle(d.st),offen=N.codes.length-z.fertig-z.sicher,t=Math.max(1,tageBis()); const ps=d.st.ps||[]; const tag={}; N.codes.forEach(c=>{const x=N.von(d.st,c);if(!N.fertig(x))for(const g in x.tags)tag[g]=(tag[g]||0)+x.tags[g];}); const top=Object.keys(tag).sort((a,b)=>tag[b]-tag[a]).slice(0,3);
+ neu('stand',h('h1',{tabindex:'-1'},'Mein Stand'),h('div.kacheln',{},[['sicher','gesichert'],['fertig','erarbeitet'],['arbeit','in Arbeit'],['wackelt','wackelt'],['offen','noch offen']].map(([s,n])=>h('div.kachel',{kl:s},h('b',{},z[s]),h('span',{},IK[s]+' '+n)))),
+ h('section.karte',{},h('h2',{},'Bis zur Klassenarbeit'),h('p',{},offen?`Noch ${offen} Kann-Sätze in ${t} Tagen. Das sind etwa ${Math.max(1,Math.ceil(offen/Math.max(1,t-2)))} pro Tag, wenn du zwei Tage zum Wiederholen frei lässt.`:'Alles erarbeitet. Bleib mit den Wiederholungen dran.'),h('p.klein',{},`Du hast an ${d.st.tage.length} ${d.st.tage.length===1?'Tag':'Tagen'} geübt und ${d.st.n} Aufgaben bearbeitet.`),ps.length>0&&h('p',{},'Prüfungstraining: '+ps.slice(-4).map(p=>Math.round(100*p.r/p.n)+' %').join(', '))),
+ top.length>0&&h('section.karte',{},h('h2',{},'Das übst du gerade'),h('ul.tipps',{},top.map(g=>h('li',{},h('b',{},LP.tags[g].n),h('span',{},LP.tags[g].h))))),
+ h('h2',{},'Meine Kann-Liste'),h('p.klein',{},'○ noch offen · … in Arbeit · ⚠ wackelt · ✓ erarbeitet · ★ gesichert (auch an einem späteren Tag gekonnt)'),LP.kapitel.slice(0,7).map(k=>h('details.karte.kl',{open:k!==LP.kapitel[0]},h('summary',{},k.i+' '+k.n+' ',h('small',{},k.k.filter(c=>N.fertig(N.von(d.st,c))).length+'/'+k.k.length)),h('div.liste',{},k.k.map(zeileK)))),neben('Drucken oder als PDF sichern',()=>{document.querySelectorAll('details').forEach(x=>x.open=true);print();})); };
+const detail=c=>{ const x=N.von(d.st,c),i=LP.kapVon(c),o=N.kapOffen(d.st,i,d.cfg),sperr=x.s==='offen'&&N.plan(d.st,d.cfg).muss.length>0,g=Object.keys(x.tags).sort((a,b)=>x.tags[b]-x.tags[a]);
+ neu('detail',link('‹ Zurück',()=>kapitel(i)),h('p.ober',{},'Kann-Satz '+c),h('h1',{tabindex:'-1',kl:'kleiner'},kSatz(c)),h('p',{},chip(x)),
+ h('section.karte',{},h('h2',{},'Was du hier gemacht hast'),x.n?[h('p',{},`${x.n} Aufgaben, davon ${x.r} richtig. Geübt am: `+x.tg.map(datum).join(', ')+'.'),h('p.nachweis',{},!N.WARM.has(c)&&[h('span',{kl:x.s2?'ja':''},(x.s2?'✓':'○')+' an einem Fall angewendet'),h('span',{kl:x.bg?'ja':''},(x.bg?'✓':'○')+' begründet'),h('span',{kl:x.pf?'ja':''},(x.pf?'✓':'○')+' Profi-Aufgabe')]),x.wd&&N.fertig(x)&&h('p.klein',{},'Nächste Wiederholung: '+datum(x.wd)),g.length>0&&h('p',{},'Achte auf: '+g.slice(0,3).map(t=>LP.tags[t].n).join('; '))]:h('p',{},'Noch nichts. Hier ist alles offen.')),
+ !o&&h('p.hinweis',{},'Das Kapitel ist noch nicht offen. Die Erklärung kannst du schon lesen.'),h('div.knopfreihe',{},o&&haupt(sperr?'Erst Wiederholungen erledigen':x.n?'Weiter üben':'Station starten',()=>sperr?weiter():station(c)),neben('Erklärung lesen',async()=>{await karte(c);detail(c);}),o&&x.n>0&&N.itemsVon(c).some(i=>i.s===3)&&neben('Profi-Aufgabe',()=>station(c,{profi:true})))); };
+
+// ---------- Erklärkarte
+const karte=(c,anders)=>new Promise(ok=>{ const k=LP.kann[c]; const text=[k.kurz,...(anders?[k.anders]:k.punkte||[]),!anders&&k.bsp,'Merke: '+k.merke].filter(Boolean).join(' '); neu('aufgabe',kopf(c),h('section.karte.erkl',{},h('p.ober',{},anders?'Noch einmal anders erklärt':'Erklärung zu '+c),h('h2',{tabindex:'-1'},anders&&k.anders?'Stell es dir so vor':k.kurz),anders&&k.anders?h('p.gross',{},md(k.anders)):[k.punkte&&h('ul',{},k.punkte.map(p=>h('li',{},md(p)))),k.bsp&&h('div.bsp',{},h('b',{},'Beispiel'),h('p',{},md(k.bsp)))],h('p.merke',{},'💡 ',k.merke),neben('🔊 Vorlesen',()=>LP.ui.lies(text))),haupt('Verstanden, weiter',ok)); });
+const kopf=(c,extra)=>h('div.akopf',{},h('button.zu',{type:'button','aria-label':'Beenden',klick:app.start},'✕'),c&&h('div.kmini',{},h('b',{},c),' ',LP.kann[c].t),extra);
+const punkte=(c)=>{ const x=N.von(d.st,c),n=N.noetig(x,c); return h('div.serie',{'aria-label':`${Math.min(x.se,n)} von ${n} richtig in Folge`},Array.from({length:n},(_,i)=>h('i',{kl:i<x.se?'an':''})),!N.WARM.has(c)&&x.s!=='wackelt'&&[h('span',{kl:x.s2?'ja':''},(x.s2?'✓':'○')+' Anwenden'),h('span',{kl:x.bg?'ja':''},(x.bg?'✓':'○')+' Begründen')]); };
+
+// Eine Aufgabe stellen, verbuchen und Rückmeldung zeigen. Liefert {b,erg,tag}
+const runde=async(it,o={})=>{ const c=it.k, feld=h('div.karte.aufg'); neu('aufgabe',kopf(c,o.zaehler&&h('span.zaehler',{},o.zaehler)),o.modus==='loop'&&punkte(c),h('div.werkz',{},h('span.stufe',{},['','Basis','Plus','Profi'][it.s]),h('button.link',{type:'button',klick:()=>LP.ui.lies(LP.auf.vorlese(it))},'🔊 Vorlesen')),feld);
+ const e=await LP.auf.zeige(it,feld,{einfach:opt.einfach,ki:d.cfg.ki&&d.token?(i,text,r)=>Z.ruf('ki',{token:d.token,i:i.id,text,runde:r}):null}); const vor=JSON.stringify(d.st); const res=N.buche(d.st,it,e.erg,{sicher:o.sicher,tag:e.tag,schnell:e.schnell,modus:o.modus});
+ const ev={t:Date.now(),i:it.id,r:e.erg==='ok'?1:e.erg==='halb'?2:0,m:o.modus,d:Math.round(e.ms/1000)}; if(o.sicher!==undefined)ev.c=o.sicher?1:0; if(e.erg!=='ok'&&(e.tag))ev.g=e.tag; if(e.schnell)ev.z=1; if(e.text)ev.x=e.text; if(e.selbst)ev.w=1; speichern(ev);
+ return new Promise(ok=>{ const x=res.x,art=e.erg==='nein'?N.fehlerArt(x,{tag:e.tag,sicher:o.sicher}):''; const b=h('div.rueck',{kl:e.erg,role:'status',tabindex:'-1'}); const raten=e.erg==='ok'&&!e.schnell&&!e.text&&it.t!=='kalk'&&it.t!=='sim';
+  LP.ui.an(b,[h('h3',{},e.schnell&&e.erg==='ok'?'Richtig, aber sehr schnell':e.erg==='ok'?'Richtig':e.erg==='halb'?'Fast':'Noch nicht richtig'),e.schnell&&e.erg==='ok'&&h('p',{},'Das zählt noch nicht. Lies die nächste Aufgabe in Ruhe.'),e.fb&&h('p',{},e.fb),it.e&&!(e.fb&&it.e===e.fb)&&h('p',{},it.e),
+   art==='konzept'&&LP.tags[e.tag]&&h('div.tagbox',{},h('b',{},'Hier steckt eine typische Verwechslung: '+LP.tags[e.tag].n),h('p',{},LP.tags[e.tag].h)),art==='fluechtig'&&h('p.klein',{},'Vermutlich ein Flüchtigkeitsfehler, sonst sitzt es bei dir.'),
+   e.erg==='halb'&&!e.schnell&&h('p.klein',{},'Das zählt weder als Fehler noch als geschafft. Gleich kommt eine neue Chance.'),
+   haupt(e.erg==='nein'&&o.modus==='loop'?'Ähnliche Aufgabe versuchen':'Weiter',()=>ok({res,erg:res.erg,tag:e.tag})),raten&&link('Ich habe geraten',()=>{ d.st=Object.assign(N.neu(),JSON.parse(vor)); const r2=N.buche(d.st,it,'halb',{modus:o.modus}); speichern({t:Date.now(),i:it.id,r:2,m:'geraten'}); toast('Danke für die Ehrlichkeit. Du bekommst noch eine Aufgabe dazu.'); ok({res:r2,erg:'halb'}); })]); feld.after(b); b.focus({preventScroll:true}); b.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }); };
+
+// ---------- Die Lernschleife für einen Kann-Satz
+let lauf=0;
+const station=async(c,o={})=>{ const ich=++lauf,noch=()=>ich===lauf&&ort==='aufgabe'; const warm=N.WARM.has(c); let x=N.von(d.st,c),sicher,erste=x.n===0;const frei=N.fertig(x);
+ if(o.profi){ const it=N.itemsVon(c).find(i=>i.s===3); await runde(it,{modus:'profi'}); if(noch())detail(c); return; }
+ if(erste&&!warm){ const w=await new Promise(ok=>{ neu('aufgabe',kopf(c),h('section.karte',{},h('p.ober',{},'Check-in'),h('h2',{tabindex:'-1'},kSatz(c)),h('p',{},'Schätz dich ein, bevor es losgeht. Sei ehrlich, das bestimmt deinen Weg.'),h('div.opts',{},[['ja','Das kann ich schon'],['unsicher','Ich bin unsicher'],['neu','Das ist neu für mich']].map(([v,t])=>h('button.opt',{type:'button',klick:()=>ok(v)},t))))); });
+  if(w==='neu')await karte(c); else sicher=w==='ja'; if(!noch())return; }
+ let tag='',vor=false;
+ for(let n=0;n<14;n++){ x=N.von(d.st,c); if(N.fertig(x)&&!(frei&&n<3))break; const check=x.n===0&&sicher!==undefined; const it=N.naechste(d.st,c,{tag,check}); const r=await runde(it,{modus:check?'check':'loop',sicher:check?sicher:undefined}); if(ich!==lauf)return; tag=r.erg==='nein'?r.tag:'';
+  if(r.res.art==='hilfe'){ neu('aufgabe',kopf(c),h('section.karte',{},h('h2',{tabindex:'-1'},'Zeit für Hilfe'),h('p',{},'Du hast dich angestrengt, aber dieser Kann-Satz will noch nicht. Das ist normal.'),h('ul',{},h('li',{},'Frag jemanden aus der Klasse, der ihn schon hat.'),h('li',{},'Deine Lehrkraft sieht in ihrer Übersicht, dass du hier Hilfe brauchst.'),h('li',{},'Morgen legt dir die Seite den Kann-Satz noch einmal vor.')),h('p.merke',{},'💡 ',LP.kann[c].merke)),haupt('Weiter mit etwas anderem',app.start)); return; }
+  if(N.fertig(r.res.x)&&r.res.art)return geschafft(c,r.res.art);
+  x=r.res.x; if(r.erg==='nein'&&!warm&&(x.fr===2)&&LP.kann[c].anders){await karte(c,true);if(ich!==lauf)return;} else if(r.erg==='nein'&&!vor&&(check||warm)){vor=true;await karte(c);if(ich!==lauf)return;} else if(check&&r.erg!=='ok'&&!vor){vor=true;await karte(c);if(ich!==lauf)return;} }
+ if(N.fertig(N.von(d.st,c)))geschafft(c,'geuebt'); else app.start(); };
+const geschafft=(c,art)=>{ if(N.WARM.has(c)&&art!=='geuebt')return weiter(); const p=N.plan(d.st,d.cfg),ziel=d.cfg.min||2,profi=N.itemsVon(c).some(i=>i.s===3)&&!N.von(d.st,c).pf&&art!=='geuebt'; neu('aufgabe',kopf(c),h('section.karte.geschafft',{},h('div.gross2',{'aria-hidden':'true'},art==='gesichert'?'★':'✓'),h('h2',{tabindex:'-1'},art==='gesichert'?'Gesichert':art==='repariert'?'Wieder fest':art==='geuebt'?'Gut geübt':'Kann-Satz erarbeitet'),h('p',{},kSatz(c)),h('p.merke',{},'💡 ',LP.kann[c].merke),h('p.klein',{},art==='erarbeitet'?'Morgen fragt die Seite noch einmal nach. Dann ist er gesichert.':'')),
+ p.heute===ziel&&art==='erarbeitet'&&h('p.hinweis',{},`🎉 Tagesziel geschafft: ${ziel} Kann-Sätze heute.`),h('div.knopfreihe',{},(p.muss.length||p.stationen.length)&&haupt('Weiter',weiter),profi&&neben('Profi-Aufgabe dazu',()=>station(c,{profi:true})),neben('Schluss für jetzt',app.start))); };
+// Immer das Wichtigste zuerst: wackelnde Kann-Sätze, fällige Wiederholungen, dann Neues
+const weiter=async()=>{ const p=N.plan(d.st,d.cfg); if(p.muss.length){ const c=p.muss[0],x=N.von(d.st,c); if(!N.fertig(x)){ if(x.hi&&x.wd<=N.tag()){x.hi=0;x.lo=0;x.wd='';} return station(c); } const ich=++lauf; const r=await runde(N.naechste(d.st,c,{wdh:true}),{modus:'wdh',zaehler:'Wiederholung, noch '+p.muss.length}); if(ich!==lauf)return; if(r.res.art==='wackelt'){await karte(c);if(ich!==lauf)return;return station(c);} return weiter(); }
+ if(p.stationen.length)return station(p.stationen[0]); app.start(); };
+
+// ---------- Prüfungstraining
+const pruefStart=()=>neu('aufgabe',kopf(),h('section.karte',{},h('h2',{tabindex:'-1'},'🎯 Prüfungstraining'),h('p',{},'12 gemischte Aufgaben, 25 Minuten, Rückmeldung erst am Ende. Schwächen kommen häufiger dran.'),h('p.klein',{},'Das sind Übungsaufgaben und nicht die Aufgaben der Klassenarbeit.'),haupt('Starten',()=>pruefLauf(N.pruefung(d.st)))));
+const pruefLauf=async items=>{ const ich=++lauf,ende=Date.now()+25*60000,erg=[],beginn=Date.now(); const uhr=h('span.zaehler'); const tick=setInterval(()=>{const s=Math.max(0,Math.round((ende-Date.now())/1000));uhr.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;if(ich!==lauf||ort!=='aufgabe')clearInterval(tick);},500);
+ for(let i=0;i<items.length&&Date.now()<ende;i++){ const f=h('div.karte.aufg'); neu('aufgabe',kopf(null,uhr),h('p.klein',{},`Aufgabe ${i+1} von ${items.length}`),balken(100*i/items.length),f); const e=await LP.auf.zeige(items[i],f,{still:true,einfach:opt.einfach}); if(ich!==lauf)return; erg.push([items[i],e]); await new Promise(ok=>{f.after(haupt(i<items.length-1?'Nächste Aufgabe':'Auswerten',ok));}); if(ich!==lauf||ort!=='aufgabe')return; }
+ clearInterval(tick); erg.forEach(([it,e])=>{N.buche(d.st,it,e.erg,{tag:e.tag,modus:'pruef'});speichern({t:Date.now(),i:it.id,r:e.erg==='ok'?1:e.erg==='halb'?2:0,m:'pruef',g:e.erg==='nein'?e.tag:'',x:e.text||''});}); const r=erg.filter(x=>x[1].erg==='ok').length; d.st.ps=[...(d.st.ps||[]),{ts:Date.now(),r,n:items.length,s:Math.round((Date.now()-beginn)/1000)}].slice(-10); d.st.ts=Date.now(); speichern(); auswertung('Prüfungstraining',erg,items.length); };
+const auswertung=(t,erg,n)=>{ const r=erg.filter(x=>x[1].erg==='ok').length; neu('aufgabe',kopf(),h('section.karte',{},h('h2',{tabindex:'-1'},`${t}: ${r} von ${n} richtig`),h('p',{},erg.some(x=>x[1].erg==='nein')?'Was noch nicht saß, steht jetzt als Wiederholung bereit.':'Stark. Bleib mit den Wiederholungen dran.')),erg.map(([it,e])=>h('details.karte.kl',{},h('summary',{},(e.erg==='ok'?'✓ ':e.erg==='halb'?'◐ ':'✗ ')+it.k+': '+(it.q||it.tim)),it.t==='duell'&&h('p',{},'„'+it.tim+'“ '+(it.st?'stimmt. ':'stimmt nicht. ')+it.g[0]),it.t==='wahl'&&h('p',{},h('b',{},'Richtig: '),it.o[0]),e.fb&&h('p',{},e.fb),h('p',{},it.e||it.muster))),haupt('Fertig',app.start)); };
+const klassenCheck=async c=>{ const ich=++lauf,erg=[]; for(let i=0;i<c.items.length;i++){ const it=N.item(c.items[i]); if(!it)continue; const f=h('div.karte.aufg'); neu('aufgabe',kopf(null,h('span.zaehler',{},`${i+1}/${c.items.length}`)),h('p.ober',{},'Klassen-Check'),f); const e=await LP.auf.zeige(it,f,{still:true,einfach:true,seed:c.seed+i,klasse:true}); if(ich!==lauf)return; erg.push([it,e]); N.buche(d.st,it,e.erg,{tag:e.tag,modus:'klasse'}); speichern({t:Date.now(),i:it.id,r:e.erg==='ok'?1:e.erg==='halb'?2:0,m:'klasse',g:e.erg==='nein'?e.tag:''}); const a={i:it.id,r:e.erg==='ok'?1:0,g:e.erg==='ok'?'':e.tag||'',x:e.antwort||'',d:Math.round(e.ms/1000)}; try{await Z.ruf('checkAntwort',{token:d.token,ck:c.id,a});}catch(x){ if(x.code==='check'){toast(x.fehler);break;} try{await Z.ruf('checkAntwort',{token:d.token,ck:c.id,a});}catch(y){toast('Diese Antwort kam nicht beim Server an.');} } if(ich!==lauf)return; }
+ Z.merke('ck',[...Z.lies('ck',[]),c.id].slice(-20)); auswertung('Klassen-Check',erg,c.items.length); };
+
+// ---------- Werkzeuge
+app.werkzeuge=()=>neu('werkzeuge',h('h1',{tabindex:'-1'},'Werkzeuge'),h('p',{},'Probiere aus, was passiert, wenn du etwas änderst. Werkzeuge öffnen sich mit ihrem Kapitel.'),h('div.kaps',{},[['vertrag',1,'🤝','Wann entsteht ein Vertrag, wem gehört die Ware?'],['eigentum',5,'🔑','Welcher Eigentumsvorbehalt schützt wann?'],['angebot',6,'📊','Ab welcher Menge kippt der Vergleich?'],['scoring',6,'⚖️','Wie verändern Gewichte das Ergebnis?']].map(([n,k,i,t])=>{const o=N.kapOffen(d.st,k,d.cfg);return h('button.kap',{type:'button',kl:o?'':'zu',klick:()=>o?werkzeug(n):toast('Öffnet sich mit Kapitel „'+LP.kapitel[k].n+'“.')},h('span.ki',{'aria-hidden':'true'},o?i:'🔒'),h('span.kt',{},h('b',{},S[n].titel),h('small',{},t)));}),h('button.kap',{type:'button',klick:kalkUeben},h('span.ki',{'aria-hidden':'true'},'🧮'),h('span.kt',{},h('b',{},'Kalkulations-Trainer'),h('small',{},'Immer neue Zahlen zum Rechnen')))),
+ N.kapOffen(d.st,2,d.cfg)&&h('section.karte',{},h('h2',{},'Prüfschema: Ist das Rechtsgeschäft gültig?'),h('ol',{},S.baum.gueltig.map(q=>h('li',{},h('b',{},q.q),h('br'),h('small',{},q.h+' → ja: '+q.ja)))),h('p.klein',{},'Viermal nein: Das Rechtsgeschäft ist wirksam. Bei 7- bis 17-Jährigen prüfst du zusätzlich die Zustimmung der Eltern.')));
+const werkzeug=n=>{ const b=h('div.sim'); neu('werkzeug',link('‹ Werkzeuge',app.werkzeuge),h('h1',{tabindex:'-1'},S[n].titel),h('section.karte',{},b)); S.zeige(n,b); };
+const kalkUeben=()=>{ const w=g=>{ const f=h('div.karte.aufg'); neu('werkzeug',link('‹ Werkzeuge',app.werkzeuge),h('h1',{tabindex:'-1'},'Kalkulations-Trainer'),h('div.segm.breit',{},[['leicht','Basis'],['mittel','je Stück'],['staffel','Staffel'],['vergleich','Vergleich']].map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===g),klick:()=>w(v)},t))),f); LP.auf.zeige({...N.itemsVon('C4').find(i=>i.gen===g)},f,{}).then(e=>{ if(!f.isConnected)return; f.append(h('div.rueck',{kl:e.erg,role:'status'},h('h3',{},e.erg==='ok'?'Richtig':e.erg==='halb'?'Im zweiten Versuch richtig':'Noch nicht richtig'),e.fb&&h('p',{},e.fb),haupt('Neue Zahlen',()=>w(g)))); }); }; w('leicht'); };
+
+// ---------- Einstellungen und Daten
+app.mehr=()=>{ const um=(n,t,k)=>h('label.schalt',{},h('span',{},n,h('small',{},t)),h('input',{type:'checkbox',role:'switch',checked:!!opt[k],on:{change:e=>{opt[k]=e.target.checked;optMerke();}}}));
+ neu('mehr',h('h1',{tabindex:'-1'},'Einstellungen'),h('section.karte',{},um('Auswählen statt schreiben','Freitext-Aufgaben kommen als Auswahl. Du brauchst weder Mikrofon noch Tastatur.','einfach'),h('label.schalt',{},h('span',{},'Dunkle Farben'),h('input',{type:'checkbox',role:'switch',checked:opt.dunkel??matchMedia('(prefers-color-scheme: dark)').matches,on:{change:e=>{opt.dunkel=e.target.checked;optMerke();}}})),h('div.schalt',{},h('span',{},'Schriftgröße'),h('div.segm',{},[0,1,2].map(g=>h('button',{type:'button','aria-pressed':String(opt.gross===g),klick:()=>{opt.gross=g;optMerke();app.mehr();}},['A','A+','A++'][g]))))),
+ h('section.karte',{},h('h2',{},'Konto'),d.probe?[h('p',{},'Du bist im Probemodus.'),haupt('Anmelden',()=>app.anmeldung())]:[h('p',{},'Kennung '+d.kennung),h('div.knopfreihe',{},neben('PIN ändern',pinNeu),neben('Abmelden',abmelden))]),h('section.karte',{},h('h2',{},'Deine Daten'),app.datenText(),!d.probe&&h('div.knopfreihe',{},neben('Meine Daten herunterladen',async()=>{try{const r=await Z.ruf('meineDaten',{token:d.token});const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(r,null,1)],{type:'application/json'})),download:'lernpfad-'+d.kennung+'.json'});a.click();}catch(x){toast(x.fehler);}}),neben('Konto löschen',loeschen)))); };
+app.datenText=()=>h('ul.klein',{},['Gespeichert werden deine Kennung, deine Antworten, dein Lernstand und Zeiten. Kein Name, keine E-Mail-Adresse.','Deine Lehrkraft sieht deinen Lernstand und deine geschriebenen Antworten.','Die Daten liegen in einer Google-Tabelle deiner Lehrkraft. Einzelne Antworten werden nach 120 Tagen gelöscht.','Die Seite gibt keine Noten. Sie hilft beim Üben.',d.cfg.ki?'Die KI-Rückmeldung ist eingeschaltet: Geschriebene Antworten gehen ohne Kennung an Claude (Firma Anthropic, USA). Mit „Auswählen statt schreiben“ vermeidest du das.':'Die KI-Rückmeldung ist ausgeschaltet. Deine Texte prüft die Seite mit festen Regeln.','Auf fremden Geräten: Haken bei „nicht mein eigenes Gerät“ setzen. Dann wird beim Schließen alles vom Gerät gelöscht.'].map(t=>h('li',{},t)));
+app.daten=()=>fenster('Deine Daten',app.datenText());
+const abmelden=async()=>{ toast('Dein Stand wird gesichert …'); await Z.sync(); if(Z.lies('neu',false)||Z.lies('q',[]).length){ if(!await fenster('Noch nicht gesichert',h('p',{},'Der Server ist gerade nicht erreichbar. Wenn du dich jetzt abmeldest, gehen die letzten Antworten verloren.'),[['Angemeldet bleiben',false,'haupt'],['Trotzdem abmelden',true]]))return; } Z.vergiss(); Object.assign(d,{token:'',kennung:'',st:N.neu(),rev:-1}); app.anmeldung(); };
+const pinNeu=async()=>{ const a=h('input',{type:'password',inputmode:'numeric',maxlength:6,autocomplete:'current-password'}),n=h('input',{type:'password',inputmode:'numeric',maxlength:6,autocomplete:'new-password'}); if(!await fenster('PIN ändern',[h('label.feld',{},'Alte PIN',a),h('label.feld',{},'Neue PIN (6 Ziffern)',n)],[['Abbrechen'],['Ändern',1,'haupt']]))return; try{const r=await Z.ruf('pinAendern',{token:d.token,alt:a.value,neu:n.value});d.token=r.token;Z.merke('token',r.token);toast('Die PIN ist geändert.');}catch(x){toast(x.fehler);} };
+const loeschen=async()=>{ const p=h('input',{type:'password',inputmode:'numeric',maxlength:6}); if(!await fenster('Konto löschen',[h('p',{},'Dein ganzer Lernstand wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.'),h('label.feld',{},'Zur Sicherheit deine PIN',p)],[['Abbrechen',0,'haupt'],['Endgültig löschen',1]]))return; try{await Z.ruf('kontoLoeschen',{token:d.token,pin:p.value});Z.vergiss();Object.assign(d,{token:'',kennung:'',st:N.neu(),rev:-1});app.anmeldung('Dein Konto ist gelöscht.');}catch(x){toast(x.fehler);} };
+
+document.querySelectorAll('#dock button').forEach(b=>b.addEventListener('click',()=>{lauf++;app[b.dataset.o]();})); addEventListener('pagehide',Z.weg); design();
+app._=()=>({d,weiter,station,detail,kapitel,opt});
+if(d.token){app.start();Z.sync();}else if(d.probe)app.start();else app.anmeldung();
+})();
