@@ -35,8 +35,12 @@ LP.kapitel = [
  {n:'Prüfungstraining',u:'Gemischte Aufgaben auf Zeit',i:'🎯',k:[]}
 ];
 LP.kapVon = c => LP.kapitel.findIndex(x=>x.k.includes(c));
-N.WARM = new Set(LP.kapitel[0].k);
 N.codes = LP.kapitel.flatMap(x=>x.k);
+// Kurze Wiederholung: alles, was im Unterricht schon dran war. Das Warm-up gehört immer dazu, jede Klasse kann weiter sein.
+N.folge = N.codes.slice().sort((a,b)=>a[0].localeCompare(b[0])||a.slice(1)-b.slice(1));
+N.warmBis = c => { const i=N.folge.indexOf(c), z=LP.kapitel[0].k; return new Set(i<z.length?z:N.folge.slice(0,i+1)); };
+N.setzeWarm = c => { N.WARM = N.warmBis(c); };
+N.setzeWarm();
 N.STATUS = {offen:'noch offen',arbeit:'in Arbeit',wackelt:'wackelt',fertig:'erarbeitet',sicher:'gesichert'};
 
 // ---------- Hilfen
@@ -170,11 +174,13 @@ N.naechste = (st,c,o={},r=Math.random) => { const x=N.von(st,c), alle=N.itemsVon
 // ---------- Kapitel öffnen und Tagesplan
 N.kapFertig = (st,i) => LP.kapitel[i].k.every(c=>{const x=N.von(st,c);return N.fertig(x)||x.s==='wackelt'||x.hi;});
 N.kapOffen = (st,i,cfg={},d=N.tag()) => { if(i===0) return true; const z=(cfg.kap||{})[i]; if(z==='auf')return true; if(z==='zu')return false; if(z&&/^\d{4}/.test(z)&&d>=z) return true;
+ const w=N.warmBis(cfg.warm); if(LP.kapitel[i].k.some(c=>w.has(c))) return true;
  if(i===7) return [1,2,3,4,5,6].every(j=>N.kapFertig(st,j)); return N.kapFertig(st,i-1)&&N.kapOffen(st,i-1,cfg,d); };
 N.faellig = (st,d=N.tag()) => N.codes.filter(c=>{const x=st.k[c];return x&&x.wd&&x.wd<=d&&(N.fertig(x)||x.s==='wackelt'||x.hi);})
  .sort((a,b)=>{const p=c=>(st.k[c].s==='wackelt'?0:st.k[c].hi?1:2);return p(a)-p(b)||st.k[a].wd.localeCompare(st.k[b].wd);});
-N.plan = (st,cfg={},d=N.tag()) => { const f=N.faellig(st,d), rest=Math.max(0,8-(st.wh?.d===d?st.wh.n:0)), w=f.filter(c=>!N.fertig(st.k[c])), muss=w.concat(f.filter(c=>N.fertig(st.k[c])).slice(0,rest)), stat=[];
+N.plan = (st,cfg={},d=N.tag()) => { N.setzeWarm(cfg.warm); const f=N.faellig(st,d), rest=Math.max(0,8-(st.wh?.d===d?st.wh.n:0)), w=f.filter(c=>!N.fertig(st.k[c])), muss=w.concat(f.filter(c=>N.fertig(st.k[c])).slice(0,rest)), stat=[];
  for(let i=0;i<7;i++) if(N.kapOffen(st,i,cfg,d)) for(const c of LP.kapitel[i].k){const x=N.von(st,c); if(!N.fertig(x)&&x.s!=='wackelt'&&!(x.hi&&x.wd>d)) stat.push(c);}
+ stat.sort((a,b)=>N.WARM.has(b)-N.WARM.has(a)); // erst die kurzen Wiederholungen
  return {muss,rest:f.length-muss.length,stationen:stat,heute:N.codes.filter(c=>st.k[c]?.fertigAm===d&&!N.WARM.has(c)).length}; };
 N.zaehle = st => { const z={offen:0,arbeit:0,wackelt:0,fertig:0,sicher:0}; N.codes.forEach(c=>z[N.von(st,c).s]++); return z; };
 N.prozent = st => Math.round(100*N.codes.reduce((s,c)=>s+N.fortschritt(N.von(st,c),c),0)/N.codes.length);
@@ -189,8 +195,8 @@ N.vereine = (a,b) => { const z=N.neu(); for(const c of new Set([...Object.keys(a
  const p={}; [...(a.ps||[]),...(b.ps||[])].forEach(e=>p[e.ts]=e); z.ps=Object.values(p).sort((x,y)=>x.ts-y.ts).slice(-10); return z; };
 
 // ---------- Prüfungstraining: gemischt, gewichtet nach Schwächen, ohne die echten Aufgaben
-N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=(bereich||N.codes.filter(c=>!N.WARM.has(c)).concat(['A8','A11','A13'])); const nach=cs.map(c=>{const x=N.von(st,c);return [r()+(x.s==='wackelt'?.6:x.s==='sicher'?-.3:x.s==='offen'?-.5:.1),c];}).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
- const aus=[]; const mussC=nach.filter(c=>c==='C4').concat(nach.filter(c=>c!=='C4')); for(const c of mussC){ if(aus.length>=n)break; const k=N.itemsVon(c).filter(i=>i.t!=='sim'&&(i.s>=2||N.WARM.has(c))&&(i.t!=='text'||aus.filter(y=>y.t==='text').length<2)); if(k.length) aus.push(k[Math.floor(r()*k.length)]); }
+N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=(bereich||N.codes.filter(c=>!LP.kapitel[0].k.includes(c)).concat(['A8','A11','A13'])); const nach=cs.map(c=>{const x=N.von(st,c);return [r()+(x.s==='wackelt'?.6:x.s==='sicher'?-.3:x.s==='offen'?-.5:.1),c];}).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+ const aus=[]; const mussC=nach.filter(c=>c==='C4').concat(nach.filter(c=>c!=='C4')); for(const c of mussC){ if(aus.length>=n)break; const k=N.itemsVon(c).filter(i=>i.t!=='sim'&&(i.s>=2||LP.kapitel[0].k.includes(c))&&(i.t!=='text'||aus.filter(y=>y.t==='text').length<2)); if(k.length) aus.push(k[Math.floor(r()*k.length)]); }
  return N.misch(aus,r); };
 // Klassen-Check: alle bekommen dieselben Aufgaben
 N.klassenItems = (codes,seed,proSatz=1) => { const r=N.rng(seed), aus=[]; for(const c of codes){ let k=N.itemsVon(c).filter(i=>/^(wahl|duell|fehler)$/.test(i.t)); if(!k.length)k=N.itemsVon(c).filter(i=>/^(korb|multi|zahl)$/.test(i.t)); aus.push(...N.misch(k,r).slice(0,proSatz).map(i=>i.id)); } return aus; };
@@ -380,7 +386,7 @@ app.anmeldung=(hinweis)=>{ let art='an'; const f=h('div.karte'); const mal=()=>{
   const form=h('form',{on:{submit:async ev=>{ ev.preventDefault(); if(art==='neu'&&e.pin.value!==e.pin2.value){m.textContent='Die beiden PINs sind verschieden.';return;} los.disabled=true; m.textContent='Einen Moment …';
     try{ const k=e.kennung.value.trim().toUpperCase(); const r=await Z.ruf(art==='an'?'anmelden':'registrieren',{kennung:k,pin:e.pin.value,code:e.code?.value,kurz:kurz.checked}); if(d.probe||(d.kennung&&d.kennung!==r.kennung)||!d.kennung){Z.vergiss();d.st=N.neu();} Z.modus(kurz.checked); Object.assign(d,{token:r.token,kennung:r.kennung,probe:false,rev:-1}); Z.merke('token',r.token);Z.merke('kennung',r.kennung);Z.merke('stand',d.st); m.textContent='Dein Lernstand wird geladen …'; await Z.sync(); app.start(); if(art==='neu')app.erklaerung(); }
     catch(x){ m.textContent=x.fehler||'Das hat nicht geklappt.'; los.disabled=false; } }}},
-   art==='neu'&&feld('code','Klassencode',{required:true,placeholder:'LF3-…'},'Den bekommst du von deiner Lehrkraft.'),
+   art==='neu'&&feld('code','Klassencode',{required:true,maxlength:30,autocapitalize:'characters'},'Den bekommst du von deiner Lehrkraft.'),
    feld('kennung','Deine Kennung',{required:true,maxlength:4,placeholder:'zum Beispiel 07AB',autocomplete:'username'},art==='neu'?'Zwei Ziffern und zwei Buchstaben. Benutze die Kennung, die du von deiner Lehrkraft bekommen hast. Bitte keinen Namen.':''),
    feld('pin',art==='neu'?'Denk dir eine PIN aus (6 Ziffern)':'PIN (6 Ziffern)',{required:true,type:'password',inputmode:'numeric',maxlength:6,pattern:'[0-9]{6}',autocomplete:art==='neu'?'new-password':'current-password'}),
    art==='neu'&&feld('pin2','PIN wiederholen',{required:true,type:'password',inputmode:'numeric',maxlength:6,autocomplete:'new-password'}),
@@ -388,19 +394,20 @@ app.anmeldung=(hinweis)=>{ let art='an'; const f=h('div.karte'); const mal=()=>{
   f.append(h('div.segm.breit',{},[['an','Anmelden'],['neu','Neu hier']].map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===art),klick:()=>{art=v;hinweis='';mal();}},t))),form); if(art==='an')f.append(h('p.klein',{},'PIN vergessen? Deine Lehrkraft kann dir eine neue geben.')); };
  mal(); neu('anmeldung',h('div.held',{},h('p.ober',{},'Automobilkaufleute · Lernfeld 3'),h('h1',{tabindex:'-1'},'Lernpfad LF 3'),h('p',{},'Dein Weg zur Klassenarbeit: Du übst genau das, was du noch nicht kannst.')),f,h('p.mitte',{},link('Erst einmal ohne Anmeldung ausprobieren',()=>{Object.assign(d,{probe:true,token:'',kennung:'Probe',st:N.neu()});Z.merke('probe',true);app.start();})),h('p.mitte.klein',{},link('Welche Daten werden gespeichert?',app.daten))); };
 app.neuAnmelden=t=>{ d.token=''; Z.merke('token',''); app.anmeldung(t||'Bitte melde dich neu an.'); };
-app.erklaerung=()=>fenster('So funktioniert dein Lernpfad',[h('ol.schritte',{},['**Warm-up:** A1 bis A13 kurz wiederholen.','**Stationen:** Für jeden Kann-Satz gibt es eine Erklärung und Aufgaben. Drei richtige in Folge, dann ist er erarbeitet.','**Fehler sind okay:** Du bekommst eine Erklärung und sofort eine ähnliche Aufgabe.','**Am nächsten Tag** fragt die Seite nach, ob es noch sitzt. Erst dann ist der Kann-Satz gesichert.'].map(t=>h('li',{},md(t))))],[['Los geht’s',1,'haupt']]);
+app.erklaerung=()=>fenster('So funktioniert dein Lernpfad',[h('ol.schritte',{},['**Warm-up:** A1 bis '+N.folge[N.WARM.size-1]+' kurz wiederholen.','**Stationen:** Für jeden Kann-Satz gibt es eine Erklärung und Aufgaben. Drei richtige in Folge, dann ist er erarbeitet.','**Fehler sind okay:** Du bekommst eine Erklärung und sofort eine ähnliche Aufgabe.','**Am nächsten Tag** fragt die Seite nach, ob es noch sitzt. Erst dann ist der Kann-Satz gesichert.'].map(t=>h('li',{},md(t))))],[['Los geht’s',1,'haupt']]);
 
 // ---------- Start
-app.start=()=>{ const p=N.plan(d.st,d.cfg),z=N.zaehle(d.st),t=tageBis(),ziel=d.cfg.min||2,neuTag=!d.st.n; const warmOffen=LP.kapitel[0].k.filter(c=>!N.fertig(N.von(d.st,c)));
+const kurzText=(k,i)=>{ if(i===0)return k.u; const w=k.k.filter(c=>N.WARM.has(c)); return !w.length?k.u:w.length===k.k.length?'Kurze Wiederholung '+w[0]+' bis '+w[w.length-1]:k.u+' ('+w.join(', ')+' nur kurz)'; };
+app.start=()=>{ const p=N.plan(d.st,d.cfg),z=N.zaehle(d.st),t=tageBis(),ziel=d.cfg.min||2,neuTag=!d.st.n; const warmOffen=[...N.WARM].filter(c=>!N.fertig(N.von(d.st,c)));
  const next=p.muss[0]||p.stationen[0]; let titel,text,knopf;
  if(p.muss.length){titel='Heute dran: '+p.muss.length+(p.muss.length===1?' Wiederholung':' Wiederholungen');text='Erst festigen, dann weiter. Danach öffnen sich die neuen Stationen.';knopf='Wiederholung starten';}
  else if(warmOffen.length&&p.stationen[0]&&N.WARM.has(p.stationen[0])){titel=neuTag?'Starte mit dem Warm-up':'Warm-up fortsetzen';text='Eine Aufgabe je Kann-Satz. Was sitzt, ist sofort erledigt.';knopf=neuTag?'Warm-up starten':'Weiter';}
  else if(next){titel='Nächste Station: '+next;text=kSatz(next);knopf='Station starten';}
  else {titel='Für heute ist alles geschafft';text=N.codes.every(c=>N.fertig(N.von(d.st,c)))?'Alle Kann-Sätze sind erarbeitet. Nutze das Prüfungstraining.':'Komm morgen wieder. Dann sind Wiederholungen dran oder neue Kapitel offen.';}
- neu('start',h('div.held',{},h('p.ober',{},(d.probe?'Probemodus, nichts wird gespeichert':'Kennung '+d.kennung)),h('h1',{tabindex:'-1'},t>1?`Noch ${t} Tage bis zur Klassenarbeit`:t===1?'Morgen ist die Klassenarbeit':t===0?'Heute ist die Klassenarbeit':'Weiter im Lernfeld 3'),balken(N.prozent(d.st),'Gesamtfortschritt'),h('p',{},`${z.fertig+z.sicher} von ${N.codes.length} Kann-Sätzen erarbeitet, davon ${z.sicher} gesichert`)),
+ neu('start',h('div.held',{},h('p.ober',{},(d.probe?'Probemodus, nichts wird gespeichert':'Kennung '+d.kennung+(d.cfg.klasse?' · '+d.cfg.klasse:''))),h('h1',{tabindex:'-1'},t>1?`Noch ${t} Tage bis zur Klassenarbeit`:t===1?'Morgen ist die Klassenarbeit':t===0?'Heute ist die Klassenarbeit':'Weiter im Lernfeld 3'),balken(N.prozent(d.st),'Gesamtfortschritt'),h('p',{},`${z.fertig+z.sicher} von ${N.codes.length} Kann-Sätzen erarbeitet, davon ${z.sicher} gesichert`)),
  h('div',{id:'ckb'}),
  h('section.karte.heute',{},h('h2',{},titel),h('p',{},text),h('p.klein',{},`Tagesziel: ${Math.min(p.heute,ziel)} von ${ziel} Kann-Sätzen neu erarbeitet`+(p.heute>=ziel?' ✓':'')),knopf&&haupt(knopf,weiter),!knopf&&N.kapOffen(d.st,7,d.cfg)&&haupt('Prüfungstraining',pruefStart)),
- h('h2',{},'Deine Kapitel'),h('div.kaps',{},LP.kapitel.map((k,i)=>{ const o=N.kapOffen(d.st,i,d.cfg),f=k.k.filter(c=>N.fertig(N.von(d.st,c))).length; const zu=d.cfg.kap?.[i]; return h('button.kap',{type:'button',kl:o?(k.k.length&&f===k.k.length?'ganz':''):'zu',klick:()=>o?(i===7?pruefStart():kapitel(i)):toast(zu==='zu'?'Dieses Kapitel hat deine Lehrkraft noch geschlossen.':'Schließe zuerst das Kapitel davor ab.'+(/^\d/.test(zu||'')?' Spätestens am '+datum(zu)+' öffnet es sich.':''))},h('span.ki',{'aria-hidden':'true'},o?k.i:'🔒'),h('span.kt',{},h('b',{},k.n),h('small',{},k.u),k.k.length>0&&balken(100*f/k.k.length,k.n)),k.k.length>0&&h('span.kz2',{},f+'/'+k.k.length)); })),
+ h('h2',{},'Deine Kapitel'),h('div.kaps',{},LP.kapitel.map((k,i)=>{ const o=N.kapOffen(d.st,i,d.cfg),f=k.k.filter(c=>N.fertig(N.von(d.st,c))).length; const zu=d.cfg.kap?.[i]; return h('button.kap',{type:'button',kl:o?(k.k.length&&f===k.k.length?'ganz':''):'zu',klick:()=>o?(i===7?pruefStart():kapitel(i)):toast(zu==='zu'?'Dieses Kapitel hat deine Lehrkraft noch geschlossen.':'Schließe zuerst das Kapitel davor ab.'+(/^\d/.test(zu||'')?' Spätestens am '+datum(zu)+' öffnet es sich.':''))},h('span.ki',{'aria-hidden':'true'},o?k.i:'🔒'),h('span.kt',{},h('b',{},k.n),h('small',{},kurzText(k,i)),k.k.length>0&&balken(100*f/k.k.length,k.n)),k.k.length>0&&h('span.kz2',{},f+'/'+k.k.length)); })),
  h('p.mitte',{},link('So funktioniert der Lernpfad',app.erklaerung))); checkBanner(); };
 const checkBanner=()=>{ const b=$('#ckb'); if(!b)return; leeren(b); const c=d.check; if(c&&c.bis>Date.now()&&!Z.lies('ck',[]).includes(c.id))b.append(h('section.karte.check',{},h('h2',{},'📣 Klassen-Check läuft'),h('p',{},`${c.items.length} kurze Fragen. Alle bekommen dieselben.`),haupt('Mitmachen',()=>klassenCheck(c)))); };
 app.nachSync=e=>{ const s=$('#netz'); if(s){s.hidden=d.probe||Z.status==='ok';} if(ort==='start'){ e?app.start():checkBanner(); } };
@@ -442,7 +449,7 @@ const station=async(c,o={})=>{ const ich=++lauf,noch=()=>ich===lauf&&ort==='aufg
  if(erste&&!warm){ const w=await new Promise(ok=>{ neu('aufgabe',kopf(c),h('section.karte',{},h('p.ober',{},'Check-in'),h('h2',{tabindex:'-1'},kSatz(c)),h('p',{},'Schätz dich ein, bevor es losgeht. Sei ehrlich, das bestimmt deinen Weg.'),h('div.opts',{},[['ja','Das kann ich schon'],['unsicher','Ich bin unsicher'],['neu','Das ist neu für mich']].map(([v,t])=>h('button.opt',{type:'button',klick:()=>ok(v)},t))))); });
   if(w==='neu')await karte(c); else sicher=w==='ja'; if(!noch())return; }
  let tag='',vor=false;
- for(let n=0;n<14;n++){ x=N.von(d.st,c); if(N.fertig(x)&&!(frei&&n<3))break; const check=x.n===0&&sicher!==undefined; const it=N.naechste(d.st,c,{tag,check}); const r=await runde(it,{modus:check?'check':'loop',sicher:check?sicher:undefined}); if(ich!==lauf)return; tag=r.erg==='nein'?r.tag:'';
+ for(let n=0;n<14;n++){ x=N.von(d.st,c); if(N.fertig(x)&&!(frei&&n<3))break; const check=x.n===0&&sicher!==undefined; const it=N.naechste(d.st,c,{tag,check:check||(warm&&x.n===0)}); const r=await runde(it,{modus:check?'check':'loop',sicher:check?sicher:undefined}); if(ich!==lauf)return; tag=r.erg==='nein'?r.tag:'';
   if(r.res.art==='hilfe'){ neu('aufgabe',kopf(c),h('section.karte',{},h('h2',{tabindex:'-1'},'Zeit für Hilfe'),h('p',{},'Du hast dich angestrengt, aber dieser Kann-Satz will noch nicht. Das ist normal.'),h('ul',{},h('li',{},'Frag jemanden aus der Klasse, der ihn schon hat.'),h('li',{},'Deine Lehrkraft sieht in ihrer Übersicht, dass du hier Hilfe brauchst.'),h('li',{},'Morgen legt dir die Seite den Kann-Satz noch einmal vor.')),h('p.merke',{},'💡 ',LP.kann[c].merke)),haupt('Weiter mit etwas anderem',app.start)); return; }
   if(N.fertig(r.res.x)&&r.res.art)return geschafft(c,r.res.art);
   x=r.res.x; if(r.erg==='nein'&&!warm&&(x.fr===2)&&LP.kann[c].anders){await karte(c,true);if(ich!==lauf)return;} else if(r.erg==='nein'&&!vor&&(check||warm)){vor=true;await karte(c);if(ich!==lauf)return;} else if(check&&r.erg!=='ok'&&!vor){vor=true;await karte(c);if(ich!==lauf)return;} }

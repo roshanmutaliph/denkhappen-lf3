@@ -13,3 +13,5 @@
 @media(max-width:620px){.zk{grid-template-columns:1fr}.fb{grid-template-columns:1fr 70px 60px}#frisch{display:none}}
 @media print{#kopf,.filter{display:none!important}.gitter{max-height:none;overflow:visible;border:0}.gitter thead th,.gitter tbody th{position:static}.z{width:25px;height:22px;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4 landscape;margin:10mm}}
 .frageb summary .fb{display:inline-grid;width:calc(100% - 26px);vertical-align:middle}.fb span:last-child{white-space:nowrap}.zl .kt b{display:inline}.gitter .mini{white-space:nowrap;font-size:.72rem}
+
+#kwahl{width:auto;min-height:44px;font-weight:700;border:2px solid var(--akzent);border-radius:11px;padding:6px 10px}#kwahl[hidden]{display:none}
