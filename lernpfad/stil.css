@@ -72,3 +72,4 @@ textarea{resize:vertical}.krit{list-style:none;padding:0}.krit .r{color:var(--ok
 
 .rolle h2{margin-top:2px}.szzeile{border-left:4px solid var(--gelb)}.opt.wer{display:block;text-align:left;padding:12px 14px}.opt.wer small{display:block;margin-top:2px;color:var(--leise)}.blase.gross{font-size:1.25rem;font-weight:700}.bspantw{margin:10px 0}
 .chat{display:flex;flex-direction:column;gap:8px;margin:12px 0}.chat>p{margin:0;max-width:88%;padding:10px 14px;border-radius:4px 16px 16px;background:var(--pill)}.chat>p small{display:block;color:var(--leise)}.chat>p.ich{align-self:flex-end;border-radius:16px 4px 16px 16px;background:var(--karte);border:1px solid var(--linie)}.chat>p.antw{background:var(--midbg);border-radius:12px}.chat>p.antw.gut{background:var(--okbg)}
+.kiziele{list-style:none;padding:0;margin:8px 0}.kiziele li{display:flex;gap:8px;padding:4px 0}.kiziele li.ja{color:var(--ok,#0b7a3e);font-weight:700}.chat .tippt{opacity:.6;font-style:italic}
