@@ -444,7 +444,7 @@ A.lies=(k,s)=>{try{const v=lager().getItem(P+k);return v===null?s:JSON.parse(v);
 A.merke=(k,v)=>{mem[k]=v;try{lager().setItem(P+k,JSON.stringify(v));}catch(e){}};
 A.vergiss=()=>{ for(const l of ['localStorage','sessionStorage']) try{const s=window[l];Object.keys(s).filter(k=>k.startsWith(P)&&k!==P+'opt').forEach(k=>s.removeItem(k));}catch(e){} };
 A.modus=an=>{try{an?sessionStorage.setItem(P+'kurz','1'):sessionStorage.removeItem(P+'kurz');}catch(e){}};
-let laeuft=null,t=null,warte=0; A.status='ok';
+let laeuft=null,t=null,warte=0,bis=0; A.status='ok';
 A.sync=()=>laeuft||(laeuft=(async()=>{ const d=LP.app.d; if(!d.token||d.probe) return;
  try{ for(let v=0;v<3;v++){ const q=A.lies('q',[]).slice(0,120), b=q.length?q[0].t+'-'+q.length:'', neu=A.lies('neu',false), ts=d.st.ts, rev=d.rev;
    const r=await A.ruf('sync',{token:d.token,rev,stand:neu?d.st:null,b,ev:q}); if(q.length)A.merke('q',A.lies('q',[]).slice(q.length));
@@ -452,11 +452,15 @@ A.sync=()=>laeuft||(laeuft=(async()=>{ const d=LP.app.d; if(!d.token||d.probe) r
    d.rev=r.rev; d.cfg=r.cfg; d.lk=r.lk; d.check=r.check; const e=N.eingriff(d.st,r.lk); if(e){A.merke('neu',true);LP.ui.toast('Deine Lehrkraft hat etwas in deiner Kann-Liste geändert.');}
    A.merke('stand',d.st);A.merke('rev',d.rev);A.merke('cfg',d.cfg); A.status='ok';warte=0; LP.app.nachSync&&LP.app.nachSync(e||fremd);
    if(!A.lies('neu',false)&&!A.lies('q',[]).length)break; } }
- catch(x){ if(x.code==='login')LP.app.neuAnmelden(x.fehler); else {A.status='offline';warte=Math.min(8,(warte||.5)*2);} LP.app.nachSync&&LP.app.nachSync(0); } })().finally(()=>{laeuft=null;A.plane();}));
+ catch(x){ if(x.code==='login')LP.app.neuAnmelden(x.fehler); else {A.status='offline';warte=Math.min(8,(warte||.5)*2);} LP.app.nachSync&&LP.app.nachSync(0); } })().finally(()=>{laeuft=null;bis=0;A.plane();}));
 A.plane=()=>{clearTimeout(t);t=setTimeout(()=>document.visibilityState==='visible'?A.sync():A.plane(),(45+Math.random()*20)*1000*Math.max(1,warte));};
-A.bald=()=>{clearTimeout(t);t=setTimeout(A.sync,1500+Math.random()*2500);};
+// Nach einer Antwort wird gebündelt gesendet, nicht nach jeder einzelnen. So bleibt der Server auch schnell, wenn die ganze Klasse gleichzeitig übt. Beim Verlassen der Seite geht der Rest sofort raus.
+const lokal=/^(127\.|localhost)/.test(location.hostname);
+A.bald=()=>{ const n=Date.now(); if(bis>n)return; const w=lokal?300:12000+Math.random()*10000; bis=n+w; clearTimeout(t); t=setTimeout(A.sync,w); };
+// Anmelden und Klassen-Check: Ist gerade zu viel los, wird es von selbst noch zweimal versucht.
+A.mitGeduld=async(...x)=>{ for(let v=0;;v++){ try{return await A.ruf(...x);}catch(e){ if(e.code!=='voll'||v>1)throw e; await new Promise(r=>setTimeout(r,1500+Math.random()*3000)); } } };
 A.weg=()=>{ const d=LP.app.d; if(!d.token||d.probe||!A.lies('neu',false)||!LP.API)return; try{fetch(LP.API,{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aktion:'sync',token:d.token,rev:d.rev,stand:d.st,b:'',ev:[]})}).catch(()=>{});}catch(e){} };
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&LP.app&&LP.app.d.token)A.sync(); });
+document.addEventListener('visibilitychange',()=>{ if(!LP.app||!LP.app.d||!LP.app.d.token)return; document.visibilityState==='visible'?A.sync():A.weg(); });
 })();
 
 // Lehreransicht. Namen bleiben im Browser dieser Lehrkraft und gehen nie an den Server.
