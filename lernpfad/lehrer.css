@@ -20,3 +20,6 @@
 .gross3{font-size:clamp(20px,2.1vw,32px);max-width:1150px}.gross3 h1{font-size:1.5em}.gross3 h2{font-size:1.2em}.gross3 h3{font-size:1em}.gross3 .abc li{margin:.4em 0}.grossk{margin-top:22px}
 .gross3 .blase,.gross3 .rollen{font-size:inherit}
 .gross3 .film{max-width:min(100%,125vh);margin:18px auto}.gross3 .filmknopf{font-size:1.1em}.gross3 .filmknopf img{width:min(40%,420px)}.gross3 .film video{width:100%}
+
+.gross3.inputg{max-width:1000px;margin:0 auto}.inputg .itab,.inputg .btext,.inputg .brand{font-size:.92em}.inputg h1.kleiner{font-size:1.5em}.inputg .ekoepfe,.inputg .emarke,.inputg .ename{font-size:.8em}.inputg small,.inputg .klein,.inputg .ober{font-size:.75em}.inputg figure{max-width:820px;margin-inline:auto}.inputg .etext{min-height:4.6em}
+.inputg .anim .segm button{font-size:.85em}.inputg .itab thead th{font-size:.8em}#kopf nav button{padding-left:9px;padding-right:9px}

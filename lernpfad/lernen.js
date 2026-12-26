@@ -215,7 +215,7 @@ N.eingriff = (st,lk={}) => { let n=0; for(const c in lk){ const e=lk[c], x=st.k[
   if(e.a==='haken'){x.s='fertig';x.hi=0;x.lo=0;x.iv=0;x.wd=N.plus(d,3);x.fertigAm=d;x.hk=1;} if(e.a==='wdh'){x.s='wackelt';x.se=0;x.lo=0;x.hi=0;x.seit=d;x.wd=d;x.hk=0;} } return n; };
 N.vereine = (a,b) => { const z=N.neu(); for(const c of new Set([...Object.keys(a.k||{}),...Object.keys(b.k||{})])){ const x=a.k?.[c],y=b.k?.[c]; z.k[c]=!x?y:!y?x:(x.ts>=y.ts?x:y); }
  const wa=a.wh,wb=b.wh; if(wa||wb) z.wh=!wa?wb:!wb?wa:wa.d===wb.d?(wa.n>=wb.n?wa:wb):(wa.d>wb.d?wa:wb); z.n=Math.max(a.n||0,b.n||0); z.ts=Math.max(a.ts||0,b.ts||0); z.tage=[...new Set([...(a.tage||[]),...(b.tage||[])])].sort().slice(-60);
- for(const f of ['er','sz']){ const x=a[f]||{},y=b[f]||{}; if(a[f]||b[f]){ z[f]={}; for(const c of new Set([...Object.keys(x),...Object.keys(y)])) z[f][c]=!x[c]?y[c]:!y[c]?x[c]:(x[c].ts>=y[c].ts?x[c]:y[c]); } }
+ for(const f of ['er','sz','inp']){ const x=a[f]||{},y=b[f]||{}; if(a[f]||b[f]){ z[f]={}; for(const c of new Set([...Object.keys(x),...Object.keys(y)])) z[f][c]=!x[c]?y[c]:!y[c]?x[c]:(x[c].ts>=y[c].ts?x[c]:y[c]); } }
  const p={}; [...(a.ps||[]),...(b.ps||[])].forEach(e=>p[e.ts]=e); z.ps=Object.values(p).sort((x,y)=>x.ts-y.ts).slice(-10); return z; };
 
 // ---------- Lernszenarien: st.sz[id] = {v1,v2 (Abstimmung vorher/nachher), m ('p' zu zweit, 'g' zu dritt, 'a' allein), p (erreichter Schritt), g (Antworten im Gespräch), t (Ergebnis), tr (Bewertung), r (freiwillige Fragen), e (Tag gelöst), sp (verschoben: Tag, Anzahl)}
@@ -367,6 +367,70 @@ G.bild = c => { const g=G[c]; if(!g)return null; const d=new DOMParser().parseFr
 
 // Erzeugt aus video/drehbuch.js und src/videos
 LP.filme={"kaufvertrag":{"t":"Kaufvertrag und Pflichten","d":"0:55","v":"ea36d1"},"wackeln":{"t":"Nichtig oder anfechtbar?","d":"1:11","v":"534b60"},"bestellung":{"t":"Die Bestellung","d":"0:56","v":"ec329e"},"freiheit":{"t":"Vertragsfreiheit und ihre Grenzen","d":"0:50","v":"e30f76"},"form":{"t":"Formvorschriften","d":"0:57","v":"540083"},"agb":{"t":"AGB: das Kleingedruckte","d":"0:59","v":"b28657"},"teile":{"t":"Original oder gleichwertig?","d":"0:50","v":"9d08f4"},"eigentum":{"t":"Besitz oder Eigentum?","d":"0:43","v":"e28f96"},"vorbehalt":{"t":"Der Eigentumsvorbehalt","d":"0:56","v":"107357"},"einkauf":{"t":"Lieferer finden und anfragen","d":"1:00","v":"33b3fa"},"bezugspreis":{"t":"Den Bezugspreis berechnen","d":"1:00","v":"bee2e9"},"scoring":{"t":"Angebote mit Punkten vergleichen","d":"0:52","v":"52dfae"}};
+
+// Zeichnet die Input-Teile aus src/inhalt/07_input.js: auf der Lernseite, als Fenster über einer Aufgabe und groß für den Prowise.
+(function(){
+const {h,md,leeren}=LP.ui,Q=LP.input={}; const merk={}; // Eingaben bleiben, bis die Seite neu geladen wird
+const absatz=x=>h('p',{},md(x));
+const zeile=(...k)=>h('tr',{},...k);
+const TEILE={
+ fall:(i,x)=>h('div.bsp',{},h('b',{},'Der Fall'),absatz(x)),
+ film:(i,id)=>{ const s=(LP.szen||[]).find(z=>z.film?.id===id); return LP.ui.film(s?s.film:(LP.filme||{})[id]&&{id,...LP.filme[id]},s?'Video zum Fall':'Erklärvideo'); },
+ bild:(i,c)=>h('figure',{},LP.grafik.bild(c)),
+ t:(i,u,...x)=>[h('h3',{},u),x.map(absatz)],
+ gesetz:(i,u,...x)=>h('div.gesetz',{},h('b',{},u),x.map(y=>y[0]==='→'?h('p.heisst',{},md(y)):absatz(y))),
+ zwei:(i,...k)=>h('div.gegen',{},k.map(([u,...x])=>h('div',{},h('h3',{},u),x.map(absatz)))),
+ merke:(i,x)=>h('p.merke',{},'💡 '+x),
+ // Auf schmalen Bildschirmen steht der Spaltenkopf vor jedem Wert
+ tab:(i,kopf,zeilen,fuss)=>[h('table.itab',{kl:kopf.length>3?'eng':''},h('thead',{},zeile(kopf.map(k=>h('th',{scope:'col'},k)))),h('tbody',{},zeilen.map(z=>zeile(z.map((w,j)=>j?h('td',{'data-k':kopf[j]},md(w)):h('th',{scope:'row'},md(w))))))),fuss&&h('p.klein',{},fuss)],
+ brief:(i,u,saetze)=>h('div.brief',{},h('p.bkopf',{},u),saetze.map(([a,b],n)=>h('div.bsatz',{},h('p.btext',{},a),h('p.brand',{},h('span.bnr',{'aria-hidden':'true'},'✎ '),md(b))))),
+ loesung:(i,u,fall,schritte)=>h('div.mloes',{},h('h3',{},u),absatz(fall),h('ol',{},schritte.map(([a,b])=>h('li',{},h('b',{},a),absatz(b))))),
+ rechnung:(i,u,zeilen,fuss)=>h('div.rechn',{},h('h3',{},u),zeilen.map(([a,b,c,d])=>h('div.rz',{kl:/^[−+]/.test(a)?'ab':''},h('span.ra',{},a,b&&h('small',{},b)),h('b.rb',{},c),d&&h('p.klein',{},md(d)))),fuss&&h('p.klein',{},fuss)),
+ fuell:(i,u,auftrag,gruende,faelle)=>{ const m=merk[i.id+'f']||=faelle.map(()=>-1),box=h('div.fuell',{}); const mal=(pruef)=>{ leeren(box); let r=0;
+   const felder=faelle.map(([f,ok,e],n)=>{ const s=h('select',{'aria-label':'Grund für Fall '+(n+1),on:{change:x=>{m[n]=+x.target.value;k.classList.remove('r','f');k.querySelector('.fe')?.remove();}}},h('option',{value:-1},'Grund wählen …'),gruende.map((g,j)=>h('option',{value:j,selected:m[n]===j},g))); const gut=m[n]===ok; if(gut)r++; const k=h('div.kz',{kl:pruef&&m[n]>=0?(gut?'r':'f'):''},h('p',{},(n+1)+'. '+f),s,pruef&&m[n]>=0&&h('p.fe',{},gut?'✓ '+e:'✗ Noch nicht. Lies oben noch einmal nach.')); return k; });
+   const st=h('p.klein',{role:'status'},pruef?`${r} von ${faelle.length} richtig.`+(r===faelle.length?' Die Tabelle ist fertig. Du findest sie hier später wieder.':''):'');
+   LP.ui.an(box,[h('h3',{},u),h('p',{},auftrag),h('div.korb',{},felder),st,h('div.knopfreihe',{},h('button.neben',{type:'button',klick:()=>{if(m.every(x=>x<0)){st.textContent='Wähle zuerst einen Grund aus.';return;}mal(true);}},'Tabelle prüfen'),h('button.link',{type:'button',klick:()=>{faelle.forEach((f,n)=>m[n]=f[1]);mal(true);}},'Lösung zeigen'))]); };
+  mal(m.some(x=>x>=0)); return box; },
+ luecken:(i,u,auftrag,zeilen)=>{ const m=merk[i.id+'l']||={},box=h('div.rechn.fuell',{}),E=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'; const mal=pruef=>{ leeren(box); let r=0,n=0;
+   const z=zeilen.map(([a,b,c,da,e],j)=>{ const ab=/^[−+]/.test(a)?'ab':''; if(da)return h('div.rz',{kl:ab},h('span.ra',{},a,b&&h('small',{},b)),h('b.rb',{},E(c))); n++; const v=LP.kern.zahl(m[j]),gut=Math.abs(v*100-c)<.5; if(gut)r++; const f=pruef&&m[j]; return h('div.rz',{kl:ab},h('span.ra',{},a,b&&h('small',{},b)),h('span.rb',{},h('input',{inputmode:'decimal','aria-label':a+' in Euro',value:m[j]||'',kl:f?(gut?'r':'f'):'',on:{input:x=>m[j]=x.target.value}}),' €'),f&&h('p.klein',{},gut?'✓ '+e.split('. Hast du')[0]:'✗ '+(e.includes('Hast du')&&Math.abs(v*100-4800)<.5?'Du hast vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.':'Noch nicht. Schau in das Beispiel oben.'))); });
+   const st=h('p.klein',{role:'status'},pruef?`${r} von ${n} Zeilen richtig.`+(r===n?' Je Stück sind das 75,98 €.':''):'');
+   LP.ui.an(box,[h('h3',{},u),h('p',{},auftrag),z,st,h('div.knopfreihe',{},h('button.neben',{type:'button',klick:()=>{if(!Object.values(m).some(Boolean)){st.textContent='Trage zuerst eine Zahl ein.';return;}mal(true);}},'Rechnung prüfen'),h('button.link',{type:'button',klick:()=>{zeilen.forEach((x,j)=>{if(!x[3])m[j]=E(x[2]).replace(' €','');});mal(true);}},'Lösung zeigen'))]); };
+  mal(Object.values(m).some(Boolean)); return box; },
+ anim:(i,u,auftrag)=>h('div.anim',{},h('h3',{},u),h('p',{},auftrag),bewegt())
+};
+// Animation Eigentumsvorbehalt. Je Schritt: Text, dann Platz (0 Lieferer, 1 Händler, 2 Kundin) von Ware und Eigentum je Lieferung, Geldzeile
+const EV=[['Einfach',['Dachbox'],[
+  ['Colonia verkauft Rhein-Mobil eine Dachbox. Vereinbart ist ein einfacher Eigentumsvorbehalt.',[0],[0],''],
+  ['Colonia liefert. Rhein-Mobil hat die Box jetzt im Lager und ist Besitzer. Eigentümer bleibt Colonia, denn die Rechnung ist offen.',[1],[0],'Rechnung offen',1],
+  ['Rhein-Mobil bezahlt. Das Eigentum geht automatisch über. So soll es sein.',[1],[1],'✓ bezahlt',0],
+  ['Was aber, wenn Rhein-Mobil die Box verkauft, bevor Colonia sein Geld hat? Dann gehört sie der Kundin. Colonia hat nur noch eine offene Rechnung. Hier hilft der einfache Vorbehalt nicht mehr.',[2],[2],'Rechnung offen',1]]],
+ ['Verlängert',['Dachbox'],[
+  ['Neuer Vertrag, diesmal mit verlängertem Eigentumsvorbehalt. Die Box liegt bei Rhein-Mobil und gehört noch Colonia.',[1],[0],'Rechnung offen',1],
+  ['Rhein-Mobil verkauft die Box an eine Kundin. Sie will später zahlen. Die Box gehört jetzt ihr.',[2],[2],'💶 Kundin schuldet Geld',2],
+  ['Jetzt kommt die Verlängerung: Die Forderung gegen die Kundin gehört Colonia. Das ist der Ersatz für die Dachbox.',[2],[2],'💶 Forderung',0]]],
+ ['Erweitert',['Lack Mai','Lack Juni'],[
+  ['Colonia liefert im Mai und im Juni Lack. Vereinbart ist ein erweiterter Eigentumsvorbehalt. Beide Rechnungen sind offen.',[1,1],[0,0],'Mai und Juni offen',1],
+  ['Rhein-Mobil bezahlt die Rechnung aus dem Mai. Trotzdem gehört auch der Mai-Lack noch Colonia, denn die Rechnung vom Juni ist offen.',[1,1],[0,0],'Mai ✓, Juni offen',1],
+  ['Rhein-Mobil bezahlt auch den Juni. Erst jetzt sind alle Rechnungen bezahlt, und beide Lieferungen gehören auf einen Schlag Rhein-Mobil.',[1,1],[1,1],'✓ alles bezahlt',0]]]];
+const bewegt=()=>{ let a=0,n=0,uhr=null; const buehne=h('div.ebuehne',{role:'img'}),text=h('p.etext',{'aria-live':'polite'}),wahl=h('div.segm.breit'),knoepfe=h('div.knopfreihe'); let marken=[];
+ const halt=()=>{clearInterval(uhr);uhr=null;};
+ const bau=()=>{ leeren(buehne); const [,ware]=EV[a]; marken=[]; const reihe=(name,art,zahl)=>{ const spur=h('div.espur',{}); for(let i=0;i<zahl;i++){const m=h('span.emarke',{kl:art});spur.append(m);marken.push([art,i,m]);} return [h('b.ename',{},name),spur]; };
+  LP.ui.an(buehne,[h('div.ekoepfe',{},['🏭 Colonia','🏪 Rhein-Mobil','🙂 Kundin'].map(x=>h('span',{},x))),reihe('Besitz: Wer hat die Ware?','w',ware.length),reihe('Eigentum: Wem gehört sie?','e',ware.length),reihe('Geld','g',1)]); };
+ const mal=()=>{ const [name,ware,S]=EV[a],[t,w,e,g,wo]=S[n]; marken.forEach(([art,i,m])=>{ const p=art==='w'?w[i]:art==='e'?e[i]:wo; m.textContent=art==='w'?'📦 '+ware[i]:art==='e'?'📜 '+ware[i]:g; m.hidden=art==='g'&&!g; m.style.setProperty('--p',p||0); m.style.setProperty('--z',i); }); const O=['Colonia','Rhein-Mobil','Kundin'];
+  buehne.setAttribute('aria-label',`${name}, Schritt ${n+1}: `+ware.map((x,i)=>`${x} liegt bei ${O[w[i]]} und gehört ${O[e[i]]}`).join('; ')+(g?'. '+g:'')); leeren(text).append(h('b',{},`${name}, Schritt ${n+1} von ${S.length}: `),t);
+  leeren(wahl).append(...EV.map(([x],j)=>h('button',{type:'button','aria-pressed':String(j===a),klick:()=>{halt();a=j;n=0;bau();mal();}},x)));
+  const ende=n===S.length-1,letzte=ende&&a===EV.length-1; const vor=()=>{ if(!ende)n++; else {a=letzte?0:a+1;n=0;bau();} mal(); };
+  leeren(knoepfe).append(h('button.neben',{type:'button',disabled:!n,klick:()=>{halt();n--;mal();}},'Zurück'),h('button.neben',{type:'button',klick:()=>{halt();vor();}},letzte?'Von vorn':ende?'Weiter: '+EV[a+1][0]:'Nächster Schritt'),h('button.link',{type:'button',klick:()=>{ if(uhr){halt();return mal();} uhr=setInterval(()=>{ if(!buehne.isConnected)return halt(); if(a===EV.length-1&&n===EV[a][2].length-1){halt();return mal();} n<EV[a][2].length-1?n++:(a++,n=0,bau()); mal(); },6500); mal(); }},uhr?'⏸ Anhalten':'▶ Von selbst abspielen')); };
+ bau(); mal(); return h('div',{},wahl,buehne,text,knoepfe); };
+Q.teile=i=>i.b.map(([art,...x])=>TEILE[art](i,...x)).flat(3).filter(Boolean);
+// Text zum Vorlesen: alles, was Fließtext ist
+Q.text=i=>i.t+'. '+i.b.filter(b=>/^(fall|t|gesetz|zwei|brief|loesung|merke)$/.test(b[0])).map(b=>JSON.stringify(b.slice(1)).replace(/[[\]"→]+,?/g,' ')).join(' ').replace(/[📦🖐📜⚖🏢🌍👍👎⚠✗✎]/gu,'');
+Q.kopf=i=>[h('p.ober',{},`📖 Input · etwa ${i.min} Minuten · für ${i.k.join(', ')}`),h('h1',{tabindex:'-1',kl:'kleiner'},i.t)];
+Q.voll=(i,o={})=>[...Q.kopf(i),!o.gross&&h('button.link',{type:'button',klick:()=>LP.ui.lies(Q.text(i))},'🔊 Vorlesen'),...Q.teile(i),i.buch&&h('p.klein',{},'📘 Zum Nachlesen im Arbeitsheft: '+i.buch)];
+// Als Fenster über der laufenden Aufgabe. Die Aufgabe dahinter bleibt, wie sie ist.
+Q.fenster=i=>new Promise(ok=>{ const alt=document.activeElement; const zu=()=>{LP.ui.stumm();d.close();d.remove();alt?.focus?.({preventScroll:true});ok();}; const d=h('dialog.fenster.inputf',{'aria-label':'Input: '+i.t},h('div.ifzu',{},h('b',{},'📖 Input'),h('button.neben',{type:'button',klick:zu},'✕ Schließen')),h('div.info',{},Q.voll(i)),h('button.haupt',{type:'button',klick:zu},'Zurück zur Aufgabe')); d.addEventListener('cancel',e=>{e.preventDefault();zu();}); document.body.append(d); d.showModal(); d.scrollTop=0; });
+Q.knopf=(c,text='📖 Input')=>{ const i=c&&LP.inputVon(c); return i&&h('button.link',{type:'button',klick:()=>Q.fenster(i)},text); };
+})();
 
 // Mikrowelten: rechnen den rechtlichen oder kaufmännischen Zustand aus den Schaltern aus.
 (function(){
@@ -530,7 +594,7 @@ A.weg=()=>{ const d=LP.app.d; if(!d.token||d.probe||!A.lies('neu',false)||!LP.AP
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&LP.app&&LP.app.d.token)A.sync(); });
 })();
 
-// Lernweg: neue Kann-Sätze in vier Schritten erarbeiten und Lernszenarien lösen.
+// Lernweg: Input vor den Aufgaben und Lernszenarien.
 // t = Helfer aus app.js: {neu,kopf,haupt,neben,link,film,merke,anlauf,weiter,start,station,info,opt}
 LP.lernweg = t => {
 const {h,md,leeren,toast}=LP.ui,N=LP.kern; const L={}; const st=()=>LP.app.d.st;
@@ -542,35 +606,20 @@ const lies=x=>t.link('🔊 Vorlesen',()=>LP.ui.lies(x));
 const zeigNeu=e=>{ e.setAttribute('tabindex','-1'); e.focus({preventScroll:true}); e.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); };
 // Auswahl mit fester Reihenfolge; richtig ist immer die erste Antwort der Liste. zeig = Rückmeldung einfärben
 const wahl=(o,r,f,zeig)=>{ const b=h('div.opts',{role:'group','aria-label':'Antworten'}); r.forEach(i=>{ b.append(h('button.opt',{type:'button','data-r':zeig&&i===0?'1':null,klick:e=>{ const el=e.currentTarget; b.querySelectorAll('button').forEach(x=>x.disabled=true); if(zeig){ el.classList.add(i===0?'r':'f'); el.append(h('span.zeichen',{},i===0?' ✓':' ✗')); if(i!==0){const x=b.querySelector('[data-r]');x.classList.add('r');x.append(h('span.zeichen',{},' ✓'));} } else el.classList.add('an'); f(i); }},md(o[i]))); }); return b; };
-const folge=(o,seed)=>N.misch(o.map((_,i)=>i),N.rng(N.hash(seed)));
 
-// ---------- Neuen Kann-Satz erarbeiten: vermuten, verstehen, Merksatz, zurück zum Fall
-const WEG=['Vermuten','Verstehen','Merksatz','Auflösen'];
-L.erarbeite=async c=>{ const k=LP.kann[c],i=k.info,noch=t.anlauf(); const alles={v:-1};
- // 1. Vermuten
- const a=await new Promise(ok=>t.neu('aufgabe',t.kopf(c),weg(WEG,0),h('section.karte',{},h('p.ober',{},'Der Fall'),h('p.gross',{tabindex:'-1'},md(i.sit)),h('h2.frage',{},i.tipp.q),h('p.klein',{},'Was sagt dein Bauchgefühl? Hier gibt es noch kein Richtig oder Falsch.'),wahl(i.tipp.o,folge(i.tipp.o,c),ok),lies(i.sit+' '+i.tipp.q)),h('p.mitte',{},t.link('Lieber alles auf einer Seite lesen',()=>ok(-1)))));
- if(!noch())return; if(a<0)return t.info(c); er(c,{v:a});
- // 2. Verstehen: kurze Abschnitte, dazwischen je eine Frage
- await new Promise(ok=>{ const abs=i.abs.filter(x=>x[0]!=='Zurück zum Fall'),box=h('div'); t.neu('aufgabe',t.kopf(c),weg(WEG,1),h('section.karte.info',{},h('p.ober',{},'Infoseite zu '+c),h('h2',{tabindex:'-1'},k.kurz),t.film(i.v),h('figure',{},LP.grafik.bild(c)),lies([k.kurz,...abs.flatMap(([u,x])=>[u+'.',x])].join(' '))),box);
-  let n=0; const teil=(sprung)=>{ if(n>=abs.length){ const m=h('div',{},i.buch&&h('p.klein',{},'📘 Zum Nachlesen im Arbeitsheft: '+i.buch),t.haupt('Weiter zum Merksatz',ok)); box.append(m); return; }
-   const q=i.chk.find(x=>x[0]>=n),bis=q?q[0]:abs.length-1; const s=h('section.karte.info.teil',{},abs.slice(n,bis+1).map(([u,x])=>[h('h3',{},u),h('p',{},md(x))])); n=bis+1; box.append(s); if(sprung)zeigNeu(s);
-   if(!q)return teil(); const f=h('div.kurzfrage',{},h('p.ober',{},'Kurz-Frage'),h('p',{},h('b',{},q[1])),wahl(q[2],folge(q[2],c+q[1]),r=>{ f.append(h('p.antw',{role:'status',kl:r===0?'gut':'nah'},r===0?'Genau. ':'Nicht ganz. ',q[3])); if(n<abs.length)f.append(t.haupt('Weiter lesen',e=>{e.currentTarget.remove();teil(true);})); else teil(); },true)); s.append(f); };
-  teil(); });
- if(!noch())return;
- // 3. Eigener Merksatz
- await new Promise(ok=>{ const alt=st().er?.[c]?.w||''; const ta=h('textarea',{rows:3,maxlength:240,'aria-label':'Dein Merksatz',placeholder:i.satz}); ta.value=alt; const m=h('div',{role:'status'}); const schreiben=!t.opt().einfach;
-  const vergl=()=>{ const w=kurz(ta.value,240); if(schreiben&&w.split(/\s+/).length<4){leeren(m).append(h('p.klein',{},'Schreibe bitte einen ganzen Satz. Oder sag ihn laut und tippe unten.'));return;} if(schreiben)er(c,{w}); zeig(); };
-  const zeig=()=>{ leeren(m).append(h('p.merke',{},'💡 ',k.merke),h('p',{},'Vergleiche: Steht das Wichtigste auch in deinem Satz? Du kannst ihn noch ändern.'),t.haupt('Weiter zum Fall',()=>{const w=kurz(ta.value,240);if(schreiben&&w.split(/\s+/).length>=4)er(c,{w});ok();})); knopf.hidden=true; if(laut)laut.hidden=true; };
-  const knopf=t.haupt(schreiben?'Mit dem Merksatz der Seite vergleichen':'Ich habe ihn gesagt',schreiben?vergl:zeig),laut=schreiben&&t.link('Ich sage ihn lieber laut',zeig);
-  t.neu('aufgabe',t.kopf(c),weg(WEG,2),h('section.karte',{},h('p.ober',{},'In eigenen Worten'),h('h2',{tabindex:'-1'},schreiben?'Schreibe deinen Merksatz':'Sag deinen Merksatz laut oder in Gedanken'),h('p',{},'Ohne zurückzublättern: Was ist das Wichtigste? So kannst du anfangen:'),h('p.starter',{},'„'+i.satz+'“'),schreiben&&ta,schreiben&&h('p.klein',{},'Rechtschreibung zählt nicht. Schreibe keine Namen. Deinen Satz findest du später unter „Mein Stand“.'),knopf,laut,m)); });
- if(!noch())return;
- // 4. Zurück zum Fall
- await new Promise(ok=>{ const lo=i.tipp.n||(i.abs.find(x=>x[0]==='Zurück zum Fall')||[,k.merke])[1]; const m=h('div',{role:'status'}); t.neu('aufgabe',t.kopf(c),weg(WEG,3),h('section.karte',{},h('p.ober',{},'Zurück zum Fall'),h('p',{tabindex:'-1'},md(i.sit)),h('h2.frage',{},i.tipp.q),h('p.klein',{},'Dein Bauchgefühl war: „'+i.tipp.o[a]+'“ Was sagst du jetzt?'),wahl(i.tipp.o,folge(i.tipp.o,c),r=>{ er(c,{n:r}); m.append(h('h3',{},r===0?(a===0?'Richtig, und jetzt weißt du auch, warum':'Richtig. Du hast dazugelernt'):'Noch nicht ganz'),h('p',{},md(lo)),t.haupt('Jetzt üben',ok)); m.scrollIntoView({block:'nearest'}); },true),m)); });
-};
+// ---------- Input: kommt einmal vor der ersten Station seines Blocks. st.inp[id] = {s Sekunden, ab 1 = „kann ich schon“ gewählt, ts}
+L.input=async(i,nach)=>{ const noch=t.anlauf(),t0=Date.now(),c=i.k[0]; let w='';
+ const fertig=ab=>{ const k=st(); (k.inp||={})[i.id]={s:Math.round(Math.min(3600,(k.inp[i.id]?.s||0)+(Date.now()-t0)/1000)),...(ab?{ab:1}:{}),ts:Date.now()}; if(w.split(/\s+/).length>3)er(c,{w}); t.merke(); };
+ const ab=await new Promise(ok=>{ const ta=h('textarea',{rows:2,maxlength:240,'aria-label':'Dein Merksatz',placeholder:'Das Wichtigste ist …',on:{input:e=>w=kurz(e.target.value,240)}}); ta.value=st().er?.[c]?.w||'';
+  t.neu('aufgabe',t.kopf(null,h('span.zaehler',{},'Input')),nach?h('p.hinweis',{},'Das saß noch nicht ganz. Hier ist der Input dazu. Danach geht es mit den Aufgaben weiter.'):h('p.klein',{},'Lies und schau dir zuerst alles in Ruhe an. Danach kommen die Aufgaben. Den Input kannst du dabei jederzeit wieder öffnen.'),!nach&&t.link('Das kann ich schon, direkt zu den Aufgaben',()=>ok(1)),
+   h('section.karte.info',{},LP.input.voll(i),!t.opt().einfach&&h('details.kl',{},h('summary',{},'✍️ Eigener Merksatz (freiwillig)'),h('p.klein',{},'Du findest ihn später unter „Mein Stand“. Schreibe keine Namen.'),ta)),
+   t.haupt('Fertig, jetzt zu den Aufgaben',async()=>{ if((Date.now()-t0)/1000<i.min*15&&!nach&&!await LP.ui.fenster('Schon fertig?',h('p',{},`Für diesen Input brauchst du etwa ${i.min} Minuten. Wenn du ihn nur überfliegst, werden die Aufgaben schwer.`),[['Weiter lesen',0,'haupt'],['Ich bin wirklich fertig',1]]))return; ok(0); })); });
+ if(!noch())return false; LP.ui.stumm(); fertig(ab); return true; };
 
 // ---------- Lernszenarien: erst entscheiden, später im Gespräch lösen (zu zweit, zu dritt oder allein mit der Seite)
 const PH=['Fall','Gespräch','Wendung','Ergebnis','Vergleich'];
-const fallBox=(s,auf)=>h('details.karte.kl.fallbox',{open:!!auf},h('summary',{},s.film?'📄 Den Fall noch einmal ansehen oder lesen':'📄 Den Fall noch einmal lesen'),LP.ui.film(s.film),h('p',{},s.rolle),s.sit.map(x=>h('p',{},md(x))));
+const inputs=s=>h('p.mitte',{},[...new Set(s.k.map(LP.inputVon))].filter(Boolean).map(i=>h('button.link',{type:'button',klick:()=>LP.input.fenster(i)},'📖 Input: '+i.t)));
+const fallBox=(s,auf)=>[h('details.karte.kl.fallbox',{open:!!auf},h('summary',{},s.film?'📄 Den Fall noch einmal ansehen oder lesen':'📄 Den Fall noch einmal lesen'),LP.ui.film(s.film),h('p',{},s.rolle),s.sit.map(x=>h('p',{},md(x)))),inputs(s)];
 const kopfS=(s,extra)=>t.kopf(null,h('span.zaehler',{},extra||'Lernszenario'));
 const X=s=>N.szVon(st(),s.id);
 const seite=(s,ph,...k)=>new Promise(ok=>t.neu('aufgabe',kopfS(s),weg(PH,ph),...k.map(f=>typeof f==='function'?f(ok):f)));
@@ -581,7 +630,7 @@ const beispiel=(titel,text)=>h('details.kl.bspantw',{},h('summary',{},titel),h('
 L.szene=async(s,art)=>{ const noch=t.anlauf(); let x=X(s);
  // 1. Fall und spontane Entscheidung
  if(x.v1===undefined){ const v=await seite(s,0,ok=>[h('section.karte.szene',{},h('p.ober',{},'Lernszenario · '+LP.kapitel[s.kap].n),h('h1',{tabindex:'-1',kl:'kleiner'},s.t),h('p.klein',{},s.rolle),LP.ui.film(s.film),s.film&&h('h3',{},'Der Fall zum Nachlesen'),s.sit.map(y=>h(s.film?'p':'p.gross',{},md(y))),h('h2.frage',{},s.frage),h('p.klein',{},'Entscheide spontan, ohne nachzuschlagen. Es wird nicht bewertet.'),wahl(s.v,N.szFolge(s),ok),lies([s.t+'.',s.rolle,...s.sit,s.frage].join(' '))),art&&h('p.mitte',{},t.link('Später machen',()=>{spaeter(s);t.weiter();}))]); if(!noch())return; sz(s.id,{v1:v}); x=X(s);
-  if(art!=='loesen'){ await seite(s,0,ok=>[h('section.karte',{},h('p.ober',{},s.t),h('h2',{tabindex:'-1'},'Deine erste Meinung'),h('p.blase',{},'„'+s.v[v]+'“'),h('h3',{},'👥 Eine Minute Austausch'),h('p',{},'Frag jemanden neben dir: Wie siehst du das? Nennt beide einen Grund. Seid ihr verschiedener Meinung, versucht euch zu überzeugen.'),h('p.klein',{},'Du bist gerade allein? Dann überlege, was jemand mit der anderen Meinung sagen würde.'),h('h3',{},'Das müsst ihr klären, um sicher zu entscheiden:'),h('ul',{},s.wissen.map(w=>h('li',{},w))),h('p.klein',{},'Dafür kommen jetzt die Stationen. Danach löst du den Fall im Gespräch.')),t.haupt(art==='start'?'Erste Station starten':'Weiter',ok)]); if(!noch())return; return art==='start'?t.weiter():t.start(); } }
+  if(art!=='loesen'){ await seite(s,0,ok=>[h('section.karte',{},h('p.ober',{},s.t),h('h2',{tabindex:'-1'},'Deine erste Meinung'),h('p.blase',{},'„'+s.v[v]+'“'),h('h3',{},'👥 Eine Minute Austausch'),h('p',{},'Frag jemanden neben dir: Wie siehst du das? Nennt beide einen Grund. Seid ihr verschiedener Meinung, versucht euch zu überzeugen.'),h('p.klein',{},'Du bist gerade allein? Dann überlege, was jemand mit der anderen Meinung sagen würde.'),h('h3',{},'Das müsst ihr klären, um sicher zu entscheiden:'),h('ul',{},s.wissen.map(w=>h('li',{},w))),h('p.klein',{},'Dafür kommt jetzt der Input. Danach übst du an den Stationen, und am Ende löst du den Fall im Gespräch.')),t.haupt(art==='start'?'Weiter zum Input':'Weiter',ok)]); if(!noch())return; return art==='start'?t.weiter():t.start(); } }
  const noch1=art==='nochmal';if(x.e&&!noch1)return L.schluss(s);
  // Aus dem Kapitel geöffnet, aber die Stationen fehlen noch: selbst entscheiden
  if(!art&&!x.m&&!s.k.every(c=>N.fertig(N.von(st(),c)))){ const los=await seite(s,0,ok=>[h('section.karte',{},h('p.ober',{},'Lernszenario'),h('h1',{tabindex:'-1',kl:'kleiner'},s.t),h('p',{},'Leichter geht es, wenn du zuerst diese Kann-Sätze erarbeitest: '+s.k.filter(c=>!N.fertig(N.von(st(),c))).join(', ')+'. Danach kommt der Fall von selbst.')),t.haupt('Erst die Stationen',()=>ok(0)),h('p.mitte',{},t.link('Trotzdem jetzt lösen',()=>ok(1)))]); if(!noch())return; if(!los)return t.start(); }
@@ -692,10 +741,10 @@ app.anmeldung=(hinweis)=>{ let art='an'; const f=h('div.karte'); const mal=()=>{
   f.append(h('div.segm.breit',{},[['an','Anmelden'],['neu','Neu hier']].map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===art),klick:()=>{art=v;hinweis='';mal();}},t))),form); if(art==='an')f.append(h('p.klein',{},'PIN vergessen? Deine Lehrkraft kann dir eine neue geben.')); };
  mal(); neu('anmeldung',h('div.held',{},h('p.ober',{},'Automobilkaufleute · Lernfeld 3'),h('h1',{tabindex:'-1'},'Lernpfad LF 3'),h('p',{},'Dein Weg zur Klassenarbeit: Du übst genau das, was du noch nicht kannst.')),f,h('p.mitte',{},link('Erst einmal ohne Anmeldung ausprobieren',()=>{Object.assign(d,{probe:true,token:'',kennung:'Probe',st:N.neu()});Z.merke('probe',true);app.start();})),h('p.mitte.klein',{},link('Welche Daten werden gespeichert?',app.daten)),h('p.mitte.klein',{},h('a',{href:'lehrer.html'},'Für Lehrkräfte: zum Lehrkraftbereich'))); };
 app.neuAnmelden=t=>{ d.token=''; Z.merke('token',''); app.anmeldung(t||'Bitte melde dich neu an.'); };
-app.erklaerung=()=>fenster('So funktioniert dein Lernpfad',[h('ol.schritte',{},['**Warm-up:** A1 bis '+N.folge[N.WARM.size-1]+' kurz wiederholen.','**Neues erarbeiten:** Du vermutest zuerst, liest dann in kurzen Schritten, schreibst deinen Merksatz und gehst zurück zum Fall.','**Üben:** Drei richtige in Folge, dann ist der Kann-Satz erarbeitet.','**Lernszenarien** kommen von selbst: erst ein Fall aus dem Autohaus, nach den Stationen löst du ihn im Gespräch, am besten zu zweit. In manchen Fällen kann eine KI die andere Person spielen.','**Fehler sind okay:** Du bekommst eine Erklärung und sofort eine ähnliche Aufgabe.','**In der nächsten Stunde** wiederholst du höchstens 5 Minuten. Was dann noch sitzt, ist gesichert.'].map(t=>h('li',{},md(t))))],[['Los geht’s',1,'haupt']]);
+app.erklaerung=()=>fenster('So funktioniert dein Lernpfad',[h('ol.schritte',{},['**Warm-up:** A1 bis '+N.folge[N.WARM.size-1]+' kurz wiederholen.','**Erst der Input:** Vor neuen Kann-Sätzen bekommst du Text, Bild und oft ein Video dazu. Das dauert 3 bis 10 Minuten. Du kannst den Input später bei jeder Aufgabe wieder öffnen.','**Üben:** Drei richtige in Folge, dann ist der Kann-Satz erarbeitet.','**Lernszenarien** kommen von selbst: erst ein Fall aus dem Autohaus, nach den Stationen löst du ihn im Gespräch, am besten zu zweit. In manchen Fällen kann eine KI die andere Person spielen.','**Fehler sind okay:** Du bekommst eine Erklärung und sofort eine ähnliche Aufgabe.','**In der nächsten Stunde** wiederholst du höchstens 5 Minuten. Was dann noch sitzt, ist gesichert.'].map(t=>h('li',{},md(t))))],[['Los geht’s',1,'haupt']]);
 
 // ---------- Lernweg (Erarbeitung und Lernszenarien, siehe lernweg.js)
-const W=LP.lernweg({neu:(...a)=>neu(...a),kopf:(...a)=>kopf(...a),haupt,neben,link,film:v=>film(v),info:c=>info(c),station:c=>station(c),weiter:()=>weiter(),start:()=>app.start(),opt:()=>opt,merke:()=>{d.st.ts=Date.now();speichern();},anlauf:()=>{const ich=++lauf;return ()=>ich===lauf&&ort==='aufgabe';}}); app.lernweg=W;
+const W=LP.lernweg({neu:(...a)=>neu(...a),kopf:(...a)=>kopf(...a),haupt,neben,link,station:c=>station(c),weiter:()=>weiter(),start:()=>app.start(),opt:()=>opt,merke:()=>{d.st.ts=Date.now();speichern();},anlauf:()=>{const ich=++lauf;return ()=>ich===lauf&&ort==='aufgabe';}}); app.lernweg=W;
 // ---------- Start
 const kurzText=(k,i)=>{ if(i===0)return k.u; const w=k.k.filter(c=>N.WARM.has(c)); return !w.length?k.u:w.length===k.k.length?'Kurze Wiederholung '+w[0]+' bis '+w[w.length-1]:k.u+' ('+w.join(', ')+' nur kurz)'; };
 app.start=()=>{ const p=N.plan(d.st,d.cfg),sz=N.szPlan(d.st,d.cfg),z=N.zaehle(d.st),t=tageBis(),ziel=zielHeute(p),neuTag=!d.st.n; const warmOffen=[...N.WARM].filter(c=>!N.fertig(N.von(d.st,c)));
@@ -714,7 +763,8 @@ const checkBanner=()=>{ const b=$('#ckb'); if(!b)return; leeren(b); const c=d.ch
 app.nachSync=e=>{ const s=$('#netz'); if(s){s.hidden=d.probe||Z.status==='ok';} if(ort==='start'){ e?app.start():checkBanner(); } };
 setInterval(()=>{ if((ort==='start')&&d.token&&!d.probe&&document.visibilityState==='visible'&&LP.API)Z.ruf('puls',{token:d.token}).then(r=>{d.cfg=r.cfg;d.check=r.check;Z.merke('cfg',r.cfg);checkBanner();}).catch(()=>{}); },25000);
 
-const kapitel=i=>{ const k=LP.kapitel[i],muss=N.plan(d.st,d.cfg).muss.length; neu('kapitel',link('‹ Zurück',app.start),h('h1',{tabindex:'-1'},k.i+' '+k.n),h('p',{},k.u),muss>0&&h('p.hinweis',{},'Zuerst kommt die kurze Wiederholung (höchstens 5 Minuten). Neue Stationen öffnen sich danach.'),h('div.liste',{},k.k.flatMap(c=>[zeileK(c),...LP.szen.filter(s=>s.kap===i&&k.k.filter(y=>s.k.includes(y)).pop()===c).map(W.zeile)])),k.w&&S[k.w==='baum'?'baum':k.w]&&k.w!=='baum'&&neben('Werkzeug öffnen: '+S[k.w].titel,()=>werkzeug(k.w))); };
+const kapitel=i=>{ const k=LP.kapitel[i],muss=N.plan(d.st,d.cfg).muss.length; neu('kapitel',link('‹ Zurück',app.start),h('h1',{tabindex:'-1'},k.i+' '+k.n),h('p',{},k.u),muss>0&&h('p.hinweis',{},'Zuerst kommt die kurze Wiederholung (höchstens 5 Minuten). Neue Stationen öffnen sich danach.'),h('div.liste',{},k.k.flatMap(c=>[LP.inputVon(c)?.k[0]===c&&zeileI(LP.inputVon(c)),zeileK(c),...LP.szen.filter(s=>s.kap===i&&k.k.filter(y=>s.k.includes(y)).pop()===c).map(W.zeile)])),k.w&&S[k.w==='baum'?'baum':k.w]&&k.w!=='baum'&&neben('Werkzeug öffnen: '+S[k.w].titel,()=>werkzeug(k.w))); };
+const zeileI=i=>h('button.kzeile.inzeile',{type:'button',klick:()=>LP.input.fenster(i)},h('span.code',{'aria-hidden':'true'},'📖'),h('span.kt',{},i.t,h('small',{},`Input für ${i.k.join(', ')}, etwa ${i.min} Minuten`+(d.st.inp?.[i.id]&&!d.st.inp[i.id].ab?' · ✓ gelesen':''))));
 const zeileK=c=>{ const x=N.von(d.st,c); return h('button.kzeile',{type:'button',klick:()=>detail(c)},h('span.code',{},c),h('span.kt',{},LP.kann[c].t,h('small',{},chip(x),x.hk?' von der Lehrkraft abgehakt':'',x.tg.length?' · zuletzt '+datum(x.tg[x.tg.length-1]):''))); };
 
 // ---------- Mein Stand
@@ -728,39 +778,34 @@ const detail=c=>{ const x=N.von(d.st,c),i=LP.kapVon(c),o=N.kapOffen(d.st,i,d.cfg
  neu('detail',link('‹ Zurück',()=>kapitel(i)),h('p.ober',{},'Kann-Satz '+c),h('h1',{tabindex:'-1',kl:'kleiner'},kSatz(c)),h('p',{},chip(x)),
  h('section.karte',{},h('h2',{},'Was du hier gemacht hast'),x.n?[h('p',{},`${x.n} Aufgaben, davon ${x.r} richtig. Geübt am: `+x.tg.map(datum).join(', ')+'.'),h('p.nachweis',{},!N.WARM.has(c)&&[h('span',{kl:x.s2?'ja':''},(x.s2?'✓':'○')+' an einem Fall angewendet'),h('span',{kl:x.bg?'ja':''},(x.bg?'✓':'○')+' begründet'),h('span',{kl:x.pf?'ja':''},(x.pf?'✓':'○')+' Profi-Aufgabe')]),x.wd&&N.fertig(x)&&h('p.klein',{},'Nächste Wiederholung: ab '+datum(N.istStunde(x.wd,d.cfg.klasse)?x.wd:N.naechsteStunde(x.wd,d.cfg.klasse)||x.wd)),g.length>0&&h('p',{},'Achte auf: '+g.slice(0,3).map(t=>LP.tags[t].n).join('; '))]:h('p',{},'Noch nichts. Hier ist alles offen.')),
  d.st.er?.[c]?.w&&h('section.karte',{},h('h2',{},'Dein Merksatz'),h('p',{},'„'+d.st.er[c].w+'“')),
- !o&&h('p.hinweis',{},'Das Kapitel ist noch nicht offen. Die Erklärung kannst du schon lesen.'),h('div.knopfreihe',{},o&&haupt(sperr?'Erst kurz wiederholen':x.n?'Weiter üben':'Station starten',()=>sperr?weiter():station(c)),neben(LP.kann[c].info?'📖 Infoseite':'Erklärung lesen',async()=>{await info(c,'Zurück');detail(c);}),o&&x.n>0&&N.itemsVon(c).some(i=>i.s===3)&&neben('Profi-Aufgabe',()=>station(c,{profi:true})))); };
+ !o&&h('p.hinweis',{},'Das Kapitel ist noch nicht offen. Die Erklärung kannst du schon lesen.'),h('div.knopfreihe',{},o&&haupt(sperr?'Erst kurz wiederholen':x.n?'Weiter üben':'Station starten',()=>sperr?weiter():station(c)),LP.inputVon(c)?neben(`📖 Input (${LP.inputVon(c).min} Minuten)`,()=>LP.input.fenster(LP.inputVon(c))):neben('Erklärung lesen',async()=>{await karte(c);detail(c);}),o&&x.n>0&&N.itemsVon(c).some(i=>i.s===3)&&neben('Profi-Aufgabe',()=>station(c,{profi:true})))); };
 
-// ---------- Infoseite: Fall, Video, Grafik, Erklärung. Ohne Infotext bleibt es bei der Erklärkarte.
-const film=v=>LP.ui.film(v&&(LP.filme||{})[v]&&{id:v,...LP.filme[v]},'Erklärvideo');
-const info=(c,knopf='Verstanden, jetzt üben')=>{ const k=LP.kann[c],i=k.info; if(!i)return karte(c); return new Promise(ok=>{ const text=[i.sit,...i.abs.flatMap(([u,t])=>[u+'.',t]),'Merke: '+k.merke].join(' ');
- neu('aufgabe',kopf(c),h('section.karte.info',{},h('p.ober',{},'Infoseite zu '+c),h('h2',{tabindex:'-1'},k.kurz),h('div.bsp',{},h('b',{},'Der Fall'),h('p',{},md(i.sit))),film(i.v),h('figure',{},LP.grafik.bild(c)),i.abs.map(([u,t])=>[h('h3',{},u),h('p',{},md(t))]),h('p.merke',{},'💡 ',k.merke),i.buch&&h('p.klein',{},'📘 Zum Nachlesen im Arbeitsheft: '+i.buch),neben('🔊 Vorlesen',()=>LP.ui.lies(text))),haupt(knopf,ok)); }); };
-app.info=info;
 // ---------- Erklärkarte
-const karte=(c,anders)=>new Promise(ok=>{ const k=LP.kann[c]; const text=[k.kurz,...(anders?[k.anders]:k.punkte||[]),!anders&&k.bsp,'Merke: '+k.merke].filter(Boolean).join(' '); neu('aufgabe',kopf(c),h('section.karte.erkl',{},h('p.ober',{},anders?'Noch einmal anders erklärt':'Erklärung zu '+c),h('h2',{tabindex:'-1'},anders&&k.anders?'Stell es dir so vor':k.kurz),anders&&k.anders?h('p.gross',{},md(k.anders)):[k.punkte&&h('ul',{},k.punkte.map(p=>h('li',{},md(p)))),k.bsp&&h('div.bsp',{},h('b',{},'Beispiel'),h('p',{},md(k.bsp)))],h('p.merke',{},'💡 ',k.merke),neben('🔊 Vorlesen',()=>LP.ui.lies(text))),haupt('Verstanden, weiter',ok)); });
+const karte=(c,anders)=>new Promise(ok=>{ const k=LP.kann[c]; const text=[k.kurz,...(anders?[k.anders]:k.punkte||[]),!anders&&k.bsp,'Merke: '+k.merke].filter(Boolean).join(' '); neu('aufgabe',kopf(c),h('section.karte.erkl',{},h('p.ober',{},anders?'Noch einmal anders erklärt':'Erklärung zu '+c),h('h2',{tabindex:'-1'},anders&&k.anders?'Stell es dir so vor':k.kurz),anders&&k.anders?h('p.gross',{},md(k.anders)):[k.punkte&&h('ul',{},k.punkte.map(p=>h('li',{},md(p)))),k.bsp&&h('div.bsp',{},h('b',{},'Beispiel'),h('p',{},md(k.bsp)))],h('p.merke',{},'💡 ',k.merke),h('div.knopfreihe',{},neben('🔊 Vorlesen',()=>LP.ui.lies(text)),LP.input.knopf(c,'📖 Ganzer Input dazu'))),haupt('Verstanden, weiter',ok)); });
 const kopf=(c,extra)=>h('div.akopf',{},h('button.zu',{type:'button','aria-label':'Beenden',klick:app.start},'✕'),c&&h('div.kmini',{},h('b',{},c),' ',LP.kann[c].t),extra);
 const punkte=(c)=>{ const x=N.von(d.st,c),n=N.noetig(x,c); return h('div.serie',{'aria-label':`${Math.min(x.se,n)} von ${n} richtig in Folge`},Array.from({length:n},(_,i)=>h('i',{kl:i<x.se?'an':''})),!N.WARM.has(c)&&x.s!=='wackelt'&&[h('span',{kl:x.s2?'ja':''},(x.s2?'✓':'○')+' Anwenden'),h('span',{kl:x.bg?'ja':''},(x.bg?'✓':'○')+' Begründen')]); };
 
 // Eine Aufgabe stellen, verbuchen und Rückmeldung zeigen. Liefert {b,erg,tag}
-const runde=async(it,o={})=>{ const c=it.k, feld=h('div.karte.aufg'); neu('aufgabe',kopf(c,o.zaehler&&h('span.zaehler',{},o.zaehler)),o.modus==='loop'&&punkte(c),h('div.werkz',{},h('span.stufe',{},['','Basis','Plus','Profi'][it.s]),h('button.link',{type:'button',klick:()=>LP.ui.lies(LP.auf.vorlese(it))},'🔊 Vorlesen')),feld);
+const runde=async(it,o={})=>{ const c=it.k, feld=h('div.karte.aufg'); neu('aufgabe',kopf(c,o.zaehler&&h('span.zaehler',{},o.zaehler)),o.modus==='loop'&&punkte(c),h('div.werkz',{},h('span.stufe',{},['','Basis','Plus','Profi'][it.s]),o.modus!=='wdh'&&LP.input.knopf(c),h('button.link',{type:'button',klick:()=>LP.ui.lies(LP.auf.vorlese(it))},'🔊 Vorlesen')),feld);
  const e=await LP.auf.zeige(it,feld,{einfach:opt.einfach,ki:d.cfg.ki&&d.token?(i,text,r)=>Z.ruf('ki',{token:d.token,i:i.id,text,runde:r}):null}); const vor=JSON.stringify(d.st); const res=N.buche(d.st,it,e.erg,{sicher:o.sicher,tag:e.tag,schnell:e.schnell,modus:o.modus});
  const ev={t:Date.now(),i:it.id,r:e.erg==='ok'?1:e.erg==='halb'?2:0,m:o.modus,d:Math.round(e.ms/1000)}; if(o.sicher!==undefined)ev.c=o.sicher?1:0; if(e.erg!=='ok'&&(e.tag))ev.g=e.tag; if(e.schnell)ev.z=1; if(e.text)ev.x=e.text; if(e.selbst)ev.w=1; speichern(ev);
  return new Promise(ok=>{ const x=res.x,art=e.erg==='nein'?N.fehlerArt(x,{tag:e.tag,sicher:o.sicher}):''; const b=h('div.rueck',{kl:e.erg,role:'status',tabindex:'-1'}); const raten=e.erg==='ok'&&!e.schnell&&!e.text&&it.t!=='kalk'&&it.t!=='sim';
   LP.ui.an(b,[h('h3',{},e.schnell&&e.erg==='ok'?'Richtig, aber sehr schnell':e.erg==='ok'?'Richtig':e.erg==='halb'?'Fast':'Noch nicht richtig'),e.schnell&&e.erg==='ok'&&h('p',{},'Das zählt noch nicht. Lies die nächste Aufgabe in Ruhe.'),e.fb&&h('p',{},e.fb),it.e&&!(e.fb&&it.e===e.fb)&&h('p',{},it.e),
    art==='konzept'&&LP.tags[e.tag]&&h('div.tagbox',{},h('b',{},'Hier steckt eine typische Verwechslung: '+LP.tags[e.tag].n),h('p',{},LP.tags[e.tag].h)),art==='fluechtig'&&h('p.klein',{},'Vermutlich ein Flüchtigkeitsfehler, sonst sitzt es bei dir.'),
-   e.erg==='halb'&&!e.schnell&&h('p.klein',{},'Das zählt weder als Fehler noch als geschafft. Gleich kommt eine neue Chance.'),
+   e.erg!=='ok'&&h('p',{},LP.input.knopf(c,'📖 Im Input nachlesen')),e.erg==='halb'&&!e.schnell&&h('p.klein',{},'Das zählt weder als Fehler noch als geschafft. Gleich kommt eine neue Chance.'),
    haupt(e.erg==='nein'&&o.modus==='loop'?'Ähnliche Aufgabe versuchen':'Weiter',()=>ok({res,erg:res.erg,tag:e.tag})),raten&&link('Ich habe geraten',()=>{ d.st=Object.assign(N.neu(),JSON.parse(vor)); const r2=N.buche(d.st,it,'halb',{modus:o.modus}); speichern({t:Date.now(),i:it.id,r:2,m:'geraten'}); toast('Danke für die Ehrlichkeit. Du bekommst noch eine Aufgabe dazu.'); ok({res:r2,erg:'halb'}); })]); feld.after(b); b.focus({preventScroll:true}); b.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }); };
 
 // ---------- Die Lernschleife für einen Kann-Satz
 let lauf=0;
 const station=async(c,o={})=>{ const ich=++lauf,noch=()=>ich===lauf&&ort==='aufgabe'; const warm=N.WARM.has(c); let x=N.von(d.st,c); if(x.hi&&x.wd<=N.tag()){x.hi=0;x.lo=0;x.wd='';} let sicher,erste=x.n===0;const frei=N.fertig(x);
  if(o.profi){ const it=N.itemsVon(c).find(i=>i.s===3); await runde(it,{modus:'profi'}); if(noch())detail(c); return; }
- if(erste&&!warm){ const w=await new Promise(ok=>{ neu('aufgabe',kopf(c),h('section.karte',{},h('p.ober',{},'Check-in'),h('h2',{tabindex:'-1'},kSatz(c)),h('p',{},'Schätz dich ein, bevor es losgeht. Sei ehrlich, das bestimmt deinen Weg.'),h('div.opts',{},[['neu','Das ist neu für mich'],['unsicher','Ich bin unsicher'],['ja','Das kann ich schon']].map(([v,t])=>h('button.opt',{type:'button',klick:()=>ok(v)},t))))); });
-  if(w==='ja')sicher=true; else { if(LP.kann[c].info?.tipp)await W.erarbeite(c); else await info(c); if(ort!=='aufgabe'||lauf>ich+1)return; lauf=ich; } if(!noch())return; }
+ const inp=LP.inputVon(c),lesen=async nach=>{ await W.input(inp,nach); if(ort!=='aufgabe'||lauf>ich+1)return false; lauf=ich; return true; };
+ if(erste&&!warm&&inp){ if(!d.st.inp?.[inp.id]&&!await lesen())return; if(d.st.inp[inp.id].ab)sicher=true; }
  let tag='',vor=false;
  for(let n=0;n<14;n++){ x=N.von(d.st,c); if(N.fertig(x)&&!(frei&&n<3))break; const check=x.n===0&&sicher!==undefined; const it=N.naechste(d.st,c,{tag,check:check||(warm&&x.n===0)}); const r=await runde(it,{modus:check?'check':'loop',sicher:check?sicher:undefined}); if(ich!==lauf)return; tag=r.erg==='nein'?r.tag:'';
   if(r.res.art==='hilfe'){ neu('aufgabe',kopf(c),h('section.karte',{},h('h2',{tabindex:'-1'},'Zeit für Hilfe'),h('p',{},'Du hast dich angestrengt, aber dieser Kann-Satz will noch nicht. Das ist normal.'),h('ul',{},h('li',{},'Frag jemanden aus der Klasse, der ihn schon hat.'),h('li',{},'Deine Lehrkraft sieht in ihrer Übersicht, dass du hier Hilfe brauchst.'),h('li',{},(inStunde()||'Beim nächsten Üben')+' legt dir die Seite den Kann-Satz noch einmal vor.')),h('p.merke',{},'💡 ',LP.kann[c].merke)),haupt('Weiter mit etwas anderem',app.start)); return; }
   if(N.fertig(r.res.x)&&r.res.art)return geschafft(c,r.res.art);
-  x=r.res.x; if(r.erg==='nein'&&!warm&&(x.fr===2)&&LP.kann[c].anders){await karte(c,true);if(ich!==lauf)return;} else if(r.erg==='nein'&&!vor&&(check||warm)){vor=true;await karte(c);if(ich!==lauf)return;} else if(check&&r.erg!=='ok'&&!vor){vor=true;await karte(c);if(ich!==lauf)return;} }
+  x=r.res.x; if(r.erg==='nein'&&!warm&&(x.fr===2)&&LP.kann[c].anders){await karte(c,true);if(ich!==lauf)return;} else if(!warm&&check&&r.erg!=='ok'&&!vor){vor=true;if(!await lesen(true))return;} else if(r.erg==='nein'&&!vor&&(check||warm)){vor=true;await karte(c);if(ich!==lauf)return;} }
  if(N.fertig(N.von(d.st,c)))geschafft(c,'geuebt'); else app.start(); };
 const geschafft=(c,art)=>{ if(N.WARM.has(c)&&art!=='geuebt')return weiter(); const p=N.plan(d.st,d.cfg),ziel=zielHeute(p),profi=N.itemsVon(c).some(i=>i.s===3)&&!N.von(d.st,c).pf&&art!=='geuebt'; neu('aufgabe',kopf(c),h('section.karte.geschafft',{},h('div.gross2',{'aria-hidden':'true'},art==='gesichert'?'★':'✓'),h('h2',{tabindex:'-1'},art==='gesichert'?'Gesichert':art==='repariert'?'Wieder fest':art==='geuebt'?'Gut geübt':'Kann-Satz erarbeitet'),h('p',{},kSatz(c)),h('p.merke',{},'💡 ',LP.kann[c].merke),h('p.klein',{},art==='erarbeitet'?inStunde()?inStunde()+' fragt die Seite kurz nach. Sitzt er dann noch, ist er gesichert.':'Für die Klassenarbeit reicht das. Du musst ihn nicht noch einmal zeigen.':'')),
  p.heute===ziel&&art==='erarbeitet'&&h('p.hinweis',{},`🎉 Ziel für heute geschafft: ${ziel} Kann-Sätze heute.`),h('div.knopfreihe',{},(p.muss.length||p.stationen.length)&&haupt('Weiter',weiter),profi&&neben('Profi-Aufgabe dazu',()=>station(c,{profi:true})),neben('Schluss für jetzt',app.start))); };
