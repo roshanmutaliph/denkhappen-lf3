@@ -572,7 +572,7 @@ A.zeige = (it,box,o={}) => new Promise(fertig=>{
 const N=LP.kern, P='lp3.'; const A=LP.netz={};
 A.ruf = async (aktion,daten={},zeit=30000) => { if(!LP.API) throw {fehler:'Der Server ist noch nicht verbunden.',code:'netz'}; const c=new AbortController(),t=setTimeout(()=>c.abort(),zeit); let r;
  try{ const a=await fetch(LP.API,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aktion,...daten}),signal:c.signal}); r=await a.json(); }
- catch(e){ throw {fehler:'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.',code:'netz'}; } finally{clearTimeout(t);} if(!r.ok) throw r; return r; };
+ catch(e){ throw {fehler:'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.',code:'netz'}; } finally{clearTimeout(t);} if(!r.ok){ if(LP.app&&/^KI-Fehler/.test(r.fehler||''))r.fehler='Die KI antwortet gerade nicht.'; throw r; } return r; };
 // Eigenes Gerät: localStorage. Fremdes Gerät: nur bis das Fenster zugeht.
 const kurz=()=>{try{return sessionStorage.getItem(P+'kurz')==='1'}catch(e){return false}}; const lager=()=>kurz()?sessionStorage:localStorage; const mem={};
 A.lies=(k,s)=>{try{const v=lager().getItem(P+k);return v===null?s:JSON.parse(v);}catch(e){return k in mem?mem[k]:s;}};
@@ -583,7 +583,7 @@ let laeuft=null,t=null,warte=0,bis=0; A.status='ok';
 A.sync=()=>laeuft||(laeuft=(async()=>{ const d=LP.app.d; if(!d.token||d.probe) return;
  try{ for(let v=0;v<3;v++){ const q=A.lies('q',[]).slice(0,120), b=q.length?q[0].t+'-'+q.length:'', neu=A.lies('neu',false), ts=d.st.ts, rev=d.rev;
    const r=await A.ruf('sync',{token:d.token,rev,stand:neu?d.st:null,b,ev:q}); if(q.length)A.merke('q',A.lies('q',[]).slice(q.length));
-   const fremd=r.stand!==undefined; if(fremd){ if(r.stand)d.st=N.vereine(d.st,r.stand); } else if(neu&&d.st.ts===ts)A.merke('neu',false);
+   const fremd=r.stand!==undefined; if(fremd){ if(r.stand)d.st=N.vereine(d.st,r.stand); else if(Object.keys(d.st.k||{}).length)A.merke('neu',true); } else if(neu&&d.st.ts===ts)A.merke('neu',false);
    d.rev=r.rev; d.cfg=r.cfg; d.lk=r.lk; d.check=r.check; const e=N.eingriff(d.st,r.lk); if(e){A.merke('neu',true);LP.ui.toast('Deine Lehrkraft hat etwas in deiner Kann-Liste geändert.');}
    A.merke('stand',d.st);A.merke('rev',d.rev);A.merke('cfg',d.cfg); A.status='ok';warte=0; LP.app.nachSync&&LP.app.nachSync(e||fremd);
    if(!A.lies('neu',false)&&!A.lies('q',[]).length)break; } }
