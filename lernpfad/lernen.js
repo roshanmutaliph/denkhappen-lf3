@@ -16,6 +16,8 @@ U.balken = (p,name) => U.h('div.balken',{role:'progressbar','aria-valuenow':Math
 U.datum = t => { if(!t)return '–'; const [y,m,d]=String(t).slice(0,10).split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}); };
 // Vorlesen: Stimme des Geräts, kein Dienst im Internet nötig
 U.lies = t => { if(!('speechSynthesis' in window)){U.toast('Vorlesen geht in diesem Browser nicht.');return;} const s=speechSynthesis; if(s.speaking){s.cancel();return;} const u=new SpeechSynthesisUtterance(t.replace(/\*\*/g,'').replace(/§§/g,'Paragrafen').replace(/§/g,'Paragraf').replace(/BGB/g,'B G B')); u.lang='de-DE'; u.rate=.95; const v=s.getVoices().find(v=>v.lang==='de-DE'&&v.localService)||s.getVoices().find(v=>v.lang.startsWith('de')); if(v)u.voice=v; s.speak(u); };
+// Video erst beim Antippen laden. f: {id,t,d,v}
+U.film = (f,art='Video zum Fall') => { if(!f)return null; const u='videos/'+f.id,q='?v='+f.v,box=U.h('div.film',{}); box.append(U.h('button.filmknopf',{type:'button',klick:()=>{ const e=U.h('video',{src:u+'.mp4'+q,poster:u+'.jpg'+q,controls:true,playsinline:true,preload:'metadata','aria-label':art+': '+f.t}); U.leeren(box).append(e); U.stumm(); e.play().catch(()=>{}); }},U.h('img',{src:u+'.jpg'+q,alt:'',loading:'lazy'}),U.h('span',{},'▶ Video: '+f.t,U.h('small',{},f.d+' Minuten, mit Text. Am besten im Vollbild und quer.')))); return box; };
 U.stumm = () => { try{speechSynthesis.cancel();}catch(e){} };
 })();
 
@@ -568,7 +570,7 @@ L.erarbeite=async c=>{ const k=LP.kann[c],i=k.info,noch=t.anlauf(); const alles=
 
 // ---------- Lernszenarien: erst entscheiden, später im Gespräch lösen (zu zweit, zu dritt oder allein mit der Seite)
 const PH=['Fall','Gespräch','Wendung','Ergebnis','Vergleich'];
-const fallBox=(s,auf)=>h('details.karte.kl.fallbox',{open:!!auf},h('summary',{},'📄 Den Fall noch einmal lesen'),h('p',{},s.rolle),s.sit.map(x=>h('p',{},md(x))));
+const fallBox=(s,auf)=>h('details.karte.kl.fallbox',{open:!!auf},h('summary',{},s.film?'📄 Den Fall noch einmal ansehen oder lesen':'📄 Den Fall noch einmal lesen'),LP.ui.film(s.film),h('p',{},s.rolle),s.sit.map(x=>h('p',{},md(x))));
 const kopfS=(s,extra)=>t.kopf(null,h('span.zaehler',{},extra||'Lernszenario'));
 const X=s=>N.szVon(st(),s.id);
 const seite=(s,ph,...k)=>new Promise(ok=>t.neu('aufgabe',kopfS(s),weg(PH,ph),...k.map(f=>typeof f==='function'?f(ok):f)));
@@ -578,7 +580,7 @@ const beispiel=(titel,text)=>h('details.kl.bspantw',{},h('summary',{},titel),h('
 
 L.szene=async(s,art)=>{ const noch=t.anlauf(); let x=X(s);
  // 1. Fall und spontane Entscheidung
- if(x.v1===undefined){ const v=await seite(s,0,ok=>[h('section.karte.szene',{},h('p.ober',{},'Lernszenario · '+LP.kapitel[s.kap].n),h('h1',{tabindex:'-1',kl:'kleiner'},s.t),h('p.klein',{},s.rolle),s.sit.map(y=>h('p.gross',{},md(y))),h('h2.frage',{},s.frage),h('p.klein',{},'Entscheide spontan, ohne nachzuschlagen. Es wird nicht bewertet.'),wahl(s.v,N.szFolge(s),ok),lies([s.t+'.',s.rolle,...s.sit,s.frage].join(' '))),art&&h('p.mitte',{},t.link('Später machen',()=>{spaeter(s);t.weiter();}))]); if(!noch())return; sz(s.id,{v1:v}); x=X(s);
+ if(x.v1===undefined){ const v=await seite(s,0,ok=>[h('section.karte.szene',{},h('p.ober',{},'Lernszenario · '+LP.kapitel[s.kap].n),h('h1',{tabindex:'-1',kl:'kleiner'},s.t),h('p.klein',{},s.rolle),LP.ui.film(s.film),s.film&&h('h3',{},'Der Fall zum Nachlesen'),s.sit.map(y=>h(s.film?'p':'p.gross',{},md(y))),h('h2.frage',{},s.frage),h('p.klein',{},'Entscheide spontan, ohne nachzuschlagen. Es wird nicht bewertet.'),wahl(s.v,N.szFolge(s),ok),lies([s.t+'.',s.rolle,...s.sit,s.frage].join(' '))),art&&h('p.mitte',{},t.link('Später machen',()=>{spaeter(s);t.weiter();}))]); if(!noch())return; sz(s.id,{v1:v}); x=X(s);
   if(art!=='loesen'){ await seite(s,0,ok=>[h('section.karte',{},h('p.ober',{},s.t),h('h2',{tabindex:'-1'},'Deine erste Meinung'),h('p.blase',{},'„'+s.v[v]+'“'),h('h3',{},'👥 Eine Minute Austausch'),h('p',{},'Frag jemanden neben dir: Wie siehst du das? Nennt beide einen Grund. Seid ihr verschiedener Meinung, versucht euch zu überzeugen.'),h('p.klein',{},'Du bist gerade allein? Dann überlege, was jemand mit der anderen Meinung sagen würde.'),h('h3',{},'Das müsst ihr klären, um sicher zu entscheiden:'),h('ul',{},s.wissen.map(w=>h('li',{},w))),h('p.klein',{},'Dafür kommen jetzt die Stationen. Danach löst du den Fall im Gespräch.')),t.haupt(art==='start'?'Erste Station starten':'Weiter',ok)]); if(!noch())return; return art==='start'?t.weiter():t.start(); } }
  const noch1=art==='nochmal';if(x.e&&!noch1)return L.schluss(s);
  // Aus dem Kapitel geöffnet, aber die Stationen fehlen noch: selbst entscheiden
@@ -729,7 +731,7 @@ const detail=c=>{ const x=N.von(d.st,c),i=LP.kapVon(c),o=N.kapOffen(d.st,i,d.cfg
  !o&&h('p.hinweis',{},'Das Kapitel ist noch nicht offen. Die Erklärung kannst du schon lesen.'),h('div.knopfreihe',{},o&&haupt(sperr?'Erst kurz wiederholen':x.n?'Weiter üben':'Station starten',()=>sperr?weiter():station(c)),neben(LP.kann[c].info?'📖 Infoseite':'Erklärung lesen',async()=>{await info(c,'Zurück');detail(c);}),o&&x.n>0&&N.itemsVon(c).some(i=>i.s===3)&&neben('Profi-Aufgabe',()=>station(c,{profi:true})))); };
 
 // ---------- Infoseite: Fall, Video, Grafik, Erklärung. Ohne Infotext bleibt es bei der Erklärkarte.
-const film=v=>{ const f=(LP.filme||{})[v]; if(!f)return null; const box=h('div.film',{}); box.append(h('button.filmknopf',{type:'button',klick:()=>{ const e=h('video',{src:'videos/'+v+'.mp4?v='+f.v,poster:'videos/'+v+'.jpg?v='+f.v,controls:true,playsinline:true,preload:'metadata','aria-label':'Erklärvideo: '+f.t}); leeren(box).append(e); LP.ui.stumm(); e.play().catch(()=>{}); }},h('img',{src:'videos/'+v+'.jpg?v='+f.v,alt:'',loading:'lazy'}),h('span',{},'▶ Video: '+f.t,h('small',{},f.d+' Minuten, mit Text. Am besten im Vollbild und quer.')))); return box; };
+const film=v=>LP.ui.film(v&&(LP.filme||{})[v]&&{id:v,...LP.filme[v]},'Erklärvideo');
 const info=(c,knopf='Verstanden, jetzt üben')=>{ const k=LP.kann[c],i=k.info; if(!i)return karte(c); return new Promise(ok=>{ const text=[i.sit,...i.abs.flatMap(([u,t])=>[u+'.',t]),'Merke: '+k.merke].join(' ');
  neu('aufgabe',kopf(c),h('section.karte.info',{},h('p.ober',{},'Infoseite zu '+c),h('h2',{tabindex:'-1'},k.kurz),h('div.bsp',{},h('b',{},'Der Fall'),h('p',{},md(i.sit))),film(i.v),h('figure',{},LP.grafik.bild(c)),i.abs.map(([u,t])=>[h('h3',{},u),h('p',{},md(t))]),h('p.merke',{},'💡 ',k.merke),i.buch&&h('p.klein',{},'📘 Zum Nachlesen im Arbeitsheft: '+i.buch),neben('🔊 Vorlesen',()=>LP.ui.lies(text))),haupt(knopf,ok)); }); };
 app.info=info;
