@@ -456,7 +456,7 @@ A.sync=()=>laeuft||(laeuft=(async()=>{ const d=LP.app.d; if(!d.token||d.probe) r
 A.plane=()=>{clearTimeout(t);t=setTimeout(()=>document.visibilityState==='visible'?A.sync():A.plane(),(45+Math.random()*20)*1000*Math.max(1,warte));};
 // Nach einer Antwort wird gebündelt gesendet, nicht nach jeder einzelnen. So bleibt der Server auch schnell, wenn die ganze Klasse gleichzeitig übt. Beim Verlassen der Seite geht der Rest sofort raus.
 const lokal=/^(127\.|localhost)/.test(location.hostname);
-A.bald=()=>{ const n=Date.now(); if(bis>n)return; const w=lokal?300:12000+Math.random()*10000; bis=n+w; clearTimeout(t); t=setTimeout(A.sync,w); };
+A.bald=()=>{ const n=Date.now(); if(bis>n)return; const w=lokal?300:20000+Math.random()*15000; bis=n+w; clearTimeout(t); t=setTimeout(A.sync,w); };
 // Anmelden und Klassen-Check: Ist gerade zu viel los, wird es von selbst noch zweimal versucht.
 A.mitGeduld=async(...x)=>{ for(let v=0;;v++){ try{return await A.ruf(...x);}catch(e){ if(e.code!=='voll'||v>1)throw e; await new Promise(r=>setTimeout(r,1500+Math.random()*3000)); } } };
 A.weg=()=>{ const d=LP.app.d; if(!d.token||d.probe||!A.lies('neu',false)||!LP.API)return; try{fetch(LP.API,{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aktion:'sync',token:d.token,rev:d.rev,stand:d.st,b:'',ev:[]})}).catch(()=>{});}catch(e){} };
