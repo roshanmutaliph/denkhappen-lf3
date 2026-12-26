@@ -23,3 +23,5 @@
 
 .gross3.inputg{max-width:1000px;margin:0 auto}.inputg .itab,.inputg .btext,.inputg .brand{font-size:.92em}.inputg h1.kleiner{font-size:1.5em}.inputg .ekoepfe,.inputg .emarke,.inputg .ename{font-size:.8em}.inputg small,.inputg .klein,.inputg .ober{font-size:.75em}.inputg figure{max-width:820px;margin-inline:auto}.inputg .etext{min-height:4.6em}
 .inputg .anim .segm button{font-size:.85em}.inputg .itab thead th{font-size:.8em}#kopf nav button{padding-left:9px;padding-right:9px}
+
+.z.frei{outline:2px dashed var(--leise);outline-offset:-3px}
