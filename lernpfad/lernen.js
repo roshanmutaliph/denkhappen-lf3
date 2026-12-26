@@ -47,16 +47,23 @@ N.STATUS = {offen:'noch offen',arbeit:'in Arbeit',wackelt:'wackelt',fertig:'erar
 N.tag = (d=new Date()) => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 N.plus = (tag,n) => { const [y,m,d]=tag.split('-').map(Number); return N.tag(new Date(y,m-1,d+n,12)); };
 N.diff = (a,b) => { const f=t=>{const [y,m,d]=t.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5}; return Math.round(f(b)-f(a)); };
-// Unterrichtstage je Klasse (1 = Montag). Andere Klassen rechnen wie die AKT26A.
-N.STUNDEN = {AKT26A:[1,3],AKT26B:[2,5]};
+// Unterrichtsstunden je Klasse: Wochentag (1 = Montag) und Zahl der Stunden. Andere Klassen rechnen wie die AKT26A.
+N.STUNDEN = {AKT26A:{1:2,3:4},AKT26B:{2:2,5:4}};
 N.FERIEN = [['2026-12-23','2027-01-06'],['2027-03-22','2027-04-03']]; // NRW
 N.stunden = name => N.STUNDEN[String(name||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)]||N.STUNDEN.AKT26A;
-N.istStunde = (d,name) => { const [y,m,t]=d.split('-').map(Number); return N.stunden(name).includes(new Date(y,m-1,t,12).getDay())&&!N.FERIEN.some(f=>d>=f[0]&&d<=f[1]); };
+N.stundenAm = (d,name) => { const [y,m,t]=d.split('-').map(Number); return N.FERIEN.some(f=>d>=f[0]&&d<=f[1])?0:N.stunden(name)[new Date(y,m-1,t,12).getDay()]||0; };
+N.istStunde = (d,name) => N.stundenAm(d,name)>0;
 const suche=(d,name,r)=>{ for(let i=0;i<40;i++){ d=N.plus(d,r); if(N.istStunde(d,name)) return d; } return ''; };
 N.naechsteStunde = (d,name) => suche(d,name,1);
 N.letzteStunde = (d,name) => suche(d,name,-1);
-// Unterrichtstage ab heute bis vor die Klassenarbeit
-N.stundenBis = (ka,name,d=N.tag()) => { let n=0; for(let t=d;t<ka;t=N.plus(t,1)) if(N.istStunde(t,name)) n++; return n; };
+// Unterrichtsstunden bis zum Tag vor der Klassenarbeit. Heute zählt mit, ab 14 Uhr nicht mehr.
+N.stundenBis = (ka,name,d) => { let n=0; for(let t=d||(new Date().getHours()<14?N.tag():N.plus(N.tag(),1));t<ka;t=N.plus(t,1)) n+=N.stundenAm(t,name); return n; };
+// Stunden am Tag der Klassenarbeit davor: Geschrieben wird in der 5. Stunde, an einem Tag mit vier Stunden bleiben zwei
+N.stundenVorKa = (ka,name) => N.stundenAm(ka,name)===4?2:0;
+N.hStd = n => n===1?'1 Unterrichtsstunde':n+' Unterrichtsstunden';
+// Ziel für heute: der Anteil, den die heutigen Stunden an allen Stunden bis zur Klassenarbeit haben
+N.tagesziel = (offen,cfg={},name=cfg.klasse,d=N.tag()) => { const ka=cfg.ka||'2027-01-20',alle=N.stundenBis(ka,name,d); return Math.max(cfg.min||2,alle?Math.min(10,Math.ceil(offen*N.stundenAm(d,name)/alle)):0); };
+N.proStunde = (offen,std) => { const x=offen/Math.max(1,std),a=Math.floor(x),b=Math.ceil(x); return x<=1?'höchstens einer':a===b?'etwa '+a:`etwa ${a} bis ${b}`; };
 N.neuOffen = st => N.codes.filter(c=>!N.WARM.has(c)&&!N.fertig(N.von(st,c))).length;
 N.rng = seed => { let a=(seed>>>0)||1; return ()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; };
 N.hash = s => { let h=2166136261; for(const c of String(s)){ h^=c.codePointAt(0); h=Math.imul(h,16777619);} return h>>>0; };
@@ -596,8 +603,7 @@ const speichern=e=>{ Z.merke('stand',d.st); if(d.probe)return; Z.merke('neu',tru
 const haupt=(t,f,kl)=>h('button.haupt',{type:'button',kl,klick:f},t), neben=(t,f,kl)=>h('button.neben',{type:'button',kl,klick:f},t), link=(t,f)=>h('button.link',{type:'button',klick:f},t);
 const chip=x=>h('span.status',{kl:x.s},IK[x.s]+' '+N.STATUS[x.s]);
 const nStunde=()=>N.naechsteStunde(N.tag(),d.cfg.klasse), inStunde=()=>{const n=nStunde();return n&&n<=(d.cfg.ka||'2027-01-20')?`In der nächsten Stunde (${datum(n)})`:''};
-// Ziel für heute: Reicht das eingestellte Mindestziel bis zur Klassenarbeit nicht, wird es höher (höchstens 6)
-const zielHeute=p=>Math.max(d.cfg.min||2,Math.min(6,Math.ceil((N.neuOffen(d.st)+p.heute)/Math.max(1,N.stundenBis(d.cfg.ka||'2027-01-20',d.cfg.klasse)))));
+const zielHeute=p=>N.tagesziel(N.neuOffen(d.st)+p.heute,d.cfg), stdBis=()=>N.stundenBis(d.cfg.ka||'2027-01-20',d.cfg.klasse);
 const tageBis=()=>N.diff(N.tag(),d.cfg.ka||'2027-01-20');
 const kSatz=c=>'Ich kann '+LP.kann[c].t+'.';
 
@@ -628,7 +634,7 @@ app.start=()=>{ const p=N.plan(d.st,d.cfg),sz=N.szPlan(d.st,d.cfg),z=N.zaehle(d.
  else if(sz){titel='Lernszenario: '+sz.s.t;text=sz.art==='start'?'Ein neues Kapitel beginnt mit einem Fall aus dem Autohaus. Was sagt dein Bauchgefühl?':'Du weißt jetzt genug, um den Fall vom Anfang zu lösen.';knopf=sz.art==='start'?'Zum Fall':'Fall lösen';}
  else if(next){titel='Nächste Station: '+next;text=kSatz(next);knopf='Station starten';}
  else {titel='Für heute ist alles geschafft';text=N.codes.every(c=>N.fertig(N.von(d.st,c)))?'Alle Kann-Sätze sind erarbeitet. Nutze das Prüfungstraining.':(inStunde()||'Beim nächsten Mal')+' geht es mit einer kurzen Wiederholung weiter.';}
- neu('start',h('div.held',{},h('p.ober',{},(d.probe?'Probemodus, nichts wird gespeichert':'Kennung '+d.kennung+(d.cfg.klasse?' · '+d.cfg.klasse:''))),h('h1',{tabindex:'-1'},t>1?`Noch ${t} Tage bis zur Klassenarbeit`:t===1?'Morgen ist die Klassenarbeit':t===0?'Heute ist die Klassenarbeit':'Weiter im Lernfeld 3'),balken(N.prozent(d.st),'Gesamtfortschritt'),h('p',{},`${z.fertig+z.sicher} von ${N.codes.length} Kann-Sätzen erarbeitet, davon ${z.sicher} gesichert`)),
+ neu('start',h('div.held',{},h('p.ober',{},(d.probe?'Probemodus, nichts wird gespeichert':'Kennung '+d.kennung+(d.cfg.klasse?' · '+d.cfg.klasse:''))),h('h1',{tabindex:'-1'},t>1?(stdBis()?`Noch ${N.hStd(stdBis())} bis zur Klassenarbeit`:'Bald ist die Klassenarbeit'):t===1?'Morgen ist die Klassenarbeit':t===0?'Heute ist die Klassenarbeit':'Weiter im Lernfeld 3'),balken(N.prozent(d.st),'Gesamtfortschritt'),t>1&&h('p',{},'Termin: '+datum(d.cfg.ka||'2027-01-20')),h('p',{},`${z.fertig+z.sicher} von ${N.codes.length} Kann-Sätzen erarbeitet, davon ${z.sicher} gesichert`)),
  h('div',{id:'ckb'}),
  h('section.karte.heute',{},h('h2',{},titel),h('p',{},text),h('p.klein',{},`Ziel für heute: ${Math.min(p.heute,ziel)} von ${ziel} Kann-Sätzen neu erarbeitet`+(p.heute>=ziel?' ✓':'')),knopf&&haupt(knopf,weiter),!p.muss.length&&p.rest>0&&h('p',{},link('Freiwillig: noch 5 Minuten wiederholen',nochmal)),!knopf&&N.kapOffen(d.st,7,d.cfg)&&haupt('Prüfungstraining',pruefStart)),
  h('h2',{},'Deine Kapitel'),h('div.kaps',{},LP.kapitel.map((k,i)=>{ const o=N.kapOffen(d.st,i,d.cfg),f=k.k.filter(c=>N.fertig(N.von(d.st,c))).length; const zu=d.cfg.kap?.[i]; return h('button.kap',{type:'button',kl:o?(k.k.length&&f===k.k.length?'ganz':''):'zu',klick:()=>o?(i===7?pruefStart():kapitel(i)):toast(zu==='zu'?'Dieses Kapitel hat deine Lehrkraft noch geschlossen.':'Schließe zuerst das Kapitel davor ab.'+(/^\d/.test(zu||'')?' Spätestens am '+datum(zu)+' öffnet es sich.':''))},h('span.ki',{'aria-hidden':'true'},o?k.i:'🔒'),h('span.kt',{},h('b',{},k.n),h('small',{},kurzText(k,i)),k.k.length>0&&balken(100*f/k.k.length,k.n)),k.k.length>0&&h('span.kz2',{},f+'/'+k.k.length)); })),
@@ -642,9 +648,9 @@ const kapitel=i=>{ const k=LP.kapitel[i],muss=N.plan(d.st,d.cfg).muss.length; ne
 const zeileK=c=>{ const x=N.von(d.st,c); return h('button.kzeile',{type:'button',klick:()=>detail(c)},h('span.code',{},c),h('span.kt',{},LP.kann[c].t,h('small',{},chip(x),x.hk?' von der Lehrkraft abgehakt':'',x.tg.length?' · zuletzt '+datum(x.tg[x.tg.length-1]):''))); };
 
 // ---------- Mein Stand
-app.stand=()=>{ const z=N.zaehle(d.st),offen=N.codes.length-z.fertig-z.sicher,neuO=N.neuOffen(d.st),su=N.stundenBis(d.cfg.ka||'2027-01-20',d.cfg.klasse); const ps=d.st.ps||[]; const tag={}; N.codes.forEach(c=>{const x=N.von(d.st,c);if(!N.fertig(x))for(const g in x.tags)tag[g]=(tag[g]||0)+x.tags[g];}); const top=Object.keys(tag).sort((a,b)=>tag[b]-tag[a]).slice(0,3);
+app.stand=()=>{ const z=N.zaehle(d.st),offen=N.codes.length-z.fertig-z.sicher,neuO=N.neuOffen(d.st),su=stdBis(),sk=N.stundenVorKa(d.cfg.ka||'2027-01-20',d.cfg.klasse),t=tageBis(); const ps=d.st.ps||[]; const tag={}; N.codes.forEach(c=>{const x=N.von(d.st,c);if(!N.fertig(x))for(const g in x.tags)tag[g]=(tag[g]||0)+x.tags[g];}); const top=Object.keys(tag).sort((a,b)=>tag[b]-tag[a]).slice(0,3);
  neu('stand',h('h1',{tabindex:'-1'},'Mein Stand'),h('div.kacheln',{},[['sicher','gesichert'],['fertig','erarbeitet'],['arbeit','in Arbeit'],['wackelt','wackelt'],['offen','noch offen']].map(([s,n])=>h('div.kachel',{kl:s},h('b',{},z[s]),h('span',{},IK[s]+' '+n)))),
- h('section.karte',{},h('h2',{},'Bis zur Klassenarbeit'),h('p',{},neuO?`Noch ${neuO} neue Kann-Sätze`+(su?` an ${su} ${su===1?'Unterrichtstag':'Unterrichtstagen'}. Das sind etwa ${Math.ceil(neuO/su)} pro Unterrichtstag. Was du zu Hause schaffst, entlastet dich.`:'. Fang mit denen an, bei denen du unsicher bist.'):offen?'Alles Neue ist erarbeitet. Es fehlen nur noch kurze Wiederholungen.':'Alles erarbeitet. Bleib mit den Wiederholungen dran.'),h('p.klein',{},`Du hast an ${d.st.tage.length} ${d.st.tage.length===1?'Tag':'Tagen'} geübt und ${d.st.n} Aufgaben bearbeitet.`),ps.length>0&&h('p',{},'Prüfungstraining: '+ps.slice(-4).map(p=>Math.round(100*p.r/p.n)+' %').join(', '))),
+ h('section.karte',{},h('h2',{},'Unterrichtsstunden bis zur Klassenarbeit'),t>=0&&h('p',{},h('b',{},'Noch '+N.hStd(su)),sk?`. Dazu kommen ${sk} Stunden am Tag der Klassenarbeit zum Wiederholen.`:'.'),h('p',{},neuO?`Offen ${neuO===1?'ist noch 1 neuer Kann-Satz':`sind noch ${neuO} neue Kann-Sätze`}. `+(su?`Das ${neuO<=su?'ist':'sind'} ${N.proStunde(neuO,su)} pro Unterrichtsstunde. Was du zu Hause schaffst, entlastet dich.`:'Fang mit denen an, bei denen du unsicher bist.'):offen?'Alles Neue ist erarbeitet. Es fehlen nur noch kurze Wiederholungen.':'Alles erarbeitet. Bleib mit den Wiederholungen dran.'),h('p.klein',{},`Du hast an ${d.st.tage.length} ${d.st.tage.length===1?'Tag':'Tagen'} geübt und ${d.st.n} Aufgaben bearbeitet.`),ps.length>0&&h('p',{},'Prüfungstraining: '+ps.slice(-4).map(p=>Math.round(100*p.r/p.n)+' %').join(', '))),
  top.length>0&&h('section.karte',{},h('h2',{},'Das übst du gerade'),h('ul.tipps',{},top.map(g=>h('li',{},h('b',{},LP.tags[g].n),h('span',{},LP.tags[g].h))))),
  W.saetze().length>0&&h('details.karte.kl',{},h('summary',{},'Meine Merksätze ',h('small',{},W.saetze().length)),h('ul.tipps',{},W.saetze().map(([c,w])=>h('li',{},h('b',{},c+' '+LP.kann[c].t),h('span',{},w))))),
  h('h2',{},'Meine Kann-Liste'),h('p.klein',{},'○ noch offen · … in Arbeit · ⚠ wackelt · ✓ erarbeitet · ★ gesichert (auch in einer späteren Stunde gekonnt). Für die Klassenarbeit zählt beides: erarbeitet und gesichert.'),LP.kapitel.slice(0,7).map(k=>h('details.karte.kl',{open:k!==LP.kapitel[0]},h('summary',{},k.i+' '+k.n+' ',h('small',{},k.k.filter(c=>N.fertig(N.von(d.st,c))).length+'/'+k.k.length)),h('div.liste',{},k.k.map(zeileK)))),neben('Drucken oder als PDF sichern',()=>{document.querySelectorAll('details').forEach(x=>x.open=true);print();})); };
