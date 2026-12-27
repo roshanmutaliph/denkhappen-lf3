@@ -140,6 +140,11 @@ textarea{resize:vertical}.krit{list-style:none;padding:0}.krit .r{color:var(--ok
 .zst-d{display:block;position:relative;height:1.3em;font-size:.78rem;color:var(--leise)}.zst-d span{position:absolute;transform:translateX(-50%);white-space:nowrap}.zst-d .ende{transform:translateX(-100%)}
 .zst-p{list-style:none;padding:0;margin:calc(8*var(--p)) 0;font-size:.92rem}.zst-p li{padding:calc(3*var(--p)) 0}.zst-p .da{color:var(--ok)}
 .zeith{font-size:.92rem;border-left:calc(4*var(--p)) solid var(--akzent);background:var(--feld);border-radius:calc(8*var(--p));padding:calc(8*var(--p)) calc(12*var(--p))}.zeith.gut{border-color:var(--ok)}.zeith.eng,.zeith.spaeter{border-color:var(--gelb)}
+.werkz{gap:calc(10*var(--p));margin-bottom:calc(6*var(--p))}.wkn{display:flex;gap:calc(4*var(--p));margin-left:auto;flex:none}.serie{display:block}.spkt{display:flex;gap:calc(5*var(--p));margin-bottom:calc(3*var(--p))}.serie small{font-size:.86rem;color:var(--leise)}
+.ischritte{display:flex;gap:calc(5*var(--p));margin:0 0 calc(12*var(--p))}.ischritte i{flex:1;height:calc(6*var(--p));border-radius:calc(6*var(--p));background:var(--pill)}.ischritte .da{background:var(--ok)}.ischritte .jetzt{background:var(--akzent)}
+.held.knapp{padding:calc(16*var(--p)) calc(18*var(--p))}.held.knapp h1{font-size:1.35rem}.held.knapp p{margin-bottom:0}
+.kaps.kurz .kap.spaeter{display:none}.kaps:not(.kurz)>.neben{display:none}
+.zettelk summary{font-weight:400}@media print{.nichtdruck{display:none}}
 
 /* Lernsituation: Unterlagen sehen aus wie echte Unterlagen und bleiben auch im Dunkelmodus hell */
 .dok{--ink:#1b1b1b;--leise:#555;--linie:#d5d5cf;--karte:#fff;--akzent:#1d6a94;--feld:#f7f7f3;--pill:#e8eef2;background:#fffefb;color:var(--ink);border:1px solid #cfcabd;border-radius:3px;box-shadow:0 calc(4*var(--p)) calc(14*var(--p)) #0000001a;padding:calc(16*var(--p)) calc(18*var(--p));margin:calc(12*var(--p)) 0}
