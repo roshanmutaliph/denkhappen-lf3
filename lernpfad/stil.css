@@ -146,6 +146,13 @@ textarea{resize:vertical}.krit{list-style:none;padding:0}.krit .r{color:var(--ok
 .kaps.kurz .kap.spaeter{display:none}.kaps:not(.kurz)>.neben{display:none}
 .zettelk summary{font-weight:400}@media print{.nichtdruck{display:none}}
 
+/* Mein Stand: Übersicht der Kann-Liste, Lernzettel, Mischrunde */
+.kacheln.drei{grid-template-columns:repeat(3,minmax(0,1fr))}.kuebers{margin:calc(8*var(--p)) 0}.kuebers summary{list-style:none;display:block}.kuebers summary::-webkit-details-marker{display:none}.kuk{display:flex;justify-content:space-between;gap:calc(8*var(--p))}.kuk small::after{content:' ▾'}.kuebers[open] .kuk small::after{content:' ▴'}
+.kus{display:flex;flex-wrap:wrap;gap:calc(5*var(--p));margin-top:calc(6*var(--p))}.kuc{font-size:.84rem;font-weight:400;border:1px solid var(--linie);border-radius:calc(8*var(--p));padding:0 calc(6*var(--p));white-space:nowrap}.kuc.fertig,.kuc.sicher{color:var(--ok);border-color:currentColor;font-weight:700}.kuc.wackelt{font-weight:700;border-style:dashed;border-color:currentColor}
+.nurvor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lnu{border-top:1px solid var(--linie);margin-top:calc(10*var(--p));padding-top:calc(4*var(--p))}.lnu [aria-pressed=true]{background:var(--akzent);color:var(--karte)}.mxl{list-style:none;padding:0;text-align:left}.mxl li{margin:.4em 0}.mxk{border-left:calc(4*var(--p)) solid var(--akzent);padding-left:calc(10*var(--p))}
+.pliste summary small{color:inherit;font-weight:400}.pliste .pk{font-size:1.2rem}
+
 /* Lernsituation: Unterlagen sehen aus wie echte Unterlagen und bleiben auch im Dunkelmodus hell */
 .dok{--ink:#1b1b1b;--leise:#555;--linie:#d5d5cf;--karte:#fff;--akzent:#1d6a94;--feld:#f7f7f3;--pill:#e8eef2;background:#fffefb;color:var(--ink);border:1px solid #cfcabd;border-radius:3px;box-shadow:0 calc(4*var(--p)) calc(14*var(--p)) #0000001a;padding:calc(16*var(--p)) calc(18*var(--p));margin:calc(12*var(--p)) 0}
 .dkopf{display:grid;gap:2px;border-bottom:1px solid var(--linie);padding-bottom:calc(8*var(--p));margin:0 0 calc(10*var(--p))}.dkopf span{font-size:.86rem;color:var(--leise)}

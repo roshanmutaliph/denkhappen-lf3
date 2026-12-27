@@ -202,6 +202,7 @@ N.buche = (st,it,erg,o={},jetzt=new Date()) => {
  if(!st.tage.includes(d)){st.tage.push(d); if(st.tage.length>60)st.tage.shift();}
  x.lz=[it.id,...x.lz.filter(i=>i!==it.id)].slice(0,6);
  if((it.m||it.zw)&&erg!=='nein'&&!(x.mu||[]).includes(it.id)) x.mu=[...(x.mu||[]),it.id];
+ if(erg==='ok'&&st.ln?.[c]?.g===0) st.ln[c]={g:1,d,ts:+jetzt}; // im Lernzettel als unsicher markiert, jetzt gezeigt
  // Offene Fehler: x.fi = [[Aufgabe, Zahl der Antworten beim Fehler]]. Sie kommen nach mindestens zwei anderen Aufgaben wieder, bis sie einmal richtig waren.
  if(erg==='ok'&&!o.schnell){ if(x.fi) x.fi=x.fi.filter(f=>f[0]!==it.id); } else if(o.modus!=='profi') x.fi=[...(x.fi||[]).filter(f=>f[0]!==it.id),[it.id,x.n]].slice(-4);
  if(o.modus!=='profi') x.v=((x.v||'')+(o.schnell?{ok:'R',halb:'H',nein:'F'}:{ok:'r',halb:'h',nein:'f'})[erg]).slice(-8); // letzte 8 Antworten, groß = sehr schnell
@@ -269,7 +270,7 @@ N.dran = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d),n=p.stationen[0]; i
 N.ueberspringe = (st,neu) => { st.ue=st.ue||{}; for(let i=1;i<LP.kapVon(neu);i++) if(LP.kapitel[i].k.some(c=>N.frei(st,c)&&!N.fertig(N.von(st,c)))) st.ue[i]=1; };
 // Wiederholt wird nur, was diese Person hier selbst schon geübt hat (x.n > 0), nie ein neuer Kann-Satz.
 N.faellig = (st,d=N.tag()) => N.codes.filter(c=>{const x=st.k[c];return x&&x.n>0&&x.wd&&x.wd<=d&&(N.fertig(x)||x.s==='wackelt'||x.hi);})
- .sort((a,b)=>{const p=c=>{const x=st.k[c],w=N.WARM.has(c)?4:0;return x.s==='wackelt'?(x.seit<d?0:2+w):x.hi?0:(x.s==='fertig'?1:3)+w;};return p(a)-p(b)||st.k[a].wd.localeCompare(st.k[b].wd);});
+ .sort((a,b)=>{const p=c=>{const x=st.k[c],w=N.WARM.has(c)?4:0;return st.ln?.[c]?.g===0?0:x.s==='wackelt'?(x.seit<d?0:2+w):x.hi?0:(x.s==='fertig'?1:3)+w;};return p(a)-p(b)||st.k[a].wd.localeCompare(st.k[b].wd);});
 // Kurze Wiederholung: höchstens etwa 5 Minuten am Tag. st.wh = {d Tag, n Aufgaben, s Sekunden}
 N.WDH = {n:8,s:270};
 N.whFrei = (st,d=N.tag()) => { const w=st.wh?.d===d?st.wh:{n:0,s:0}; return (w.s||0)>=N.WDH.s?0:Math.max(0,N.WDH.n-w.n); };
@@ -281,14 +282,14 @@ N.plan = (st,cfg={},d=N.tag()) => { N.setzeCfg(cfg); const f=N.faellig(st,d).fil
 // ---------- Zeitplan: Wie weit muss man wann sein? Gerechnet wird in Minuten Übungszeit. Annahmen: 30 Minuten je Unterrichtsstunde (der Rest geht für Anfang,
 // Wiederholung und Gespräche weg), 7 Minuten je neuem Kann-Satz (C4: 12), 1 bis 2 Minuten je kurz wiederholtem, dazu die Zeit für den Input.
 // „Spätestens“ heißt: Wer an dieser Marke steht, schafft den Rest noch in den Stunden vor der Klassenarbeit. Die Stunden am Tag selbst bleiben Reserve.
-N.ZEIT = {std:30,neu:7,c4:12,warm:1,warm2:2,kern:1.1}; // kern: Wer den Kernweg wählt, bekommt mehr Zeit je Kann-Satz
+N.ZEIT = {std:30,neu:7,c4:12,warm:1,warm2:2,misch:2,kern:1.1}; // misch: nur die Begründung, die drei kurzen Aufgaben zählen zur Wiederholung; kern: Wer den Kernweg wählt, bekommt mehr Zeit je Kann-Satz
 // Ungefähre Uhrzeiten der Stunden, damit der Plan während des Unterrichts mitläuft
 N.UHR = {AKT26A:{1:[680,785],3:[580,785]},AKT26B:{2:[480,570],5:[580,785]}};
 N.dauerK = c => N.WARM.has(c)?(N.itemsVon(c).some(i=>i.zw)?N.ZEIT.warm2:N.ZEIT.warm):c==='C4'?N.ZEIT.c4:N.ZEIT.neu;
 const rest14=(d,name,jetzt)=>{ if(N.tag(jetzt)!==d)return 1; const m=jetzt.getHours()*60+jetzt.getMinutes(),u=(N.stunden(name)===N.STUNDEN.AKT26B?N.UHR.AKT26B:N.UHR.AKT26A)[jetzt.getDay()]; return u?Math.max(0,Math.min(1,(u[1]-m)/(u[1]-u[0]))):0; };
 N.zeit = (st,cfg={},jetzt=new Date()) => { N.setzeCfg(cfg); const ka=cfg.ka||'2027-01-20',name=cfg.klasse,d=N.tag(jetzt); if(d>=ka) return null;
  const folge=[...N.WARM,...N.codes.filter(c=>!N.WARM.has(c)&&!N.frei(st,c))],gel=new Set(); let ges=0,ist=0; const bis=[];
- const fk=N.kernweg(st)?N.ZEIT.kern:1; for(const c of folge){ const w=N.dauerK(c)*fk,x=N.von(st,c),i=!N.WARM.has(c)&&LP.inputVon?.(c); ges+=w; ist+=w*(N.fertig(x)?1:N.fortschritt(x,c)); if(i&&!gel.has(i.id)){ gel.add(i.id); ges+=i.min*fk; if(st.inp?.[i.id]||N.fertig(x))ist+=i.min*fk; } bis.push([c,ges]); }
+ const fk=N.kernweg(st)?N.ZEIT.kern:1; for(const c of folge){ const w=N.dauerK(c)*fk,x=N.von(st,c),i=!N.WARM.has(c)&&LP.inputVon?.(c); ges+=w; ist+=w*(N.fertig(x)?1:N.fortschritt(x,c)); if(i&&!gel.has(i.id)){ gel.add(i.id); ges+=i.min*fk; if(st.inp?.[i.id]||N.fertig(x))ist+=i.min*fk; } const mi=LP.kapVon(c); if(mi&&folge.filter(y=>LP.kapVon(y)===mi).pop()===c&&N.mxCodes(st,mi,true).length>1){ const mx=st.mr?.[mi]||{}; ges+=N.ZEIT.misch*fk; if(mx.e||mx.sp?.[1]>1)ist+=N.ZEIT.misch*fk; } bis.push([c,ges]); }
  const tage=[]; for(let t=d;t<ka;t=N.plus(t,1)){ const n=N.stundenAm(t,name)*rest14(t,name,jetzt); if(n>0)tage.push([t,n*N.ZEIT.std]); }
  let v=tage.reduce((s,x)=>s+x[1],0); const frei=v; if(!frei) return null;
  // Marke je Unterrichtstag: Bis wohin muss man an dessen Ende spätestens sein?
@@ -311,7 +312,7 @@ N.eingriff = (st,lk={}) => { let n=0; for(const c in lk){ const e=lk[c], x=st.k[
   if(e.a==='haken'||e.a==='wdh'){x.fr=0;x.v='';} if(e.a==='haken'){x.s='fertig';x.hi=0;x.lo=0;x.iv=0;x.wd=x.n?N.plus(d,3):'';x.fertigAm=d;x.hk=1;} if(e.a==='wdh'){x.s=x.n?'wackelt':'offen';x.se=0;x.lo=0;x.hi=0;x.seit=x.n?d:'';x.wd=x.n?d:'';x.hk=0;} } return n; };
 N.vereine = (a,b) => { const z=N.neu(); for(const c of new Set([...Object.keys(a.k||{}),...Object.keys(b.k||{})])){ const x=a.k?.[c],y=b.k?.[c]; z.k[c]=!x?y:!y?x:(x.ts>=y.ts?x:y); }
  const ga=a.weg,gb=b.weg; if(ga||gb) z.weg=!ga?gb:!gb?ga:ga.ts>=gb.ts?ga:gb; const wa=a.wh,wb=b.wh; if(wa||wb) z.wh=!wa?wb:!wb?wa:wa.d===wb.d?(wa.n>=wb.n?wa:wb):(wa.d>wb.d?wa:wb); z.n=Math.max(a.n||0,b.n||0); z.ts=Math.max(a.ts||0,b.ts||0); z.tage=[...new Set([...(a.tage||[]),...(b.tage||[])])].sort().slice(-60);
- for(const f of ['er','sz','inp','ls']){ const x=a[f]||{},y=b[f]||{}; if(a[f]||b[f]){ z[f]={}; for(const c of new Set([...Object.keys(x),...Object.keys(y)])) z[f][c]=!x[c]?y[c]:!y[c]?x[c]:(x[c].ts>=y[c].ts?x[c]:y[c]); } }
+ for(const f of ['er','sz','inp','ls','mr','ln']){ const x=a[f]||{},y=b[f]||{}; if(a[f]||b[f]){ z[f]={}; for(const c of new Set([...Object.keys(x),...Object.keys(y)])) z[f][c]=!x[c]?y[c]:!y[c]?x[c]:(x[c].ts>=y[c].ts?x[c]:y[c]); } }
  if(a.tz||b.tz){ z.tz={}; for(const t of [...new Set([...Object.keys(a.tz||{}),...Object.keys(b.tz||{})])].sort().slice(-40)){ const x=a.tz?.[t]||[0,0],y=b.tz?.[t]||[0,0]; z.tz[t]=x[0]>=y[0]?x:y; } }
  if(a.ue||b.ue) z.ue={...a.ue,...b.ue};
  const p={}; [...(a.ps||[]),...(b.ps||[])].forEach(e=>p[e.ts]=e); z.ps=Object.values(p).sort((x,y)=>x.ts-y.ts).slice(-10); return z; };
@@ -357,6 +358,26 @@ N.lsPlan = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d); if(N.kernweg(st)
  const dr=N.dran(st,cfg,d); // erst das Kapitel zu Ende, dann der große Fall
  if(dr&&cfg.ka&&(new Date(cfg.ka)-new Date(d))/864e5<7) return null; // in der letzten Woche gehen offene Kann-Sätze vor
  return (LP.lsit||[]).find(s=>{ const x=N.lsVon(st,s.id); return !x.m&&!x.e&&!(x.sp&&(x.sp[0]===d||x.sp[1]>=2))&&N.kapOffen(st,s.kap,cfg,d)&&!(dr&&(dr.i<s.kap||dr.i===s.kap&&!dr.hilfe))&&s.k.every(c=>N.fertig(N.von(st,c))); })||null; };
+
+// ---------- Mischrunde am Kapitelende: drei kurze Aufgaben quer durch das Kapitel, der Kann-Satz steht erst nach der Antwort da, dann eine Begründung in eigenen Worten.
+// st.mr[Kapitel] = {e Tag geschafft, r richtig, n Aufgaben, sp (verschoben: Tag, Anzahl), ts}. Gefragt wird nur selbst Geübtes.
+N.MISCH = {1:'A20h',2:'A17h',3:'A24g',4:'A27f',5:'B1h',6:'C4j'}; // Begründung je Kapitel, vorhandene Profi-Aufgaben: gleiches Raster, ein Fehler kostet nichts
+N.mxCodes = (st,i,alle) => LP.kapitel[i].k.filter(c=>alle?!N.frei(st,c):N.von(st,c).n>0&&N.fertig(N.von(st,c)));
+N.mxOffen = (st,i) => i>0&&i<7&&LP.kapitel[i].k.every(c=>N.fertig(N.von(st,c))||N.frei(st,c)&&st.ue?.[i])&&N.mxCodes(st,i).length>1;
+N.mxPlan = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d); if(p.muss.length||(p.stationen[0]&&N.WARM.has(p.stationen[0]))||(cfg.ka&&d>=cfg.ka)) return 0;
+ for(let i=1;i<7;i++){ const x=st.mr?.[i]||{}; if(!x.e&&!(x.sp&&(x.sp[0]===d||x.sp[1]>=2))&&N.kapOffen(st,i,cfg,d)&&N.mxOffen(st,i)) return i; } return 0; };
+N.mxItems = (st,i,r=Math.random) => { const cs=N.mxCodes(st,i),tx=N.item(N.MISCH[i]),kand=[tx,...N.misch(cs.map(N.profiVon).filter(Boolean),r)].filter(y=>y.t==='text'&&cs.includes(y.k)),text=kand.find(y=>!N.von(st,y.k).pf)||kand[0];
+ const kurz=c=>N.itemsVon(c).filter(y=>/^(wahl|duell|korb|multi|fehler|zahl)$/.test(y.t)&&y.s<3),wert=y=>{ const x=N.von(st,y.k),l=x.lz.indexOf(y.id); return r()+(y.s>1?1.5:0)+((x.fi||[]).some(f=>f[0]===y.id)?4:0)-(l<0?0:6-l)*.5; };
+ // zuerst jeden Kann-Satz einmal, Wackliges und offene Fehler vorn, der Kann-Satz der Begründung zuletzt
+ const folge=N.misch(cs,r).sort((a,b)=>(N.von(st,b).fi||[]).length-(N.von(st,a).fi||[]).length||(a===text?.k)-(b===text?.k)),aus=[];
+ for(let n=0;n<3;n++) for(const c of folge){ if(aus.length>=3)break; const k=kurz(c).filter(y=>!aus.includes(y)).sort((a,b)=>wert(b)-wert(a))[0]; if(k)aus.push(k); }
+ return [...N.misch(aus,r),...(text?[text]:[])]; };
+
+// ---------- Lernzettel: Selbsteinschätzung st.ln[c] = {g 1 gewusst | 0 noch nicht, d Tag, wd alter Termin, ts}. Sie ist kein Nachweis und ändert den Status nie.
+// „Noch nicht“ holt den Kann-Satz nur in die nächste Wiederholung vor.
+N.lnSetz = (st,c,g,jetzt=new Date()) => { const d=N.tag(jetzt),x=st.k[c],alt=st.ln?.[c]; if(!x||!x.n) return ''; st.ln=st.ln||{}; const wd=alt?.g===0&&alt.d===d?alt.wd:x.wd;
+ if(!g&&N.fertig(x)){ const m=N.plus(d,1); x.wd=wd&&wd<m?wd:m; } else if(g&&alt?.g===0&&alt.d===d&&N.fertig(x)) x.wd=wd;
+ st.ln[c]={g:g?1:0,d,ts:+jetzt}; if(!g)st.ln[c].wd=wd; x.ts=st.ts=+jetzt; return g?'gewusst':N.fertig(x)?'vor':'uebt'; };
 
 // ---------- Prüfungstraining: gemischt, gewichtet nach Schwächen, ohne die echten Aufgaben
 N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=bereich||N.codes.filter(c=>!LP.kapitel[0].k.includes(c)).concat(['A8','A11','A13']).filter(c=>N.von(st,c).n>0); // nur, was schon geübt wurde
