@@ -31,7 +31,7 @@ LP.kapitel = [
  {n:'Vertrag und Pflichten',u:'Was ein Kaufvertrag auslöst',i:'🤝',k:['A14','A15','A16','A20'],w:'vertrag'},
  {n:'Wenn Verträge wackeln',u:'Nichtig oder anfechtbar?',i:'⚖️',k:['A17','A18','A19'],w:'baum'},
  {n:'Freiheit, Form und AGB',u:'Was erlaubt ist und wo Grenzen sind',i:'📜',k:['A21','A22','A23','A24','A25','A26']},
- {n:'Ersatzteile',u:'Original, gleichwertig, unterschiedlich',i:'🔧',k:['A27','A28']},
+ {n:'Ersatzteile',u:'Drei Gruppen, sechs Arten',i:'🔧',k:['A27','A28']},
  {n:'Wem gehört das?',u:'Besitz, Eigentum, Eigentumsvorbehalt',i:'🔑',k:['B1','B2','B3','B4'],w:'eigentum'},
  {n:'Richtig einkaufen',u:'Lieferer finden, rechnen, entscheiden',i:'🛒',k:['C1','C2','C3','C4','C5','C6'],w:'angebot'},
  {n:'Prüfungstraining',u:'Gemischte Aufgaben auf Zeit',i:'🎯',k:[]}
@@ -89,13 +89,20 @@ N.item = id => (N._idx ||= Object.fromEntries(LP.items.map(i=>[i.id,i])))[id];
 N.itemsVon = c => (N._von ||= LP.items.reduce((m,i)=>{(m[i.k] ||= []).push(i);return m;},{}))[c]||[];
 N.tagsVon = it => { const t=new Set(); if(it.tag)t.add(it.tag); for(const l of [it.o,it.g,it.alt]) (l||[]).forEach(x=>Array.isArray(x)&&x[1]&&t.add(x[1])); (it.diag||[]).forEach(d=>t.add(d[1])); return t; };
 N.hauptTag = c => { N._ht ||= {}; if(N._ht[c]) return N._ht[c]; const z={}; N.itemsVon(c).forEach(i=>N.tagsVon(i).forEach(t=>z[t]=(z[t]||0)+1)); return N._ht[c]=Object.keys(z).sort((a,b)=>z[b]-z[a])[0]||''; };
-const REG=/^(duell|text|sim|baum|fehler|kalk)$/;
+const REG=/^(duell|text|sim|baum|fehler|kalk|tisch)$/;
 N.begruendet = it => REG.test(it.t);
 
 // ---------- Zahlen
 N.zahl = s => { s=String(s??'').replace(/[\s€%]|EUR|Stück|Punkte/gi,'').replace(/[−–]/g,'-'); if(!s) return NaN;
  if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
  return /^-?\d*\.?\d+$|^-?\d+\.$/.test(s)?parseFloat(s):NaN; };
+// Rechnet auch kleine Rechenwege aus: „20*540“, „540-10%“ (Prozent vom Wert davor), „3 % von 486“. Nur Zahlen und Rechenzeichen, sonst NaN.
+N.term = s => { s=String(s??'').replace(/von/gi,'*').replace(/[\s€]|EUR/gi,'').replace(/[−–]/g,'-').replace(/[×xX·]/g,'*').replace(/[:÷]/g,'/').replace(/^=/,''); if(!/[*/+%()]|\d-/.test(s)) return N.zahl(s);
+ const t=s.match(/[\d.,]+|[-+*/()%]/g)||[]; if(t.join('')!==s) return NaN; let i=0; const zahl=()=>{ if(t[i]==='-'){i++;const x=zahl();return {v:-x.v,p:x.p};} let v; if(t[i]==='('){i++;v=summe();if(t[i++]!==')')return {v:NaN};} else v=N.zahl(t[i++]); const p=t[i]==='%'; if(p)i++; return {v,p}; };
+ const mal=()=>{ let a=zahl(),v=a.p?a.v/100:a.v,p=a.p; while(t[i]==='*'||t[i]==='/'){ const o=t[i++],b=zahl(),w=b.p?b.v/100:b.v; v=o==='*'?v*w:v/w; p=false; } return {v,p}; };
+ const summe=()=>{ let v=mal().v; while(t[i]==='+'||t[i]==='-'){ const o=t[i++],b=mal(),w=b.p?v*b.v:b.v; v+=o==='+'?w:-w; } return v; };
+ const v=summe(); return i===t.length&&isFinite(v)?v:NaN; };
+N.istTerm = s => /[*/+%()×x:÷·]|von|\d\s*[-−–]\s*\d/i.test(String(s));
 N.euro = c => (c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
 N.pruefZahl = (it,s) => { const v=N.zahl(s); if(isNaN(v)) return {leer:true};
  if(Math.abs(v-it.z)<=(it.tol??0.011)) return {ok:true};
@@ -104,9 +111,11 @@ N.pruefZahl = (it,s) => { const v=N.zahl(s); if(isNaN(v)) return {leer:true};
 // ---------- Bezugskalkulation (alles in Cent)
 const ART=[['Scheinwerfer',38,95],['Batterien',52,98],['Ladekabel',88,145],['Dachträger',64,120],['Kindersitze',72,135],['Wagenheber',34,68],['Stoßdämpfer',41,79],['Fußmattensets',14,32],['Starthilfekabel',12,28],['Kompressoren',36,74]];
 const w=(r,a)=>a[Math.floor(r()*a.length)];
-N.rechne = a => { const st=(a.staffel||[]).filter(s=>a.menge>=s[0]); const rs=a.staffel?(st.length?st[st.length-1][1]:0):a.rabatt;
- const lep=a.menge*a.preis, rab=Math.round(lep*rs/100+1e-7), zep=lep-rab, sko=Math.round(zep*a.skonto/100+1e-7), bep=zep-sko, bk=a.bkArt==='stueck'?a.bk*a.menge:a.bk, bp=bep+bk;
- return {rs,lep,rab,zep,sko,bep,bk,bp,stk:Math.round(bp/a.menge)}; };
+N.rechne = a => { const st=(a.staffel||[]).filter(s=>a.menge>=s[0]); // a.ab: Rabatt erst ab dieser Menge. a.mind: darunter kommt ein Aufschlag auf den Preis (als negativer Rabatt gerechnet). a.je: gerechnet wird je Stück.
+ const rs=a.staffel?(st.length?st[st.length-1][1]:0):a.mind?(a.menge<a.mind?-a.auf:0):a.ab&&a.menge<a.ab?0:a.rabatt, stk=a.je?1:a.menge;
+ const lep=stk*a.preis, rab=Math.sign(rs)*Math.round(lep*Math.abs(rs)/100+1e-7), zep=lep-rab, sko=Math.round(zep*a.skonto/100+1e-7), bep=zep-sko, bk=N.bezug(a,zep), bp=bep+bk;
+ return {rs,lep,rab,zep,sko,bep,bk,bp,stk:Math.round(bp/stk)}; };
+N.bezug = (a,zep) => a.bkArt==='prozent'?Math.round(zep*a.bk/100+1e-7):a.bkArt==='stueck'?a.bk*(a.je?1:a.menge):a.je?Math.round(a.bk/a.menge+1e-7):a.bk;
 N.kalkAufgabe = (gen,seed) => { const r=N.rng(seed); const [art,lo,hi]=w(r,ART); const preis=()=>(lo+Math.floor(r()*(hi-lo)))*100+w(r,[0,0,50,90,20]);
  const basis=()=>({name:'',menge:w(r,[12,15,20,24,25,30,40,45,50,60]),preis:preis(),rabatt:w(r,[4,5,8,10,12,15]),skonto:w(r,[2,3]),bk:w(r,[18,24,35,45,60])*100,bkArt:'pauschal'});
  const a=basis(); a.art=art;
@@ -116,32 +125,40 @@ N.kalkAufgabe = (gen,seed) => { const r=N.rng(seed); const [art,lo,hi]=w(r,ART);
  if(gen==='vergleich'){ for(let v=0;v<200;v++){ const A=basis(),B=basis(); B.menge=A.menge; A.art=B.art=art; A.name='A';B.name='B';
    A.bkArt='stueck'; A.bk=w(r,[50,80,110,140]); B.preis=Math.round(A.preis*(1.03+r()*0.12)/10)*10; B.rabatt=A.rabatt+w(r,[4,6,8]); if(r()<.5){B.bk=0;B.bkArt='frei';}
    const x=N.rechne(A),y=N.rechne(B); const q=Math.abs(x.bp-y.bp)/Math.min(x.bp,y.bp); if(q>.008&&q<.08) return {gen,ang:[A,B],besser:x.bp<y.bp?0:1}; } }
+ if(gen==='prozent'){ a.bkArt='prozent'; a.bk=w(r,[3,4,5]); }
+ if(gen==='falle'){ if(r()<.5){ a.ab=a.menge+w(r,[5,10,20,40]); a.rabatt=w(r,[8,10,12]); } else { a.mind=a.menge+w(r,[5,10,20]); a.auf=w(r,[4,5,8]); a.rabatt=0; } a.bkArt=w(r,['prozent','stueck']); a.bk=a.bkArt==='prozent'?w(r,[3,4]):w(r,[60,80,120]); }
  if(a.menge===80&&a.preis===8200) a.preis=8400;
  return {gen,ang:[a]}; };
-N.kalkText = a => { const z=[`${a.menge} ${a.art}`,`Listenpreis ${N.euro(a.preis)} € je Stück`]; z.push(a.staffel?'Mengenrabatt: '+a.staffel.map(s=>`ab ${s[0]} Stück ${s[1]} %`).join(', '):`${a.rabatt} % Rabatt`); z.push(`${a.skonto} % Skonto (wird genutzt)`);
- z.push(a.bkArt==='frei'?'Lieferung frei Haus':a.bkArt==='stueck'?`Bezugskosten ${N.euro(a.bk)} € je Stück`:`Bezugskosten ${N.euro(a.bk)} € pauschal je Lieferung`); return z; };
-N.kalkZeilen = {leicht:['lep','rab','zep','sko','bep','bk','bp'],mittel:['lep','rab','zep','sko','bep','bk','bp'],staffel:['lep','zep','bep','bp'],vergleich:['zep','bep','bp']};
+N.kalkText = a => { const z=[`${a.menge} ${a.art}`,`Listenpreis ${N.euro(a.preis)} € je Stück`]; z.push(a.staffel?'Mengenrabatt: '+a.staffel.map(s=>`ab ${s[0]} Stück ${s[1]} %`).join(', '):a.mind?`Mindestabnahme ${a.mind} Stück, darunter ${a.auf} % Mindermengenaufschlag`:a.ab?`${a.rabatt} % Rabatt ab ${a.ab} Stück`:a.rabatt?`${a.rabatt} % Rabatt`:'kein Rabatt'); z.push(a.skonto?`${a.skonto} % Skonto (wird genutzt)`:'zahlbar ohne Abzug (kein Skonto)');
+ z.push(a.bkArt==='frei'?'Lieferung frei Haus':a.bkArt==='prozent'?`Fracht ${a.bk} % vom Zieleinkaufspreis`:a.bkArt==='stueck'?`Bezugskosten ${N.euro(a.bk)} € je Stück`:`Bezugskosten ${N.euro(a.bk)} € pauschal je Lieferung`); return z; };
+N.kalkZeilen = {leicht:['lep','rab','zep','sko','bep','bk','bp'],mittel:['lep','rab','zep','sko','bep','bk','bp'],staffel:['lep','zep','bep','bp'],prozent:['zep','bep','bk','bp'],falle:['zep','bep','bk','bp'],vergleich:['zep','bep','bp']};
 N.ZEILE = {lep:'Listeneinkaufspreis',rab:'− Liefererrabatt',zep:'= Zieleinkaufspreis',sko:'− Liefererskonto',bep:'= Bareinkaufspreis',bk:'+ Bezugskosten',bp:'= Bezugspreis'};
 // Prüft Zeile für Zeile mit Folgefehlern: Wer oben falsch lag, unten aber richtig weiterrechnet, bekommt das gesagt.
 N.kalkPruef = (a,ein) => { const s=N.rechne(a), z={}, aus=[]; const nah=(x,y)=>Math.abs(x-y)<=1; let erster=null;
- const W=k=>z[k]!==undefined?z[k]:null; const cent=k=>{const v=N.zahl(ein[k]);return isNaN(v)?null:Math.round(v*100);};
+ const W=k=>z[k]!==undefined?z[k]:null; const cent=k=>{const v=N.term(ein[k]);return isNaN(v)?null:Math.round(v*100);};
  for(const k of ['lep','rab','zep','sko','bep','bk','bp']) if(k in ein) z[k]=cent(k);
  const g=(k,f)=>W(k)!==null?W(k):f; // eigener Wert, sonst richtiger Folgewert
- const lep=g('lep',s.lep), rab=g('rab',Math.round(lep*s.rs/100+1e-7)), zep=g('zep',lep-rab), sko=g('sko',Math.round(zep*a.skonto/100+1e-7)), bep=g('bep',zep-sko), bk=g('bk',s.bk);
- const soll={lep:s.lep,rab:Math.round(lep*s.rs/100+1e-7),zep:lep-(('rab' in ein)?rab:Math.round(lep*s.rs/100+1e-7)),sko:Math.round(zep*a.skonto/100+1e-7),bep:zep-(('sko' in ein)?sko:Math.round(zep*a.skonto/100+1e-7)),bk:s.bk,bp:bep+bk};
+ const lep=g('lep',s.lep), rab=g('rab',s.rab), zep=g('zep',lep-rab), sko=g('sko',Math.round(zep*a.skonto/100+1e-7)), bep=g('bep',zep-sko), bk=g('bk',N.bezug(a,zep));
+ const soll={lep:s.lep,rab:Math.round(lep*s.rs/100+1e-7),zep:lep-(('rab' in ein)?rab:s.rab),sko:Math.round(zep*a.skonto/100+1e-7),bep:zep-(('sko' in ein)?sko:Math.round(zep*a.skonto/100+1e-7)),bk:N.bezug(a,zep),bp:bep+bk};
  const alle=(a.staffel||[]).map(x=>x[1]).filter(p=>p!==s.rs);
  const diag={
   lep:v=>['RECHNEN',nah(v,a.preis)?'Das ist der Preis für ein Stück. Nimm ihn mal die Menge.':'Rechne Menge mal Preis.'],
   rab:v=>alle.some(p=>nah(v,lep*p/100))?['RABATT','Du hast die falsche Rabattstufe genommen. Schau, ab welcher Menge sie gilt.']:['RABATT','Rechne den Rabatt vom Listeneinkaufspreis.'],
-  zep:v=>nah(v,lep+rab)?['RABATT','Rabatt wird abgezogen, nicht aufgeschlagen.']:nah(v,rab)?['RABATT','Das ist nur der Rabatt. Ziehe ihn vom Listeneinkaufspreis ab.']:alle.some(p=>nah(v,lep-lep*p/100))?['RABATT','Du hast die falsche Rabattstufe genommen.']:['RECHNEN','Listeneinkaufspreis minus Rabatt.'],
+  zep:v=>a.ab&&!s.rs&&nah(v,lep-lep*a.rabatt/100)?['RABATT',`Den Rabatt gibt es erst ab ${a.ab} Stück. Bestellt werden nur ${a.menge}.`]:a.mind&&s.rs&&nah(v,lep)?['RABATT',`Hier fehlt der Aufschlag. ${a.menge} Stück liegen unter der Mindestabnahme von ${a.mind} Stück.`]:a.mind&&s.rs&&nah(v,lep+rab)?['RABATT','Der Aufschlag kommt dazu. Du hast ihn abgezogen.']:!s.rs?['RABATT','Hier gibt es keinen Abzug und keinen Aufschlag. Der Zieleinkaufspreis ist so hoch wie der Listeneinkaufspreis.']:s.rs<0?['RECHNEN','Listeneinkaufspreis plus Mindermengenaufschlag.']:nah(v,lep+rab)?['RABATT','Rabatt wird abgezogen, nicht aufgeschlagen.']:nah(v,rab)?['RABATT','Das ist nur der Rabatt. Ziehe ihn vom Listeneinkaufspreis ab.']:alle.some(p=>nah(v,lep-lep*p/100))?['RABATT','Du hast die falsche Rabattstufe genommen.']:['RECHNEN','Listeneinkaufspreis minus Rabatt.'],
   sko:v=>nah(v,lep*a.skonto/100)?['BASIS','Du hast das Skonto vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.']:['RECHNEN','Skonto in Prozent vom Zieleinkaufspreis.'],
-  bep:v=>nah(v,zep-lep*a.skonto/100)?['BASIS','Du hast das Skonto vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.']:nah(v,zep+sko)?['SKONTO','Skonto wird abgezogen, nicht aufgeschlagen.']:nah(v,zep)?['SKONTO','Hier fehlt der Skontoabzug.']:['RECHNEN','Zieleinkaufspreis minus Skonto.'],
-  bk:v=>a.bkArt==='stueck'&&nah(v,a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:['BEZUG','Lies noch einmal nach, wie die Bezugskosten angegeben sind.'],
-  bp:v=>nah(v,bep-bk)?['BEZUG','Bezugskosten kommen dazu, sie werden nicht abgezogen.']:nah(v,bep)&&bk?['BEZUG','Hier fehlen die Bezugskosten.']:a.bkArt==='stueck'&&nah(v,bep+a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,bep+a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:nah(v,s.stk)?['RECHNEN','Das ist der Preis je Stück. Gefragt ist die ganze Menge.']:['RECHNEN','Bareinkaufspreis plus Bezugskosten.']};
+  bep:v=>!a.skonto?['SKONTO','Ohne Skonto ist der Bareinkaufspreis so hoch wie der Zieleinkaufspreis.']:nah(v,zep-lep*a.skonto/100)?['BASIS','Du hast das Skonto vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.']:nah(v,zep+sko)?['SKONTO','Skonto wird abgezogen, nicht aufgeschlagen.']:nah(v,zep)?['SKONTO','Hier fehlt der Skontoabzug.']:['RECHNEN','Zieleinkaufspreis minus Skonto.'],
+  bk:v=>a.je&&a.bkArt==='pauschal'&&nah(v,a.bk)?['BEZUG',`Die Pauschale gilt für die ganze Lieferung. Teile sie durch ${a.menge} Stück.`]:a.bkArt==='prozent'?(nah(v,bep*a.bk/100)||nah(v,lep*a.bk/100)?['BEZUG','Die Prozente gelten hier vom Zieleinkaufspreis.']:nah(v,a.bk*100)?['BEZUG','Das sind Prozent, keine Euro. Rechne sie vom Zieleinkaufspreis.']:['BEZUG','Rechne die Fracht in Prozent vom Zieleinkaufspreis.']):a.bkArt==='frei'?['BEZUG','Frei Haus heißt: Der Lieferer zahlt den Transport. Trage 0 ein.']:a.bkArt==='stueck'&&nah(v,a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:['BEZUG','Lies noch einmal nach, wie die Bezugskosten angegeben sind.'],
+  bp:v=>nah(v,bep-bk)?['BEZUG','Bezugskosten kommen dazu, sie werden nicht abgezogen.']:nah(v,bep)&&bk?['BEZUG','Hier fehlen die Bezugskosten.']:a.bkArt==='stueck'&&nah(v,bep+a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,bep+a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:!a.je&&nah(v,s.stk)?['RECHNEN','Das ist der Preis je Stück. Gefragt ist die ganze Menge.']:['RECHNEN','Bareinkaufspreis plus Bezugskosten.']};
  for(const k in z){ const v=z[k]; if(v===null){aus.push({k,leer:true});continue;}
   if(nah(v,s[k])) aus.push({k,ok:true}); else if(nah(v,soll[k])) aus.push({k,ok:false,folge:true,soll:s[k]});
   else { const [tag,fb]=diag[k](v); if(!erster) erster={k,tag,fb}; aus.push({k,ok:false,tag,fb,soll:s[k]}); } }
  return {zeilen:aus,ok:aus.every(x=>x.ok),leer:aus.some(x=>x.leer),erster,s}; };
+
+// Rechentisch: vier Angebote je Stück, mit den typischen Fallen. Das Angebot mit dem höchsten Rabatt gewinnt nie.
+const LIEF=['Hansa-Teile','PartsPro','Teile Quandel','Lahn-Autoteile'];
+N.tischAufgabe = seed => { const r=N.rng(seed); for(let v=0;v<400;v++){ const [art,lo,hi]=w(r,ART.filter(x=>x[1]>=34)),menge=w(r,[12,15,20,24,25,30]),g=lo+Math.floor(r()*(hi-lo)),pr=f=>Math.round(g*f*2)*50;
+  const A=[{preis:pr(1),rabatt:0,skonto:3,bkArt:'frei',bk:0},{preis:pr(1.02+r()*.1),rabatt:w(r,[8,10,12]),ab:menge+w(r,[5,10,15]),skonto:w(r,[2,3]),bkArt:'pauschal',bk:menge*w(r,[80,120,150,200])},{preis:pr(1.2+r()*.1),rabatt:20,skonto:2,bkArt:'prozent',bk:w(r,[3,4])},{preis:pr(.92+r()*.08),rabatt:0,mind:menge+w(r,[5,10]),auf:w(r,[4,5,8]),skonto:0,bkArt:'stueck',bk:w(r,[90,120,150])}];
+  const ang=N.misch(A,r).map((x,i)=>({...x,name:LIEF[i],menge,art,je:1})),bp=ang.map(x=>N.rechne(x).bp),s=[...bp].sort((x,y)=>x-y),b=bp.indexOf(s[0]); if(s[1]-s[0]<s[0]*.006||s[3]>s[0]*1.16||ang[b].rabatt===20||new Set(bp).size<4)continue; return {menge,art,ang,bp,besser:b}; } };
 
 // ---------- Freitext: erst Regeln, dann (falls eingeschaltet) KI
 N.pruefText = (it,text) => { const t=String(text||'').toLowerCase().replace(/\s+/g,' ').trim(); const worte=t.split(' ').filter(x=>/[a-zäöüß]{2,}/.test(x));
@@ -158,6 +175,9 @@ N.von = (st,c) => st.k[c] || N.leer();
 N.fertig = x => x.s==='fertig'||x.s==='sicher';
 N.ziel = c => N.WARM.has(c)?1:3;
 // Wie viele richtige Antworten in Folge fehlen noch?
+// Pflichtaufgaben: m:1 immer, m:2 nur auf dem vollen Weg. Ohne sie ist ein neuer Kann-Satz nicht erarbeitet. x.mu merkt sich, was davon geschafft ist.
+N.muss = (st,c) => N.WARM.has(c)?[]:N.itemsVon(c).filter(i=>i.m===1||i.m===2&&!N.kernweg(st));
+N.mussOffen = (st,c) => N.muss(st,c).filter(i=>!(N.von(st,c).mu||[]).includes(i.id));
 N.fortschritt = (x,c) => { if(N.fertig(x)) return 1; const z=N.noetig(x,c); const teile=[Math.min(x.se,z)/z]; if(!N.WARM.has(c)){teile.push(x.s2?1:0,x.bg?1:0); return Math.min(.95,teile[0]*.6+teile[1]*.2+teile[2]*.2);} return Math.min(.9,teile[0]); };
 N.noetig = (x,c) => N.WARM.has(c)?(x.f?2:1):x.s==='wackelt'?2:x.sch?2:3;
 
@@ -169,6 +189,7 @@ N.buche = (st,it,erg,o={},jetzt=new Date()) => {
  if(!x.tg.includes(d)){x.tg.push(d); if(x.tg.length>12)x.tg.shift();}
  if(!st.tage.includes(d)){st.tage.push(d); if(st.tage.length>60)st.tage.shift();}
  x.lz=[it.id,...x.lz.filter(i=>i!==it.id)].slice(0,6);
+ if(it.m&&erg!=='nein'&&!(x.mu||[]).includes(it.id)) x.mu=[...(x.mu||[]),it.id];
  let art='';
  if(o.schnell&&erg==='ok') erg='halb'; // zu schnell für Lesen und Denken: zählt nicht als Beweis
  if(erg==='ok'){
@@ -176,7 +197,7 @@ N.buche = (st,it,erg,o={},jetzt=new Date()) => {
   if(x.n===1&&o.sicher===true) x.sch=1;
   if(N.fertig(x)){ if(x.wd&&d>=x.wd){ x.iv=Math.min(x.iv+1,IV.length-1); x.s='sicher'; x.wd=N.plus(d,IV[x.iv]); art='gesichert'; } }
   else { if(x.s==='offen') x.s='arbeit';
-   const passt=warm||x.s==='wackelt'||(x.s2&&x.bg);
+   const passt=warm||x.s==='wackelt'||(x.s2&&x.bg&&!N.mussOffen(st,c).length);
    if(x.se>=N.noetig(x,c)&&passt&&!(warm&&x.n===1&&o.sicher===false)){ x.s='fertig'; x.iv=0; x.wd=N.plus(d,warm?3:IV[0]); x.hi=0; x.lo=0; x.fertigAm=d; art=vorher==='wackelt'?'repariert':'erarbeitet'; } }
  } else if(erg==='halb'){ if(x.s==='offen')x.s='arbeit'; }
  else {
@@ -193,14 +214,17 @@ N.fehlerArt = (x,o) => { const t=o.tag; if(t&&((x.tags[t]||0)>=2||o.sicher===tru
 // Nächste Aufgabe in der Schleife: Zwilling zum Fehler, sonst das, was zum Nachweis noch fehlt
 N.naechste = (st,c,o={},r=Math.random) => { const x=N.von(st,c), alle=N.itemsVon(c).filter(i=>!(o.ohne||[]).includes(i.id)); const neu=i=>{const p=x.lz.indexOf(i.id);return p<0?0:6-p;};
  let k=alle.filter(i=>i.id!==x.lz[0]); if(!k.length)k=alle;
+ const mo=N.mussOffen(st,c).map(i=>i.id), satt=x.se>=1&&x.s2&&x.bg&&x.se+1>=N.noetig(x,c);
  const punkte=i=>{ let p=-3*neu(i)+r();
+  if(mo.includes(i.id)&&(x.se>=1||x.n>=3)&&!o.wdh) p+=satt?30:i.s===3?9:6; // Pflichtaufgaben kommen, sobald die Grundlagen sitzen
+  if(i.t==='merk'&&N.WARM.has(c)&&x.n===0) p+=20; // schon unterrichtet: gleich aus dem Kopf abfragen
   if(i.s===3) p-=N.fertig(x)||o.profi?0:7;
   if(o.tag&&N.tagsVon(i).has(o.tag)) p+=5;
   if(x.fr>=2) p+=i.s===1?6:0;
   else if(x.se===0&&x.n>0) p+=i.s===1?2:1;
   else if(x.se>=1){ if(!x.s2&&i.s===2)p+=4; if(!x.bg&&N.begruendet(i))p+=4; }
   if(o.check) p+=(i.s===2&&/^(wahl|korb|fehler)$/.test(i.t))?8:0;
-  if(o.wdh) p+=/^(sim|text|kalk)$/.test(i.t)||i.s===3?-20:i.s>=2?4:0; // die Wiederholung bleibt kurz
+  if(o.wdh) p+=/^(sim|text|kalk|tisch)$/.test(i.t)||i.s===3?-20:i.s>=2?4:0; // die Wiederholung bleibt kurz
   if(o.typ&&i.t===o.typ) p-=3;
   return p; };
  return k.map(i=>[punkte(i),i]).sort((a,b)=>b[0]-a[0])[0]?.[1]; };
@@ -251,7 +275,7 @@ N.szPlan = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d),erste=p.stationen
 // ---------- Prüfungstraining: gemischt, gewichtet nach Schwächen, ohne die echten Aufgaben
 N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=bereich||N.codes.filter(c=>!LP.kapitel[0].k.includes(c)).concat(['A8','A11','A13']).filter(c=>N.von(st,c).n>0); // nur, was schon geübt wurde
  const nach=cs.map(c=>{const x=N.von(st,c);return [r()+(x.s==='wackelt'?.6:x.s==='sicher'?-.3:x.s==='offen'?-.5:.1),c];}).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
- const aus=[]; const mussC=nach.filter(c=>c==='C4').concat(nach.filter(c=>c!=='C4')); for(const c of mussC){ if(aus.length>=n)break; const k=N.itemsVon(c).filter(i=>i.t!=='sim'&&(i.s>=2||LP.kapitel[0].k.includes(c))&&(i.t!=='text'||aus.filter(y=>y.t==='text').length<2)); if(k.length) aus.push(k[Math.floor(r()*k.length)]); }
+ const aus=[]; const mussC=nach.filter(c=>c==='C4').concat(nach.filter(c=>c!=='C4')); for(const c of mussC){ if(aus.length>=n)break; const k=N.itemsVon(c).filter(i=>!/^(sim|tisch)$/.test(i.t)&&(i.s>=2||LP.kapitel[0].k.includes(c))&&(i.t!=='text'||aus.filter(y=>y.t==='text').length<2)); if(k.length) aus.push(k[Math.floor(r()*k.length)]); }
  return N.misch(aus,r); };
 // Klassen-Check: alle bekommen dieselben Aufgaben
 N.klassenItems = (codes,seed,proSatz=1) => { const r=N.rng(seed), aus=[]; for(const c of codes){ let k=N.itemsVon(c).filter(i=>/^(wahl|duell|fehler)$/.test(i.t)); if(!k.length)k=N.itemsVon(c).filter(i=>/^(korb|multi|zahl)$/.test(i.t)); aus.push(...N.misch(k,r).slice(0,proSatz).map(i=>i.id)); } return aus; };
@@ -331,7 +355,7 @@ G0('A27',470,'Drei Arten von Ersatzteilen, geordnet nach Vorgabe und Qualität.'
  s(2,b(24,150,184,200,'gr','📦|Original|nach Vorgabe',{f:1,g:26})),
  s(3,b(228,112,184,238,'bl','📦|gleich-|wertig',{f:1,g:26})),
  s(4,b(432,230,184,120,'ro','📦 unter-|schiedlich',{f:1,g:26})),
- s(2,t(116,384,'Vorgaben des|Fahrzeug-|herstellers',{g:24})),s(3,t(320,384,'anderer Herstel-|ler, mindestens|so gut',{g:24})),s(4,t(524,384,'erreicht das|Original nicht',{g:24})));
+ s(2,t(116,384,'Vorgaben des|Fahrzeug-|herstellers',{g:24})),s(3,t(320,384,'anderer Herstel-|ler, mindestens|so gut',{g:24})),s(4,t(524,384,'passt zum Al-|ter des Autos',{g:24})));
 G0('A28',430,'Ein Zulieferer fertigt das gleiche Teil für zwei Schachteln. Beide enthalten ein Originalteil.',
  s(1,b(150,12,340,92,'','🏭 Zulieferer fertigt nach|Vorgabe der Automarke')),
  s(2,p(230,108,150,158),b(12,162,290,104,'bl','📦 Schachtel der|Automarke')),s(3,p(410,108,490,158),b(338,162,290,104,'ge','📦 Schachtel des|Zulieferers')),
@@ -384,7 +408,7 @@ G.bild = c => { const g=G[c]; if(!g)return null; const d=new DOMParser().parseFr
 })();
 
 // Erzeugt aus video/drehbuch.js und src/videos
-LP.filme={"kaufvertrag":{"t":"Kaufvertrag und Pflichten","d":"0:55","v":"ea36d1"},"wackeln":{"t":"Nichtig oder anfechtbar?","d":"1:11","v":"534b60"},"bestellung":{"t":"Die Bestellung","d":"0:56","v":"ec329e"},"freiheit":{"t":"Vertragsfreiheit und ihre Grenzen","d":"0:50","v":"e30f76"},"form":{"t":"Formvorschriften","d":"0:57","v":"540083"},"agb":{"t":"AGB: das Kleingedruckte","d":"0:59","v":"b28657"},"teile":{"t":"Original oder gleichwertig?","d":"0:50","v":"9d08f4"},"eigentum":{"t":"Besitz oder Eigentum?","d":"0:43","v":"e28f96"},"vorbehalt":{"t":"Der Eigentumsvorbehalt","d":"0:56","v":"107357"},"einkauf":{"t":"Lieferer finden und anfragen","d":"1:00","v":"33b3fa"},"bezugspreis":{"t":"Den Bezugspreis berechnen","d":"1:00","v":"bee2e9"},"scoring":{"t":"Angebote mit Punkten vergleichen","d":"0:52","v":"52dfae"}};
+LP.filme={"kaufvertrag":{"t":"Kaufvertrag und Pflichten","d":"0:54","v":"b3121e"},"wackeln":{"t":"Nichtig oder anfechtbar?","d":"1:11","v":"534b60"},"bestellung":{"t":"Die Bestellung","d":"0:56","v":"ec329e"},"freiheit":{"t":"Vertragsfreiheit und ihre Grenzen","d":"0:50","v":"e30f76"},"form":{"t":"Formvorschriften","d":"0:57","v":"540083"},"agb":{"t":"AGB: das Kleingedruckte","d":"0:59","v":"b28657"},"teile":{"t":"Original oder gleichwertig?","d":"0:50","v":"9d08f4"},"eigentum":{"t":"Besitz oder Eigentum?","d":"0:43","v":"e28f96"},"vorbehalt":{"t":"Der Eigentumsvorbehalt","d":"0:56","v":"311b80"},"einkauf":{"t":"Lieferer finden und anfragen","d":"1:00","v":"4dc1df"},"bezugspreis":{"t":"Den Bezugspreis berechnen","d":"1:00","v":"bee2e9"},"scoring":{"t":"Angebote mit Punkten vergleichen","d":"0:52","v":"52dfae"}};
 
 // Zeichnet die Input-Teile aus src/inhalt/07_input.js: auf der Lernseite, als Fenster über einer Aufgabe und groß für den Prowise.
 (function(){
@@ -505,6 +529,17 @@ S.angebot={titel:'Angebots-Labor',start:()=>({m:10,f:90}),
   box.append(regler('Bestellmenge','m',5,80,1,'Stück'),regler('Fracht von Angebot B (pauschal)','f',0,150,10,'€'),h('div',{'aria-live':'polite'},bal('A',r.a,'42,00 €, 5 % Rabatt, 2 % Skonto, frei Haus'),bal('B',r.b,`39,00 €, 8 % Rabatt, 2 % Skonto, ${s.f} € Fracht je Lieferung`))); },
  ziele:{a_kippt:{ok:s=>s.f>=60&&S.angebot.rechne(s).sieger==='B',w:'Warum wird Angebot B bei großer Menge günstiger?',o:['Die pauschale Fracht verteilt sich auf mehr Stück.',['Die Fracht wird bei B je Stück berechnet.','BEZUG'],['Der Rabatt von B steigt mit jedem Stück.','RABATT']]}}};
 
+// ---- Bestellmengen-Labor: Rabattgrenze und Mindermengenaufschlag
+const BM={preis:4000,rabatt:10,ab:30,mind:15,auf:5,skonto:0,bk:4500,bkArt:'pauschal'};
+S.menge={titel:'Bestellmengen-Labor',start:()=>({m:27}),
+ rechne:m=>{ const rs=m>=BM.ab?BM.rabatt:m<BM.mind?-BM.auf:0,ware=m*BM.preis*(100-rs)/100; return {rs,ware,ges:ware+BM.bk,stk:Math.round((ware+BM.bk)/m)}; },
+ bau:(box,s,neu)=>{ const R=S.menge.rechne,r=R(s.m),X=m=>44+(m-5)*(580/45),Y=g=>250-(g/220000)*220; let d=''; for(let m=5;m<=50;m++)d+=(m===5||m===BM.mind||m===BM.ab?'M':'L')+X(m).toFixed(1)+' '+Y(R(m).ges).toFixed(1);
+  const g=(x,t)=>`<line x1="${X(x)}" y1="20" x2="${X(x)}" y2="250" class="mg"/><text x="${X(x)+6}" y="34">${t}</text>`;
+  const bild=h('div.mbild',{role:'img','aria-label':`Gesamtpreis bei ${s.m} Stück: ${N.euro(r.ges)} Euro`}); bild.innerHTML=`<svg viewBox="0 0 640 285"><line x1="44" y1="250" x2="630" y2="250" class="ma"/>${g(15,'ab 15: kein Aufschlag')}${g(30,'ab 30: 10 % Rabatt')}<path d="${d}" class="ml"/><circle cx="${X(s.m)}" cy="${Y(r.ges)}" r="8" class="mp"/>${[5,15,30,50].map(m=>`<text x="${X(m)}" y="272" text-anchor="middle">${m}</text>`).join('')}<text x="44" y="14">Gesamtpreis</text><text x="630" y="244" text-anchor="end">Stück</text></svg>`;
+  box.append(h('p.klein',{},'40,00 € je Stück. Ab 30 Stück 10 % Rabatt. Mindestabnahme 15 Stück, darunter 5 % Mindermengenaufschlag. Fracht 45,00 € pauschal.'),h('label.regler',{},h('span',{},'Bestellmenge',h('b',{},' '+s.m+' Stück')),h('input',{type:'range',min:5,max:50,step:1,value:s.m,'data-k':'m',on:{input:ev=>neu({m:+ev.target.value},ev.target)}})),bild,
+  h('div.zustand',{'aria-live':'polite'},zeile('Es gilt',r.rs>0?'10 % Rabatt':r.rs<0?'5 % Aufschlag':'der normale Preis',r.rs>0?'gut':''),zeile('Zusammen mit Fracht',N.euro(Math.round(r.ges))+' €'),zeile('Je Stück',N.euro(r.stk)+' €'))); },
+ ziele:{m_grenze:{ok:s=>s.m===30,w:'Warum sind 30 Stück billiger als 28?',o:['Ab 30 Stück gilt der Rabatt für alle Stücke.',['Der Rabatt gilt nur für die letzten zwei Stücke.','RABATT','Dann wären 30 Stück teurer als 28. Der Rabatt gilt für die ganze Bestellung.'],['Bei 30 Stück fällt die Fracht weg.','BEZUG','Die Fracht bleibt bei 45 €.']]}}};
+
 // ---- Scoring-Labor
 const KR=['Preis','Qualität','Lieferzeit'],PT={A:[9,5,4],B:[5,9,7],C:[6,6,9]};
 S.scoring={titel:'Scoring-Labor',start:()=>({g:[70,20,10]}),
@@ -582,7 +617,9 @@ const alt=LP.ui.stumm; LP.ui.stumm=()=>{S.stopp();alt();};
 (function(){
 const {h,md,leeren}=LP.ui,N=LP.kern,S=LP.sims; const A=LP.auf={};
 const txt=x=>Array.isArray(x)?x[0]:x, grund=x=>Array.isArray(x)?{tag:x[1]||'',fb:x[2]||''}:{};
-A.vorlese = it => { const o=(it.o||it.g||it.b||it.seg||[]).map(txt); return [it.f,it.t==='duell'?'Azubi Tim sagt: '+it.tim+' Hat er recht?':it.q,it.t==='wahl'||it.t==='multi'?'Antworten: '+o.join('. ')+'.':''].filter(Boolean).join(' '); };
+A.vorlese = it => { const o=(it.o||it.g||it.b||it.seg||[]).map(txt); return [it.f,it.t==='duell'?'Azubi Jesko sagt: '+it.tim+' Hat er recht?':it.q,it.t==='wahl'||it.t==='multi'?'Antworten: '+o.join('. ')+'.':''].filter(Boolean).join(' '); };
+// Rechenfeld: nimmt eine Zahl oder einen Rechenweg wie 540-10% und zeigt beim Tippen das Ergebnis
+const rechenfeld=(name)=>{ const i=h('input',{type:'text',inputmode:'text',autocomplete:'off',autocapitalize:'off',spellcheck:'false','aria-label':name,placeholder:'z. B. 90-5%'}),a=h('small.term',{'aria-live':'polite'}); i.addEventListener('input',()=>{const v=N.term(i.value);a.textContent=N.istTerm(i.value)&&!isNaN(v)?'= '+N.euro(Math.round(v*100)):'';}); return [i,a]; };
 const knopf=(t,f,kl)=>h('button.haupt',{type:'button',kl,klick:f},t);
 const auswahl=(opts,f,name)=>{ const b=h('div.opts',{role:'group','aria-label':name||'Antworten'}); opts.forEach(o=>b.append(h('button.opt',{type:'button',klick:e=>f(o,e.currentTarget,b)},md(txt(o))))); return b; };
 const sperre=b=>b.querySelectorAll('button,input,textarea,select').forEach(x=>x.disabled=true);
@@ -590,7 +627,7 @@ const markiere=(b,el,ok,richtig)=>{ el.classList.add(ok?'r':'f'); el.append(h('s
 
 /* o: {einfach:bool (Auswählen statt Schreiben), seed, still:bool (keine Rückmeldung, Prüfungsmodus), ki:fn} */
 A.zeige = (it,box,o={}) => new Promise(fertig=>{
- const t0=Date.now(); let zu=false; const ende=(erg,x={})=>{ if(zu)return; zu=true; const ms=Date.now()-t0; const lang=((it.f||'')+(it.q||'')+(it.tim||'')).length; fertig({erg,ms,schnell:!o.klasse&&ms<Math.min(3500,900+lang*9)&&it.t!=='kalk',...x}); };
+ const t0=Date.now(); let zu=false; const ende=(erg,x={})=>{ if(zu)return; zu=true; const ms=Date.now()-t0; const lang=((it.f||'')+(it.q||'')+(it.tim||'')).length; fertig({erg,ms,schnell:!o.klasse&&ms<Math.min(3500,900+lang*9)&&!/^(kalk|tisch)$/.test(it.t),...x}); };
  const r=o.seed?N.rng(o.seed):Math.random; const mix=a=>N.misch(a,r); const bau=(...k)=>LP.ui.an(box,k);
  leeren(box); if(it.f)bau(h('p.fall',{},md(it.f))); if(it.t!=='duell')bau(h('h2.frage',{tabindex:'-1'},it.q));
 
@@ -607,20 +644,57 @@ A.zeige = (it,box,o={}) => new Promise(fertig=>{
   const k=knopf('Prüfen',()=>{ sperre(oben);k.remove(); const fa=gew.filter((x,i)=>x!==it.r[i]).length; if(!o.still)[...oben.children].forEach((e,i)=>e.classList.add(gew[i]===it.r[i]?'r':'f')); if(fa&&!o.still)bau(h('p.klein',{},'Richtig ist: '+it.r.join(' → '))); ende(!fa?'ok':fa===2&&a.length>=5?'halb':'nein',{tag:fa?it.tag||N.hauptTag(it.k):''}); }); bau(h('p.klein',{},'Tippe die Schritte in der richtigen Reihenfolge an. Noch einmal tippen legt sie zurück.'),oben,unten,k); mal(); },
  luecke(){ const teile=it.lt.split(/(\{[^}]+\})/),soll=teile.filter(x=>x[0]==='{').map(x=>x.slice(1,-1)),ist=soll.map(()=>null); let akt=0; const worte=mix([...soll,...(it.abl||[])]); const p=h('p.lt'),b=h('div.worte'); const mal=()=>{ leeren(p);leeren(b); let i=0; teile.forEach(x=>{ if(x[0]!=='{'){p.append(x);return;} const j=i++; p.append(h('button.lk',{type:'button','aria-label':'Lücke '+(j+1),kl:j===akt?'akt':'',klick:()=>{ist[j]=null;akt=j;mal();}},ist[j]||'____')); }); worte.filter(w=>!ist.includes(w)).forEach(w=>b.append(h('button.opt',{type:'button',klick:()=>{ if(akt<0||akt>=ist.length||ist[akt])akt=ist.indexOf(null); if(akt<0)return; ist[akt]=w; akt=ist.indexOf(null); mal(); }},w))); k.disabled=ist.includes(null); };
   const k=knopf('Prüfen',()=>{ sperre(p);leeren(b);k.remove(); const f=ist.filter((w,i)=>w!==soll[i]).length; if(!o.still){[...p.querySelectorAll('.lk')].forEach((e,i)=>e.classList.add(ist[i]===soll[i]?'r':'f'));if(f)bau(h('p.klein',{},'Richtig: '+soll.join(', ')));} ende(f?'nein':'ok',{tag:f?it.tag||N.hauptTag(it.k):''}); }); bau(p,b,k); mal(); },
- duell(){ bau(h('div.tim',{},h('span.kopf',{'aria-hidden':'true'},'🧑‍🔧'),h('div',{},h('small',{},'Azubi Tim behauptet:'),h('p.blase',{tabindex:'-1'},'„'+it.tim+'“')))); const u=h('div.zwei'); bau(h('h2.frage',{tabindex:'-1'},'Hat Tim recht?'),u);
-  const urteil=v=>{ const ok1=v===it.st; sperre(u); [...u.children][v?0:1].classList.add(o.still?'an':ok1?'r':'f'); if(!ok1&&!o.still){ bau(h('p.klein',{},it.st?'Tim hat hier recht. Welcher Grund stimmt?':'Tim liegt hier falsch. Welcher Grund stimmt?')); } else bau(h('p.klein',{},'Und warum? Wähle den passenden Grund.'));
+ duell(){ bau(h('div.tim',{},h('span.kopf',{'aria-hidden':'true'},'🧑‍🔧'),h('div',{},h('small',{},'Azubi Jesko behauptet:'),h('p.blase',{tabindex:'-1'},'„'+it.tim+'“')))); const u=h('div.zwei'); bau(h('h2.frage',{tabindex:'-1'},'Hat Jesko recht?'),u);
+  const urteil=v=>{ const ok1=v===it.st; sperre(u); [...u.children][v?0:1].classList.add(o.still?'an':ok1?'r':'f'); if(!ok1&&!o.still){ bau(h('p.klein',{},it.st?'Jesko hat hier recht. Welcher Grund stimmt?':'Jesko liegt hier falsch. Welcher Grund stimmt?')); } else bau(h('p.klein',{},'Und warum? Wähle den passenden Grund.'));
    const b=auswahl(mix(it.g),(x,el)=>{ const ok=x===it.g[0]; sperre(b); if(!o.still)markiere(b,el,ok,it.g[0]); else el.classList.add('an'); const g=ok?{}:grund(x); ende(ok1&&ok?'ok':'nein',{tag:g.tag||N.hauptTag(it.k),fb:g.fb||'',antwort:(v?'stimmt: ':'stimmt nicht: ')+txt(x)}); }); bau(b); };
   u.append(h('button.opt',{type:'button',klick:()=>urteil(true)},'👍 Ja, stimmt'),h('button.opt',{type:'button',klick:()=>urteil(false)},'👎 Nein, stimmt nicht')); },
  fehler(){ const b=h('div.opts'); it.seg.forEach((s,i)=>b.append(h('button.opt.satz',{type:'button',klick:e=>{ const ok=i===it.x; sperre(b); if(o.still)e.currentTarget.classList.add('an'); else{ e.currentTarget.classList.add(ok?'r':'f'); if(!ok)b.children[it.x].classList.add('r'); } ende(ok?'ok':'nein',{tag:ok?'':it.tag,antwort:s}); }},h('span.nr',{},i+1),s))); bau(b); },
  zahl(){ const i=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Ergebnis in '+it.einheit}); const m=h('p.klein',{role:'status'}); const los=()=>{ const p=N.pruefZahl(it,i.value); if(p.leer){m.textContent='Gib bitte eine Zahl ein, zum Beispiel 12,50.';return;} i.disabled=true;k.remove(); if(!o.still)i.classList.add(p.ok?'r':'f'); ende(p.ok?'ok':'nein',{tag:p.tag,fb:p.fb,antwort:i.value}); }; const k=knopf('Prüfen',los); i.addEventListener('keydown',e=>e.key==='Enter'&&los()); bau(h('div.zahl',{},i,h('span',{},it.einheit)),m,k); },
- kalk(){ const a=N.kalkAufgabe(it.gen,o.seed||Math.floor(Math.random()*1e9)),z=N.kalkZeilen[it.gen],F=[]; a.ang.forEach((x,n)=>{ const t=h('div.kalk',{},a.ang.length>1&&h('h3',{},'Angebot '+x.name),h('ul',{},N.kalkText(x).map(l=>h('li',{},l)))),f={}; const s=N.rechne(x); if(!z.includes('lep'))t.append(h('div.kr',{},h('span',{},'Listeneinkaufspreis'),h('b',{},N.euro(s.lep)+' €'))); z.forEach(k=>{ f[k]=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':N.ZEILE[k]+(x.name?' Angebot '+x.name:'')}); t.append(h('label.kr',{},h('span',{},N.ZEILE[k],it.gen==='leicht'&&({lep:h('small',{},'Menge × Preis'),rab:h('small',{},'vom Listeneinkaufspreis'),sko:h('small',{},'vom Zieleinkaufspreis')})[k]),h('span.ef',{},f[k],' €'))); }); F.push([x,f,t]); bau(t); });
+ kalk(){ const a=N.kalkAufgabe(it.gen,o.seed||Math.floor(Math.random()*1e9)),z=N.kalkZeilen[it.gen],F=[]; A.kalkA=a; a.ang.forEach((x,n)=>{ const t=h('div.kalk',{},a.ang.length>1&&h('h3',{},'Angebot '+x.name),h('ul',{},N.kalkText(x).map(l=>h('li',{},l)))),f={}; const s=N.rechne(x); if(!z.includes('lep'))t.append(h('div.kr',{},h('span',{},'Listeneinkaufspreis'),h('b',{},N.euro(s.lep)+' €'))); z.forEach(k=>{ const [ei,term]=rechenfeld(N.ZEILE[k]+(x.name?' Angebot '+x.name:'')); f[k]=ei; t.append(h('label.kr',{},h('span',{},N.ZEILE[k],it.gen==='leicht'&&({lep:h('small',{},'Menge × Preis'),rab:h('small',{},'vom Listeneinkaufspreis'),sko:h('small',{},'vom Zieleinkaufspreis')})[k]),h('span.ef',{},term,f[k],' €'))); }); F.push([x,f,t]); bau(t); });
   let best=null; const wahlB=a.ang.length>1&&h('div.zwei',{role:'group','aria-label':'Günstigeres Angebot'},a.ang.map((x,i)=>h('button.opt',{type:'button','aria-pressed':'false',klick:e=>{best=i;[...wahlB.children].forEach((c,j)=>c.setAttribute('aria-pressed',j===i));}},'Angebot '+x.name+' ist günstiger'))); const m=h('p.klein',{role:'status'}); let versuch=0;
   const k=knopf('Prüfen',()=>{ const erg=F.map(([x,f])=>N.kalkPruef(x,Object.fromEntries(Object.entries(f).map(([k,i])=>[k,i.value])))); if(erg.some(e=>e.leer)||(wahlB&&best===null)){m.textContent=wahlB&&best===null&&!erg.some(e=>e.leer)?'Entscheide noch, welches Angebot günstiger ist.':'Fülle bitte alle Felder aus. Kommazahlen mit Komma, zum Beispiel 882,00.';return;}
    const ok=erg.every(e=>e.ok)&&(!wahlB||best===a.besser); const er=erg.map(e=>e.erster).find(Boolean); versuch++;
    if(!ok&&versuch===1&&!o.still&&er){ F.forEach(([,f],n)=>erg[n].zeilen.forEach(q=>{f[q.k].classList.remove('r','f','ff');f[q.k].classList.add(q.ok?'r':q.folge?'ff':'f');})); m.textContent='Prüfe die rot markierte Zeile „'+N.ZEILE[er.k].replace(/^[−=+] /,'')+'“. Tipp: '+er.fb+' Du hast noch einen Versuch.'; T._1=er; return; }
    box.querySelectorAll('input,button').forEach(x=>x.disabled=true); k.remove(); m.textContent=''; if(!o.still)F.forEach(([,f,t],n)=>{erg[n].zeilen.forEach(q=>{f[q.k].classList.remove('r','f','ff');f[q.k].classList.add(q.ok?'r':q.folge?'ff':'f');if(!q.ok)f[q.k].closest('label').append(h('small.loes',{},(q.folge?'Folgefehler, richtig weitergerechnet. ':'')+'Richtig: '+N.euro(q.soll)+' €'));});});
    if(!o.still&&wahlB){wahlB.children[best].classList.add(best===a.besser?'r':'f');bau(h('p.klein',{},`Bezugspreis A: ${N.euro(erg[0].s.bp)} €, B: ${N.euro(erg[1].s.bp)} €. Angebot ${a.ang[a.besser].name} ist günstiger.`));}
-   const e1=T._1||er; ende(ok?(versuch===1?'ok':'halb'):'nein',{tag:ok&&versuch===1?'':e1?.tag||'RECHNEN',fb:ok&&versuch>1?'Im zweiten Versuch richtig. Rechne gleich noch eine Aufgabe, dann sitzt es.':er?.fb||(wahlB&&best!==a.besser?'Entscheidend ist der niedrigere Bezugspreis.':'')}); }); if(wahlB)bau(wahlB); bau(h('p.klein',{},'Runde jeden Schritt auf zwei Nachkommastellen.'),m,k); },
+   const e1=T._1||er; ende(ok?(versuch===1?'ok':'halb'):'nein',{tag:ok&&versuch===1?'':e1?.tag||'RECHNEN',fb:ok&&versuch>1?'Im zweiten Versuch richtig. Rechne gleich noch eine Aufgabe, dann sitzt es.':er?.fb||(wahlB&&best!==a.besser?'Entscheidend ist der niedrigere Bezugspreis.':'')}); }); if(wahlB)bau(wahlB); bau(h('p.klein',{},'Runde jeden Schritt auf zwei Nachkommastellen. Du kannst auch den Rechenweg eintippen, zum Beispiel 540-10% oder 486*3%. Das Feld rechnet ihn aus.'),m,k); },
+ // Rechentisch: vier Angebote nebeneinander, jede Zeile wird sofort geprüft
+ tisch(){ const KEY='lp3.tisch'; let alt=null; try{alt=JSON.parse(sessionStorage.getItem(KEY));}catch(e){} const seed=o.seed||alt?.seed||Math.floor(Math.random()*1e9),a=N.tischAufgabe(seed),z=['zep','bep','bk','bp']; A.tisch=a; const stand=alt?.seed===seed?alt:{seed,w:{},f:0,g:0};
+  const merke=()=>{try{sessionStorage.setItem(KEY,JSON.stringify(stand));}catch(e){}},tags={}; const HILFE={zep:'Preis minus Rabatt oder plus Aufschlag. Prüfe zuerst die Menge.',bep:'Zieleinkaufspreis minus Skonto.',bk:'Alles auf 1 Stück umrechnen: Pauschale geteilt durch Menge, Prozent vom Zieleinkaufspreis.',bp:'Bareinkaufspreis plus Bezugskosten.'};
+  const rang=h('div.rang',{'aria-live':'polite'}),unten=h('div'),spalten=h('div.tisch'); const S0=a.ang.map(N.rechne),mx=Math.max(...a.bp);
+  const fertigN=n=>z.every(k=>stand.w[n+k]!==undefined);
+  const malRang=()=>{ leeren(rang); const da=a.ang.map((x,n)=>n).filter(fertigN); if(!da.length)return; const best=Math.min(...da.map(n=>a.bp[n])); rang.append(h('h3',{},da.length<4?`Zwischenstand: ${da.length} von 4 Angeboten`:'Alle vier Bezugspreise je Stück')); da.sort((x,y)=>a.bp[x]-a.bp[y]).forEach(n=>rang.append(h('div.vgl',{},h('b',{},a.ang[n].name),h('div.vb',{},h('i',{stil:{width:a.bp[n]/mx*100+'%'}})),h('span',{},N.euro(a.bp[n])+' €'+(a.bp[n]>best?`, ${N.euro(a.bp[n]-best)} € mehr`:''))))); if(da.length===4)schluss(); };
+  a.ang.forEach((x,n)=>{ const s=S0[n],k0=h('section.angebot',{'aria-label':'Angebot '+x.name},h('div.ankopf',{},h('b',{},x.name),h('ul',{},N.kalkText(x).slice(1).map(l=>h('li',{},l)))),h('div.kr',{},h('span',{},'Listeneinkaufspreis'),h('b',{},N.euro(s.lep)+' €')));
+   z.forEach(k=>{ const [i,term]=rechenfeld(N.ZEILE[k]+' '+x.name),tipp=h('small.tipp',{role:'status'}),zl=h('label.kr',{},h('span',{},N.ZEILE[k]),h('span.ef',{},term,i,' €'),tipp); let falsch=0,letzte='';
+    const gut=(gezeigt)=>{ stand.w[n+k]=gezeigt?2:1; merke(); i.value=N.euro(s[k]); i.disabled=true; term.textContent=''; i.classList.remove('f'); i.classList.add(gezeigt?'ff':'r'); leeren(tipp); if(gezeigt)tipp.append('So geht es: '+HILFE[k]); zl.classList.remove('jetzt'); weiter(); malRang(); };
+    const pruef=()=>{ if(i.disabled||!i.value.trim()||i.value===letzte)return; letzte=i.value; const ein={}; ein[k]=i.value; for(const q of z)if(stand.w[n+q]!==undefined)ein[q]=N.euro(s[q]); const e=N.kalkPruef(x,ein).zeilen.find(y=>y.k===k); if(e.leer){leeren(tipp).append('Das ist keine Zahl und kein Rechenweg.');return;}
+     if(e.ok)return gut(false); falsch++; stand.f++; merke(); if(e.tag)tags[e.tag]=(tags[e.tag]||0)+1; i.classList.add('f'); LP.ui.an(leeren(tipp),[e.fb||'Prüfe zuerst die Zeile darüber.',falsch>1&&h('button.link',{type:'button',klick:ev=>{ev.preventDefault();stand.g++;gut(true);}},'Zeile zeigen')]); };
+    i.addEventListener('change',pruef); i.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();letzte='';pruef();} }); zl._i=i; k0.append(zl); if(stand.w[n+k]!==undefined){i.value=N.euro(s[k]);i.disabled=true;i.classList.add(stand.w[n+k]===2?'ff':'r');} });
+   // Immer nur die oberste offene Zeile ist dran
+   const weiter=()=>{ const zs=[...k0.querySelectorAll('label.kr')]; let erste=true; zs.forEach(q=>{ if(q._i.disabled)return; q.hidden=!erste; if(erste){q.classList.add('jetzt');if(k0.contains(document.activeElement)||document.activeElement===document.body)q._i.focus({preventScroll:true});} erste=false; }); if(erste)k0.classList.add('fertig'); }; weiter(); spalten.append(k0); });
+  const schluss=()=>{ if(unten.firstChild)return; const m=h('p.klein',{role:'status'}); const w=auswahl(a.ang.map(x=>x.name),(x,el)=>{ const richtig=x===a.ang[a.besser].name; sperre(w); markiere(w,el,richtig,a.ang[a.besser].name); try{sessionStorage.removeItem(KEY);}catch(e){}
+    LP.ui.an(unten,[probe()]); const g=stand.g,f=stand.f,t=Object.keys(tags).sort((p,q)=>tags[q]-tags[p])[0]||'RECHNEN'; const erg=!richtig||g>4?'nein':g||f>4?'halb':'ok';
+    ende(erg,{tag:erg==='ok'?'':richtig?t:'RABATT',fb:!richtig?'Entscheidend ist der niedrigste Bezugspreis, nicht der höchste Rabatt.':erg==='ok'?`${a.ang[a.besser].name} ist mit ${N.euro(a.bp[a.besser])} € je Stück am günstigsten.`:`Du hast alle vier Angebote ausgerechnet. ${f===1?'1 Zeile war':f+' Zeilen waren'} beim ersten Mal falsch${g?', '+(g===1?'eine hast':g+' hast')+' du dir zeigen lassen':''}.`}); },'Günstigstes Angebot'); unten.append(h('h3',{},`Welches Angebot nimmst du für ${a.menge} Stück?`),w,m); };
+  // Zum Ausprobieren nach der Lösung: andere Menge, andere Reihenfolge
+  const probe=()=>{ const b=h('div'),aus=h('b',{}),mal=m=>{ aus.textContent=` ${m} Stück`; const e=a.ang.map(x=>[x.name,N.rechne({...x,menge:m})]).sort((x,y)=>x[1].bp-y[1].bp),mm=e[3][1].bp; leeren(b); e.forEach(([n,q],i)=>b.append(h('div.vgl',{kl:i?'':'sieg'},h('b',{},n),h('div.vb',{},h('i',{stil:{width:q.bp/mm*100+'%'}})),h('span',{},N.euro(q.bp)+' € je Stück'+(q.rs?q.rs<0?`, mit ${-q.rs} % Aufschlag`:`, mit ${q.rs} % Rabatt`:''))))); }; const r=h('input',{type:'range',min:5,max:60,step:1,value:a.menge,'aria-label':'Bestellmenge',on:{input:e=>mal(+e.target.value)}}); mal(a.menge); return h('details.muster.probe',{},h('summary',{},'🔎 Was wäre bei einer anderen Menge?'),h('p.klein',{},'Schiebe den Regler. Achte darauf, wann Rabatt und Aufschlag umspringen.'),h('label.regler',{},h('span',{},'Bestellmenge',aus),r),b); };
+  bau(h('p.fall',{},`Rhein-Mobil braucht ${a.menge} ${a.art}. Skonto wird immer genutzt. Rechne jedes Angebot auf 1 Stück um.`),h('p.klein',{},'Jede Zeile wird sofort geprüft. Du kannst den Rechenweg eintippen, zum Beispiel 540-10% oder 60/20. Runde auf zwei Nachkommastellen.'),spalten,rang,unten); malRang(); },
+ // Aus dem Kopf: Begriffe frei eintippen, ohne Auswahl. Danach ein eigenes Beispiel zu einem gelosten Begriff.
+ merk(){ const da=new Set(); let tipps=0; const liste=h('ol.merkl'),m=h('p.klein',{role:'status'}),i=h('input',{type:'text',autocomplete:'off',spellcheck:'false','aria-label':'Begriff eintippen',placeholder:'Begriff eintippen, dann Enter'}); const zaehler=h('b',{}),n=it.w.length;
+  const mal=()=>{ leeren(liste); it.w.forEach(w=>da.has(w)&&liste.append(h('li',{},h('b',{},w.n),w.p&&h('span',{},' '+w.p)))); for(let j=da.size;j<n;j++)liste.append(h('li.leer',{},'?')); zaehler.textContent=`${da.size} von ${n}`; };
+  const rein=()=>{ const x=i.value.trim(); if(!x){m.textContent='Tippe einen Begriff ein.';return;} const t=x.toLowerCase(),tr=it.w.filter(w=>new RegExp(w.rx,'i').test(t)),neu=tr.filter(w=>!da.has(w)); if(neu.length){ neu.forEach(w=>da.add(w)); i.value=''; m.textContent='✓ '+neu.map(w=>w.n).join(' und '); mal(); if(da.size===n)return fertigListe(); } else if(tr.length){ i.value=''; m.textContent='Das hast du schon.'; } else { const f=(it.nicht||[]).find(q=>new RegExp(q[0],'i').test(t)); if(f)fehl.add(f[1]); m.textContent=f?f[2]:'Das erkenne ich nicht. Probiere ein anderes Wort oder hol dir einen Tipp.'; } i.focus(); }; const fehl=new Set();
+  const bt=h('button.neben',{type:'button',klick:()=>{ const w=it.w.find(w=>!da.has(w)); if(!w)return; tipps++; m.textContent='💡 '+w.tipp; i.focus(); }},'💡 Tipp'),bk=h('button.link',{type:'button',klick:()=>fertigListe()},'Mir fällt nichts mehr ein');
+  const b=h('div',{},h('p',{},'Geschafft: ',zaehler),liste,h('div.mzeile',{},i,h('button.haupt',{type:'button',klick:rein},'Eintragen')),m,h('div.knopfreihe',{},bt,bk)); i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rein();}});
+  const fertigListe=()=>{ const fehlt=it.w.filter(w=>!da.has(w)); leeren(liste); it.w.forEach(w=>liste.append(h('li',{kl:da.has(w)?'':'fehlt'},h('b',{},w.n),w.p&&h('span',{},' '+w.p),!da.has(w)&&!o.still&&h('small',{},' fehlte')))); b.querySelector('.mzeile').remove();b.querySelector('.knopfreihe').remove();m.remove(); if(o.still)leeren(liste);
+   const erg=!fehlt.length&&tipps<=1?'ok':fehlt.length<=Math.ceil(n/3)&&tipps<=n/2?'halb':'nein',x={tag:erg==='ok'?'':[...fehl][0]||it.tag,fb:fehlt.length?`${da.size} von ${n} wusstest du. Es fehlten: ${fehlt.map(w=>w.n).join(', ')}.`:tipps>1?`Alle ${n} gefunden, mit ${tipps} Tipps. Beim nächsten Mal schaffst du es mit weniger.`:''}; if(o.still||!it.auf)return ende(erg,x);
+   const w=N.misch(it.w)[0],ta=h('textarea',{rows:3,maxlength:400,'aria-label':'Dein Beispiel'}),sp=LP.sprache.zu(ta),q=h('p.klein',{role:'status'}); const zeig=()=>{ LP.sprache.stopp(); const t=ta.value.trim(); ta.readOnly=true; kn.remove(); leeren(sp.feld); q.remove(); LP.ui.an(p,[h('p.bsp',{},h('b',{},'Zum Vergleich: '),w.bsp)]); ende(erg,{...x,text:t?w.n+': '+t:''}); };
+   const kn=h('div.knopfreihe',{},h('button.haupt',{type:'button',klick:()=>{ if(ta.value.trim().split(/\s+/).length<4){q.textContent='Schreibe mindestens einen kurzen Satz.';return;} zeig(); }},'Vergleichen'),sp.knopf,h('button.link',{type:'button',klick:zeig},'Mir fällt nichts ein'));
+   const p=h('div',{},h('h3',{},it.auf+' ',h('em',{},w.n)),ta,sp.feld,q,kn); bau(p); p.scrollIntoView({block:'nearest'}); };
+  bau(b); mal(); },
+ // Kalkulationsschema selbst beschriften: Die Zahlen stehen da, die Namen fehlen
+ schema(){ const f=it.z.map(([n,rx,wert,vor],j)=>{ const i=h('input',{type:'text',autocomplete:'off',spellcheck:'false','aria-label':'Zeile '+(j+1)}); const l=h('label.kr',{kl:/^=/.test(vor)?'summe':''},h('span.sname',{},h('b',{'aria-hidden':'true'},vor||' '),i),h('b',{},wert)); return {i,l,n,rx}; }); let versuch=0; const m=h('p.klein',{role:'status'});
+  const k=knopf('Prüfen',()=>{ if(f.some(x=>!x.i.value.trim())){m.textContent='Fülle jede Zeile aus. Wenn du unsicher bist, rate mit.';return;} versuch++; const falsch=f.filter(x=>!new RegExp(x.rx,'i').test(x.i.value)); if(!o.still)f.forEach(x=>{const ok=!falsch.includes(x);x.i.classList.remove('r','f');x.i.classList.add(ok?'r':'f');if(ok)x.i.disabled=true;});
+   if(falsch.length&&versuch===1&&!o.still){m.textContent=`${f.length-falsch.length} von ${f.length} stimmen. Verbessere die roten Zeilen. Du hast noch einen Versuch.`;return;} f.forEach(x=>{x.i.disabled=true;}); k.remove(); m.textContent=''; if(!o.still)falsch.forEach(x=>x.l.append(h('small.loes',{},'Richtig: '+x.n))); ende(!falsch.length?(versuch===1?'ok':'halb'):falsch.length<=1?'halb':'nein',{tag:falsch.length?it.tag:'',fb:!falsch.length&&versuch>1?'Im zweiten Versuch richtig.':''}); });
+  bau(h('div.kalk.schema',{},f.map(x=>x.l)),m,k); },
  sim(){ const d=S[it.sim],z=d.ziele[it.ziel],b=h('div.sim'); bau(b); const s=S.zeige(it.sim,b,()=>{m.textContent='';}); const m=h('p.klein',{role:'status'}); let v=0; const k=knopf('Ziel prüfen',()=>{ if(!z.ok(s.stand())){ v++; m.textContent=v<3?'Noch nicht. Ändere einen Schalter und beobachte, was passiert.':'Noch nicht. Lies die Aufgabe noch einmal und ändere immer nur einen Schalter.'; return; } sperre(b);k.remove(); m.textContent='✓ Ziel erreicht. '+z.w; const w=auswahl(mix(z.o),(x,el)=>{ const ok=x===z.o[0]; sperre(w); if(!o.still)markiere(w,el,ok,z.o[0]); ende(ok?(v>4?'halb':'ok'):'nein',{...grund(x),antwort:txt(x)}); }); bau(w); }); bau(m,k); m.before(b); },
  baum(){ const n=S.baum[it.baum]; let i=0,falsch=0; const b=h('div.baum'); bau(b); const schritt=()=>{ const q=n[i],z=h('div.bs',{},h('p',{},h('b',{},(i+1)+'. '+q.q),h('small',{},q.h)),h('div.zwei',{},['ja','nein'].map(a=>h('button.opt',{type:'button',klick:e=>{ const ok=a===it.pfad[i]; const el=e.currentTarget; if(!ok){falsch++;el.classList.add('f');el.disabled=true;z.append(h('p.klein',{role:'status'},'Schau noch einmal in den Fall. Hier passt „'+it.pfad[i]+'“.'));} else el.classList.add('r'); sperre(z); if(!ok)[...z.querySelectorAll('.opt')].find(x=>x!==el).classList.add('r'); const w=it.pfad[i]; if(w==='ja'||i===n.length-1){ urteil(); } else {i++;schritt();} }},a==='ja'?'Ja':'Nein')))); b.append(z); };
   const urteil=()=>{ const r=mix(['nichtig','anfechtbar','wirksam']); const w=auswahl(r,(x,el)=>{ const ok=x===it.erg; sperre(w); markiere(w,el,ok,it.erg); ende(ok&&!falsch?'ok':ok&&falsch===1?'halb':'nein',{tag:it.tag,antwort:x}); }); bau(h('p',{},h('b',{},'Also ist das Rechtsgeschäft …')),w); }; schritt(); },
@@ -888,13 +962,13 @@ let verlauf=[];
 const behalte=(c,feld,rueck)=>{ const k=h('div.rueckblick',{},c&&h('p.ober',{},c+' '+LP.kann[c].t),feld.cloneNode(true),rueck?rueck.cloneNode(true):h('p.klein',{},'Deine Antwort ist gespeichert. Ob sie stimmt, siehst du bei der Auswertung.')); k.querySelectorAll('.haupt,.rueck .link,.rueck .neben').forEach(x=>x.remove()); k.querySelectorAll('button,input,textarea,select').forEach(x=>x.disabled=true); k.querySelectorAll('[tabindex]').forEach(x=>x.removeAttribute('tabindex')); verlauf=[...verlauf,k].slice(-10); };
 const blick=async()=>{ let i=verlauf.length-1; while(i>=0){ const j=verlauf.length-1-i,w=await fenster(j?`Die Frage davor (${j+1} zurück)`:'Deine letzte Frage',verlauf[i],[i>0&&['‹ Noch eine davor',-1],j>0&&['Eine später ›',1],['Zurück zur Übung',0,'haupt']].filter(Boolean)); if(!w)return; i+=w; } };
 const kopf=(c,extra)=>h('div.akopf',{},h('button.zu',{type:'button','aria-label':'Beenden',klick:app.start},'✕'),verlauf.length>0&&h('button.zurueckf',{type:'button','aria-label':'Letzte Frage noch einmal ansehen',title:'Letzte Frage noch einmal ansehen',klick:blick},'‹ Zurück'),c&&h('div.kmini',{},h('b',{},c),' ',LP.kann[c].t),extra);
-const punkte=(c)=>{ const x=N.von(d.st,c),n=N.noetig(x,c); return h('div.serie',{'aria-label':`${Math.min(x.se,n)} von ${n} richtig in Folge`},Array.from({length:n},(_,i)=>h('i',{kl:i<x.se?'an':''})),!N.WARM.has(c)&&x.s!=='wackelt'&&[h('span',{kl:x.s2?'ja':''},(x.s2?'✓':'○')+' Anwenden'),h('span',{kl:x.bg?'ja':''},(x.bg?'✓':'○')+' Begründen')]); };
+const punkte=(c)=>{ const x=N.von(d.st,c),n=N.noetig(x,c); return h('div.serie',{'aria-label':`${Math.min(x.se,n)} von ${n} richtig in Folge`},Array.from({length:n},(_,i)=>h('i',{kl:i<x.se?'an':''})),!N.WARM.has(c)&&x.s!=='wackelt'&&[h('span',{kl:x.s2?'ja':''},(x.s2?'✓':'○')+' Anwenden'),h('span',{kl:x.bg?'ja':''},(x.bg?'✓':'○')+' Begründen'),N.muss(d.st,c).map(i=>{const j=(x.mu||[]).includes(i.id);return h('span',{kl:j?'ja':''},(j?'✓ ':'○ ')+i.mn);})]); };
 
 // Eine Aufgabe stellen, verbuchen und Rückmeldung zeigen. Liefert {b,erg,tag}
 const runde=async(it,o={})=>{ const c=it.k, feld=h('div.karte.aufg'); neu('aufgabe',kopf(c,o.zaehler&&h('span.zaehler',{},o.zaehler)),o.modus==='loop'&&punkte(c),h('div.werkz',{},h('span.stufe',{},['','Basis','Plus','Profi'][it.s]),o.modus!=='wdh'&&LP.input.knopf(c),h('button.link',{type:'button',klick:()=>LP.ui.lies(LP.auf.vorlese(it))},'🔊 Vorlesen')),o.hinweis&&h('p.klein',{},o.hinweis),feld);
  const e=await LP.auf.zeige(it,feld,{einfach:opt.einfach,ki:d.cfg.ki&&d.token?(i,text,r)=>Z.ruf('ki',{token:d.token,i:i.id,text,runde:r}):null}); const vor=JSON.stringify(d.st); const res=N.buche(d.st,it,e.erg,{sicher:o.sicher,tag:e.tag,schnell:e.schnell,modus:o.modus});
  const ev={t:Date.now(),i:it.id,r:e.erg==='ok'?1:e.erg==='halb'?2:0,m:o.modus,d:Math.round(e.ms/1000)}; if(o.sicher!==undefined)ev.c=o.sicher?1:0; if(e.erg!=='ok'&&(e.tag))ev.g=e.tag; if(e.schnell)ev.z=1; if(e.text)ev.x=e.text; if(e.selbst)ev.w=1; speichern(ev);
- return new Promise(ok=>{ const x=res.x,art=e.erg==='nein'?N.fehlerArt(x,{tag:e.tag,sicher:o.sicher}):''; const b=h('div.rueck',{kl:e.erg,role:'status',tabindex:'-1'}); const raten=e.erg==='ok'&&!e.schnell&&!e.text&&it.t!=='kalk'&&it.t!=='sim';
+ return new Promise(ok=>{ const x=res.x,art=e.erg==='nein'?N.fehlerArt(x,{tag:e.tag,sicher:o.sicher}):''; const b=h('div.rueck',{kl:e.erg,role:'status',tabindex:'-1'}); const raten=e.erg==='ok'&&!e.schnell&&!e.text&&!/^(kalk|sim|tisch|merk|schema)$/.test(it.t);
   LP.ui.an(b,[h('h3',{},e.schnell&&e.erg==='ok'?'Richtig, aber sehr schnell':e.erg==='ok'?'Richtig':e.erg==='halb'?'Fast':'Noch nicht richtig'),e.schnell&&e.erg==='ok'&&h('p',{},'Das zählt noch nicht. Lies die nächste Aufgabe in Ruhe.'),e.fb&&h('p',{},e.fb),it.e&&!(e.fb&&it.e===e.fb)&&h('p',{},it.e),
    art==='konzept'&&LP.tags[e.tag]&&h('div.tagbox',{},h('b',{},'Hier steckt eine typische Verwechslung: '+LP.tags[e.tag].n),h('p',{},LP.tags[e.tag].h)),art==='fluechtig'&&h('p.klein',{},'Vermutlich ein Flüchtigkeitsfehler, sonst sitzt es bei dir.'),
    e.erg!=='ok'&&h('p',{},LP.input.knopf(c,'📖 Im Input nachlesen')),e.erg==='halb'&&!e.schnell&&h('p.klein',{},'Das zählt weder als Fehler noch als geschafft. Gleich kommt eine neue Chance.'),
@@ -942,10 +1016,10 @@ const klassenCheck=async c=>{ const ich=++lauf,erg=[]; for(let i=0;i<c.items.len
  Z.merke('ck',[...Z.lies('ck',[]),c.id].slice(-20)); auswertung('Klassen-Check',erg,c.items.length); };
 
 // ---------- Werkzeuge
-app.werkzeuge=()=>neu('werkzeuge',h('h1',{tabindex:'-1'},'Werkzeuge'),h('p',{},'Probiere aus, was passiert, wenn du etwas änderst. Werkzeuge öffnen sich mit ihrem Kapitel.'),h('div.kaps',{},[['vertrag',1,'🤝','Wann entsteht ein Vertrag, wem gehört die Ware?'],['eigentum',5,'🔑','Welcher Eigentumsvorbehalt schützt wann?'],['angebot',6,'📊','Ab welcher Menge kippt der Vergleich?'],['scoring',6,'⚖️','Wie verändern Gewichte das Ergebnis?']].map(([n,k,i,t])=>{const o=N.kapOffen(d.st,k,d.cfg);return h('button.kap',{type:'button',kl:o?'':'zu',klick:()=>o?werkzeug(n):toast('Öffnet sich mit Kapitel „'+LP.kapitel[k].n+'“.')},h('span.ki',{'aria-hidden':'true'},o?i:'🔒'),h('span.kt',{},h('b',{},S[n].titel),h('small',{},t)));}),h('button.kap',{type:'button',klick:kalkUeben},h('span.ki',{'aria-hidden':'true'},'🧮'),h('span.kt',{},h('b',{},'Kalkulations-Trainer'),h('small',{},'Immer neue Zahlen zum Rechnen')))),
+app.werkzeuge=()=>neu('werkzeuge',h('h1',{tabindex:'-1'},'Werkzeuge'),h('p',{},'Probiere aus, was passiert, wenn du etwas änderst. Werkzeuge öffnen sich mit ihrem Kapitel.'),h('div.kaps',{},[['vertrag',1,'🤝','Wann entsteht ein Vertrag, wem gehört die Ware?'],['eigentum',5,'🔑','Welcher Eigentumsvorbehalt schützt wann?'],['angebot',6,'📊','Ab welcher Menge kippt der Vergleich?'],['menge',6,'📦','Wann ist mehr bestellen billiger?'],['scoring',6,'⚖️','Wie verändern Gewichte das Ergebnis?']].map(([n,k,i,t])=>{const o=N.kapOffen(d.st,k,d.cfg);return h('button.kap',{type:'button',kl:o?'':'zu',klick:()=>o?werkzeug(n):toast('Öffnet sich mit Kapitel „'+LP.kapitel[k].n+'“.')},h('span.ki',{'aria-hidden':'true'},o?i:'🔒'),h('span.kt',{},h('b',{},S[n].titel),h('small',{},t)));}),h('button.kap',{type:'button',klick:kalkUeben},h('span.ki',{'aria-hidden':'true'},'🧮'),h('span.kt',{},h('b',{},'Kalkulations-Trainer'),h('small',{},'Immer neue Zahlen zum Rechnen')))),
  N.kapOffen(d.st,2,d.cfg)&&h('section.karte',{},h('h2',{},'Prüfschema: Ist das Rechtsgeschäft gültig?'),h('ol',{},S.baum.gueltig.map(q=>h('li',{},h('b',{},q.q),h('br'),h('small',{},q.h+' → ja: '+q.ja)))),h('p.klein',{},'Viermal nein: Das Rechtsgeschäft ist wirksam. Bei 7- bis 17-Jährigen prüfst du zusätzlich die Zustimmung der Eltern.')));
 const werkzeug=n=>{ const b=h('div.sim'); neu('werkzeug',link('‹ Werkzeuge',app.werkzeuge),h('h1',{tabindex:'-1'},S[n].titel),h('section.karte',{},b)); S.zeige(n,b); };
-const kalkUeben=()=>{ const w=g=>{ const f=h('div.karte.aufg'); neu('werkzeug',link('‹ Werkzeuge',app.werkzeuge),h('h1',{tabindex:'-1'},'Kalkulations-Trainer'),h('div.segm.breit',{},[['leicht','Basis'],['mittel','je Stück'],['staffel','Staffel'],['vergleich','Vergleich']].map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===g),klick:()=>w(v)},t))),f); LP.auf.zeige({...N.itemsVon('C4').find(i=>i.gen===g)},f,{}).then(e=>{ if(!f.isConnected)return; f.append(h('div.rueck',{kl:e.erg,role:'status'},h('h3',{},e.erg==='ok'?'Richtig':e.erg==='halb'?'Im zweiten Versuch richtig':'Noch nicht richtig'),e.fb&&h('p',{},e.fb),haupt('Neue Zahlen',()=>w(g)))); }); }; w('leicht'); };
+const kalkUeben=()=>{ const w=g=>{ const f=h('div.karte.aufg'); neu('werkzeug',link('‹ Werkzeuge',app.werkzeuge),h('h1',{tabindex:'-1'},'Kalkulations-Trainer'),h('div.segm.breit',{},[['leicht','Basis'],['mittel','je Stück'],['staffel','Staffel'],['prozent','Fracht in %'],['falle','Mengenfallen'],['vergleich','Zwei Angebote'],['tisch','Vier Angebote']].map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===g),klick:()=>w(v)},t))),f); LP.auf.zeige({...N.itemsVon('C4').find(i=>i.gen===g)},f,{}).then(e=>{ if(!f.isConnected)return; f.append(h('div.rueck',{kl:e.erg,role:'status'},h('h3',{},e.erg==='ok'?'Richtig':e.erg==='halb'?'Im zweiten Versuch richtig':'Noch nicht richtig'),e.fb&&h('p',{},e.fb),haupt('Neue Zahlen',()=>w(g)))); }); }; w('leicht'); };
 
 // ---------- Einstellungen und Daten
 app.mehr=()=>{ const um=(n,t,k)=>h('label.schalt',{},h('span',{},n,h('small',{},t)),h('input',{type:'checkbox',role:'switch',checked:!!opt[k],on:{change:e=>{opt[k]=e.target.checked;optMerke();}}}));

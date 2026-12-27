@@ -31,7 +31,7 @@ LP.kapitel = [
  {n:'Vertrag und Pflichten',u:'Was ein Kaufvertrag auslöst',i:'🤝',k:['A14','A15','A16','A20'],w:'vertrag'},
  {n:'Wenn Verträge wackeln',u:'Nichtig oder anfechtbar?',i:'⚖️',k:['A17','A18','A19'],w:'baum'},
  {n:'Freiheit, Form und AGB',u:'Was erlaubt ist und wo Grenzen sind',i:'📜',k:['A21','A22','A23','A24','A25','A26']},
- {n:'Ersatzteile',u:'Original, gleichwertig, unterschiedlich',i:'🔧',k:['A27','A28']},
+ {n:'Ersatzteile',u:'Drei Gruppen, sechs Arten',i:'🔧',k:['A27','A28']},
  {n:'Wem gehört das?',u:'Besitz, Eigentum, Eigentumsvorbehalt',i:'🔑',k:['B1','B2','B3','B4'],w:'eigentum'},
  {n:'Richtig einkaufen',u:'Lieferer finden, rechnen, entscheiden',i:'🛒',k:['C1','C2','C3','C4','C5','C6'],w:'angebot'},
  {n:'Prüfungstraining',u:'Gemischte Aufgaben auf Zeit',i:'🎯',k:[]}
@@ -89,13 +89,20 @@ N.item = id => (N._idx ||= Object.fromEntries(LP.items.map(i=>[i.id,i])))[id];
 N.itemsVon = c => (N._von ||= LP.items.reduce((m,i)=>{(m[i.k] ||= []).push(i);return m;},{}))[c]||[];
 N.tagsVon = it => { const t=new Set(); if(it.tag)t.add(it.tag); for(const l of [it.o,it.g,it.alt]) (l||[]).forEach(x=>Array.isArray(x)&&x[1]&&t.add(x[1])); (it.diag||[]).forEach(d=>t.add(d[1])); return t; };
 N.hauptTag = c => { N._ht ||= {}; if(N._ht[c]) return N._ht[c]; const z={}; N.itemsVon(c).forEach(i=>N.tagsVon(i).forEach(t=>z[t]=(z[t]||0)+1)); return N._ht[c]=Object.keys(z).sort((a,b)=>z[b]-z[a])[0]||''; };
-const REG=/^(duell|text|sim|baum|fehler|kalk)$/;
+const REG=/^(duell|text|sim|baum|fehler|kalk|tisch)$/;
 N.begruendet = it => REG.test(it.t);
 
 // ---------- Zahlen
 N.zahl = s => { s=String(s??'').replace(/[\s€%]|EUR|Stück|Punkte/gi,'').replace(/[−–]/g,'-'); if(!s) return NaN;
  if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
  return /^-?\d*\.?\d+$|^-?\d+\.$/.test(s)?parseFloat(s):NaN; };
+// Rechnet auch kleine Rechenwege aus: „20*540“, „540-10%“ (Prozent vom Wert davor), „3 % von 486“. Nur Zahlen und Rechenzeichen, sonst NaN.
+N.term = s => { s=String(s??'').replace(/von/gi,'*').replace(/[\s€]|EUR/gi,'').replace(/[−–]/g,'-').replace(/[×xX·]/g,'*').replace(/[:÷]/g,'/').replace(/^=/,''); if(!/[*/+%()]|\d-/.test(s)) return N.zahl(s);
+ const t=s.match(/[\d.,]+|[-+*/()%]/g)||[]; if(t.join('')!==s) return NaN; let i=0; const zahl=()=>{ if(t[i]==='-'){i++;const x=zahl();return {v:-x.v,p:x.p};} let v; if(t[i]==='('){i++;v=summe();if(t[i++]!==')')return {v:NaN};} else v=N.zahl(t[i++]); const p=t[i]==='%'; if(p)i++; return {v,p}; };
+ const mal=()=>{ let a=zahl(),v=a.p?a.v/100:a.v,p=a.p; while(t[i]==='*'||t[i]==='/'){ const o=t[i++],b=zahl(),w=b.p?b.v/100:b.v; v=o==='*'?v*w:v/w; p=false; } return {v,p}; };
+ const summe=()=>{ let v=mal().v; while(t[i]==='+'||t[i]==='-'){ const o=t[i++],b=mal(),w=b.p?v*b.v:b.v; v+=o==='+'?w:-w; } return v; };
+ const v=summe(); return i===t.length&&isFinite(v)?v:NaN; };
+N.istTerm = s => /[*/+%()×x:÷·]|von|\d\s*[-−–]\s*\d/i.test(String(s));
 N.euro = c => (c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
 N.pruefZahl = (it,s) => { const v=N.zahl(s); if(isNaN(v)) return {leer:true};
  if(Math.abs(v-it.z)<=(it.tol??0.011)) return {ok:true};
@@ -104,9 +111,11 @@ N.pruefZahl = (it,s) => { const v=N.zahl(s); if(isNaN(v)) return {leer:true};
 // ---------- Bezugskalkulation (alles in Cent)
 const ART=[['Scheinwerfer',38,95],['Batterien',52,98],['Ladekabel',88,145],['Dachträger',64,120],['Kindersitze',72,135],['Wagenheber',34,68],['Stoßdämpfer',41,79],['Fußmattensets',14,32],['Starthilfekabel',12,28],['Kompressoren',36,74]];
 const w=(r,a)=>a[Math.floor(r()*a.length)];
-N.rechne = a => { const st=(a.staffel||[]).filter(s=>a.menge>=s[0]); const rs=a.staffel?(st.length?st[st.length-1][1]:0):a.rabatt;
- const lep=a.menge*a.preis, rab=Math.round(lep*rs/100+1e-7), zep=lep-rab, sko=Math.round(zep*a.skonto/100+1e-7), bep=zep-sko, bk=a.bkArt==='stueck'?a.bk*a.menge:a.bk, bp=bep+bk;
- return {rs,lep,rab,zep,sko,bep,bk,bp,stk:Math.round(bp/a.menge)}; };
+N.rechne = a => { const st=(a.staffel||[]).filter(s=>a.menge>=s[0]); // a.ab: Rabatt erst ab dieser Menge. a.mind: darunter kommt ein Aufschlag auf den Preis (als negativer Rabatt gerechnet). a.je: gerechnet wird je Stück.
+ const rs=a.staffel?(st.length?st[st.length-1][1]:0):a.mind?(a.menge<a.mind?-a.auf:0):a.ab&&a.menge<a.ab?0:a.rabatt, stk=a.je?1:a.menge;
+ const lep=stk*a.preis, rab=Math.sign(rs)*Math.round(lep*Math.abs(rs)/100+1e-7), zep=lep-rab, sko=Math.round(zep*a.skonto/100+1e-7), bep=zep-sko, bk=N.bezug(a,zep), bp=bep+bk;
+ return {rs,lep,rab,zep,sko,bep,bk,bp,stk:Math.round(bp/stk)}; };
+N.bezug = (a,zep) => a.bkArt==='prozent'?Math.round(zep*a.bk/100+1e-7):a.bkArt==='stueck'?a.bk*(a.je?1:a.menge):a.je?Math.round(a.bk/a.menge+1e-7):a.bk;
 N.kalkAufgabe = (gen,seed) => { const r=N.rng(seed); const [art,lo,hi]=w(r,ART); const preis=()=>(lo+Math.floor(r()*(hi-lo)))*100+w(r,[0,0,50,90,20]);
  const basis=()=>({name:'',menge:w(r,[12,15,20,24,25,30,40,45,50,60]),preis:preis(),rabatt:w(r,[4,5,8,10,12,15]),skonto:w(r,[2,3]),bk:w(r,[18,24,35,45,60])*100,bkArt:'pauschal'});
  const a=basis(); a.art=art;
@@ -116,32 +125,40 @@ N.kalkAufgabe = (gen,seed) => { const r=N.rng(seed); const [art,lo,hi]=w(r,ART);
  if(gen==='vergleich'){ for(let v=0;v<200;v++){ const A=basis(),B=basis(); B.menge=A.menge; A.art=B.art=art; A.name='A';B.name='B';
    A.bkArt='stueck'; A.bk=w(r,[50,80,110,140]); B.preis=Math.round(A.preis*(1.03+r()*0.12)/10)*10; B.rabatt=A.rabatt+w(r,[4,6,8]); if(r()<.5){B.bk=0;B.bkArt='frei';}
    const x=N.rechne(A),y=N.rechne(B); const q=Math.abs(x.bp-y.bp)/Math.min(x.bp,y.bp); if(q>.008&&q<.08) return {gen,ang:[A,B],besser:x.bp<y.bp?0:1}; } }
+ if(gen==='prozent'){ a.bkArt='prozent'; a.bk=w(r,[3,4,5]); }
+ if(gen==='falle'){ if(r()<.5){ a.ab=a.menge+w(r,[5,10,20,40]); a.rabatt=w(r,[8,10,12]); } else { a.mind=a.menge+w(r,[5,10,20]); a.auf=w(r,[4,5,8]); a.rabatt=0; } a.bkArt=w(r,['prozent','stueck']); a.bk=a.bkArt==='prozent'?w(r,[3,4]):w(r,[60,80,120]); }
  if(a.menge===80&&a.preis===8200) a.preis=8400;
  return {gen,ang:[a]}; };
-N.kalkText = a => { const z=[`${a.menge} ${a.art}`,`Listenpreis ${N.euro(a.preis)} € je Stück`]; z.push(a.staffel?'Mengenrabatt: '+a.staffel.map(s=>`ab ${s[0]} Stück ${s[1]} %`).join(', '):`${a.rabatt} % Rabatt`); z.push(`${a.skonto} % Skonto (wird genutzt)`);
- z.push(a.bkArt==='frei'?'Lieferung frei Haus':a.bkArt==='stueck'?`Bezugskosten ${N.euro(a.bk)} € je Stück`:`Bezugskosten ${N.euro(a.bk)} € pauschal je Lieferung`); return z; };
-N.kalkZeilen = {leicht:['lep','rab','zep','sko','bep','bk','bp'],mittel:['lep','rab','zep','sko','bep','bk','bp'],staffel:['lep','zep','bep','bp'],vergleich:['zep','bep','bp']};
+N.kalkText = a => { const z=[`${a.menge} ${a.art}`,`Listenpreis ${N.euro(a.preis)} € je Stück`]; z.push(a.staffel?'Mengenrabatt: '+a.staffel.map(s=>`ab ${s[0]} Stück ${s[1]} %`).join(', '):a.mind?`Mindestabnahme ${a.mind} Stück, darunter ${a.auf} % Mindermengenaufschlag`:a.ab?`${a.rabatt} % Rabatt ab ${a.ab} Stück`:a.rabatt?`${a.rabatt} % Rabatt`:'kein Rabatt'); z.push(a.skonto?`${a.skonto} % Skonto (wird genutzt)`:'zahlbar ohne Abzug (kein Skonto)');
+ z.push(a.bkArt==='frei'?'Lieferung frei Haus':a.bkArt==='prozent'?`Fracht ${a.bk} % vom Zieleinkaufspreis`:a.bkArt==='stueck'?`Bezugskosten ${N.euro(a.bk)} € je Stück`:`Bezugskosten ${N.euro(a.bk)} € pauschal je Lieferung`); return z; };
+N.kalkZeilen = {leicht:['lep','rab','zep','sko','bep','bk','bp'],mittel:['lep','rab','zep','sko','bep','bk','bp'],staffel:['lep','zep','bep','bp'],prozent:['zep','bep','bk','bp'],falle:['zep','bep','bk','bp'],vergleich:['zep','bep','bp']};
 N.ZEILE = {lep:'Listeneinkaufspreis',rab:'− Liefererrabatt',zep:'= Zieleinkaufspreis',sko:'− Liefererskonto',bep:'= Bareinkaufspreis',bk:'+ Bezugskosten',bp:'= Bezugspreis'};
 // Prüft Zeile für Zeile mit Folgefehlern: Wer oben falsch lag, unten aber richtig weiterrechnet, bekommt das gesagt.
 N.kalkPruef = (a,ein) => { const s=N.rechne(a), z={}, aus=[]; const nah=(x,y)=>Math.abs(x-y)<=1; let erster=null;
- const W=k=>z[k]!==undefined?z[k]:null; const cent=k=>{const v=N.zahl(ein[k]);return isNaN(v)?null:Math.round(v*100);};
+ const W=k=>z[k]!==undefined?z[k]:null; const cent=k=>{const v=N.term(ein[k]);return isNaN(v)?null:Math.round(v*100);};
  for(const k of ['lep','rab','zep','sko','bep','bk','bp']) if(k in ein) z[k]=cent(k);
  const g=(k,f)=>W(k)!==null?W(k):f; // eigener Wert, sonst richtiger Folgewert
- const lep=g('lep',s.lep), rab=g('rab',Math.round(lep*s.rs/100+1e-7)), zep=g('zep',lep-rab), sko=g('sko',Math.round(zep*a.skonto/100+1e-7)), bep=g('bep',zep-sko), bk=g('bk',s.bk);
- const soll={lep:s.lep,rab:Math.round(lep*s.rs/100+1e-7),zep:lep-(('rab' in ein)?rab:Math.round(lep*s.rs/100+1e-7)),sko:Math.round(zep*a.skonto/100+1e-7),bep:zep-(('sko' in ein)?sko:Math.round(zep*a.skonto/100+1e-7)),bk:s.bk,bp:bep+bk};
+ const lep=g('lep',s.lep), rab=g('rab',s.rab), zep=g('zep',lep-rab), sko=g('sko',Math.round(zep*a.skonto/100+1e-7)), bep=g('bep',zep-sko), bk=g('bk',N.bezug(a,zep));
+ const soll={lep:s.lep,rab:Math.round(lep*s.rs/100+1e-7),zep:lep-(('rab' in ein)?rab:s.rab),sko:Math.round(zep*a.skonto/100+1e-7),bep:zep-(('sko' in ein)?sko:Math.round(zep*a.skonto/100+1e-7)),bk:N.bezug(a,zep),bp:bep+bk};
  const alle=(a.staffel||[]).map(x=>x[1]).filter(p=>p!==s.rs);
  const diag={
   lep:v=>['RECHNEN',nah(v,a.preis)?'Das ist der Preis für ein Stück. Nimm ihn mal die Menge.':'Rechne Menge mal Preis.'],
   rab:v=>alle.some(p=>nah(v,lep*p/100))?['RABATT','Du hast die falsche Rabattstufe genommen. Schau, ab welcher Menge sie gilt.']:['RABATT','Rechne den Rabatt vom Listeneinkaufspreis.'],
-  zep:v=>nah(v,lep+rab)?['RABATT','Rabatt wird abgezogen, nicht aufgeschlagen.']:nah(v,rab)?['RABATT','Das ist nur der Rabatt. Ziehe ihn vom Listeneinkaufspreis ab.']:alle.some(p=>nah(v,lep-lep*p/100))?['RABATT','Du hast die falsche Rabattstufe genommen.']:['RECHNEN','Listeneinkaufspreis minus Rabatt.'],
+  zep:v=>a.ab&&!s.rs&&nah(v,lep-lep*a.rabatt/100)?['RABATT',`Den Rabatt gibt es erst ab ${a.ab} Stück. Bestellt werden nur ${a.menge}.`]:a.mind&&s.rs&&nah(v,lep)?['RABATT',`Hier fehlt der Aufschlag. ${a.menge} Stück liegen unter der Mindestabnahme von ${a.mind} Stück.`]:a.mind&&s.rs&&nah(v,lep+rab)?['RABATT','Der Aufschlag kommt dazu. Du hast ihn abgezogen.']:!s.rs?['RABATT','Hier gibt es keinen Abzug und keinen Aufschlag. Der Zieleinkaufspreis ist so hoch wie der Listeneinkaufspreis.']:s.rs<0?['RECHNEN','Listeneinkaufspreis plus Mindermengenaufschlag.']:nah(v,lep+rab)?['RABATT','Rabatt wird abgezogen, nicht aufgeschlagen.']:nah(v,rab)?['RABATT','Das ist nur der Rabatt. Ziehe ihn vom Listeneinkaufspreis ab.']:alle.some(p=>nah(v,lep-lep*p/100))?['RABATT','Du hast die falsche Rabattstufe genommen.']:['RECHNEN','Listeneinkaufspreis minus Rabatt.'],
   sko:v=>nah(v,lep*a.skonto/100)?['BASIS','Du hast das Skonto vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.']:['RECHNEN','Skonto in Prozent vom Zieleinkaufspreis.'],
-  bep:v=>nah(v,zep-lep*a.skonto/100)?['BASIS','Du hast das Skonto vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.']:nah(v,zep+sko)?['SKONTO','Skonto wird abgezogen, nicht aufgeschlagen.']:nah(v,zep)?['SKONTO','Hier fehlt der Skontoabzug.']:['RECHNEN','Zieleinkaufspreis minus Skonto.'],
-  bk:v=>a.bkArt==='stueck'&&nah(v,a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:['BEZUG','Lies noch einmal nach, wie die Bezugskosten angegeben sind.'],
-  bp:v=>nah(v,bep-bk)?['BEZUG','Bezugskosten kommen dazu, sie werden nicht abgezogen.']:nah(v,bep)&&bk?['BEZUG','Hier fehlen die Bezugskosten.']:a.bkArt==='stueck'&&nah(v,bep+a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,bep+a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:nah(v,s.stk)?['RECHNEN','Das ist der Preis je Stück. Gefragt ist die ganze Menge.']:['RECHNEN','Bareinkaufspreis plus Bezugskosten.']};
+  bep:v=>!a.skonto?['SKONTO','Ohne Skonto ist der Bareinkaufspreis so hoch wie der Zieleinkaufspreis.']:nah(v,zep-lep*a.skonto/100)?['BASIS','Du hast das Skonto vom Listeneinkaufspreis gerechnet. Nimm den Zieleinkaufspreis.']:nah(v,zep+sko)?['SKONTO','Skonto wird abgezogen, nicht aufgeschlagen.']:nah(v,zep)?['SKONTO','Hier fehlt der Skontoabzug.']:['RECHNEN','Zieleinkaufspreis minus Skonto.'],
+  bk:v=>a.je&&a.bkArt==='pauschal'&&nah(v,a.bk)?['BEZUG',`Die Pauschale gilt für die ganze Lieferung. Teile sie durch ${a.menge} Stück.`]:a.bkArt==='prozent'?(nah(v,bep*a.bk/100)||nah(v,lep*a.bk/100)?['BEZUG','Die Prozente gelten hier vom Zieleinkaufspreis.']:nah(v,a.bk*100)?['BEZUG','Das sind Prozent, keine Euro. Rechne sie vom Zieleinkaufspreis.']:['BEZUG','Rechne die Fracht in Prozent vom Zieleinkaufspreis.']):a.bkArt==='frei'?['BEZUG','Frei Haus heißt: Der Lieferer zahlt den Transport. Trage 0 ein.']:a.bkArt==='stueck'&&nah(v,a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:['BEZUG','Lies noch einmal nach, wie die Bezugskosten angegeben sind.'],
+  bp:v=>nah(v,bep-bk)?['BEZUG','Bezugskosten kommen dazu, sie werden nicht abgezogen.']:nah(v,bep)&&bk?['BEZUG','Hier fehlen die Bezugskosten.']:a.bkArt==='stueck'&&nah(v,bep+a.bk)?['BEZUG','Die Bezugskosten gelten je Stück. Nimm sie mal die Menge.']:a.bkArt==='pauschal'&&nah(v,bep+a.bk*a.menge)?['BEZUG','Pauschal heißt: einmal für die ganze Lieferung.']:!a.je&&nah(v,s.stk)?['RECHNEN','Das ist der Preis je Stück. Gefragt ist die ganze Menge.']:['RECHNEN','Bareinkaufspreis plus Bezugskosten.']};
  for(const k in z){ const v=z[k]; if(v===null){aus.push({k,leer:true});continue;}
   if(nah(v,s[k])) aus.push({k,ok:true}); else if(nah(v,soll[k])) aus.push({k,ok:false,folge:true,soll:s[k]});
   else { const [tag,fb]=diag[k](v); if(!erster) erster={k,tag,fb}; aus.push({k,ok:false,tag,fb,soll:s[k]}); } }
  return {zeilen:aus,ok:aus.every(x=>x.ok),leer:aus.some(x=>x.leer),erster,s}; };
+
+// Rechentisch: vier Angebote je Stück, mit den typischen Fallen. Das Angebot mit dem höchsten Rabatt gewinnt nie.
+const LIEF=['Hansa-Teile','PartsPro','Teile Quandel','Lahn-Autoteile'];
+N.tischAufgabe = seed => { const r=N.rng(seed); for(let v=0;v<400;v++){ const [art,lo,hi]=w(r,ART.filter(x=>x[1]>=34)),menge=w(r,[12,15,20,24,25,30]),g=lo+Math.floor(r()*(hi-lo)),pr=f=>Math.round(g*f*2)*50;
+  const A=[{preis:pr(1),rabatt:0,skonto:3,bkArt:'frei',bk:0},{preis:pr(1.02+r()*.1),rabatt:w(r,[8,10,12]),ab:menge+w(r,[5,10,15]),skonto:w(r,[2,3]),bkArt:'pauschal',bk:menge*w(r,[80,120,150,200])},{preis:pr(1.2+r()*.1),rabatt:20,skonto:2,bkArt:'prozent',bk:w(r,[3,4])},{preis:pr(.92+r()*.08),rabatt:0,mind:menge+w(r,[5,10]),auf:w(r,[4,5,8]),skonto:0,bkArt:'stueck',bk:w(r,[90,120,150])}];
+  const ang=N.misch(A,r).map((x,i)=>({...x,name:LIEF[i],menge,art,je:1})),bp=ang.map(x=>N.rechne(x).bp),s=[...bp].sort((x,y)=>x-y),b=bp.indexOf(s[0]); if(s[1]-s[0]<s[0]*.006||s[3]>s[0]*1.16||ang[b].rabatt===20||new Set(bp).size<4)continue; return {menge,art,ang,bp,besser:b}; } };
 
 // ---------- Freitext: erst Regeln, dann (falls eingeschaltet) KI
 N.pruefText = (it,text) => { const t=String(text||'').toLowerCase().replace(/\s+/g,' ').trim(); const worte=t.split(' ').filter(x=>/[a-zäöüß]{2,}/.test(x));
@@ -158,6 +175,9 @@ N.von = (st,c) => st.k[c] || N.leer();
 N.fertig = x => x.s==='fertig'||x.s==='sicher';
 N.ziel = c => N.WARM.has(c)?1:3;
 // Wie viele richtige Antworten in Folge fehlen noch?
+// Pflichtaufgaben: m:1 immer, m:2 nur auf dem vollen Weg. Ohne sie ist ein neuer Kann-Satz nicht erarbeitet. x.mu merkt sich, was davon geschafft ist.
+N.muss = (st,c) => N.WARM.has(c)?[]:N.itemsVon(c).filter(i=>i.m===1||i.m===2&&!N.kernweg(st));
+N.mussOffen = (st,c) => N.muss(st,c).filter(i=>!(N.von(st,c).mu||[]).includes(i.id));
 N.fortschritt = (x,c) => { if(N.fertig(x)) return 1; const z=N.noetig(x,c); const teile=[Math.min(x.se,z)/z]; if(!N.WARM.has(c)){teile.push(x.s2?1:0,x.bg?1:0); return Math.min(.95,teile[0]*.6+teile[1]*.2+teile[2]*.2);} return Math.min(.9,teile[0]); };
 N.noetig = (x,c) => N.WARM.has(c)?(x.f?2:1):x.s==='wackelt'?2:x.sch?2:3;
 
@@ -169,6 +189,7 @@ N.buche = (st,it,erg,o={},jetzt=new Date()) => {
  if(!x.tg.includes(d)){x.tg.push(d); if(x.tg.length>12)x.tg.shift();}
  if(!st.tage.includes(d)){st.tage.push(d); if(st.tage.length>60)st.tage.shift();}
  x.lz=[it.id,...x.lz.filter(i=>i!==it.id)].slice(0,6);
+ if(it.m&&erg!=='nein'&&!(x.mu||[]).includes(it.id)) x.mu=[...(x.mu||[]),it.id];
  let art='';
  if(o.schnell&&erg==='ok') erg='halb'; // zu schnell für Lesen und Denken: zählt nicht als Beweis
  if(erg==='ok'){
@@ -176,7 +197,7 @@ N.buche = (st,it,erg,o={},jetzt=new Date()) => {
   if(x.n===1&&o.sicher===true) x.sch=1;
   if(N.fertig(x)){ if(x.wd&&d>=x.wd){ x.iv=Math.min(x.iv+1,IV.length-1); x.s='sicher'; x.wd=N.plus(d,IV[x.iv]); art='gesichert'; } }
   else { if(x.s==='offen') x.s='arbeit';
-   const passt=warm||x.s==='wackelt'||(x.s2&&x.bg);
+   const passt=warm||x.s==='wackelt'||(x.s2&&x.bg&&!N.mussOffen(st,c).length);
    if(x.se>=N.noetig(x,c)&&passt&&!(warm&&x.n===1&&o.sicher===false)){ x.s='fertig'; x.iv=0; x.wd=N.plus(d,warm?3:IV[0]); x.hi=0; x.lo=0; x.fertigAm=d; art=vorher==='wackelt'?'repariert':'erarbeitet'; } }
  } else if(erg==='halb'){ if(x.s==='offen')x.s='arbeit'; }
  else {
@@ -193,14 +214,17 @@ N.fehlerArt = (x,o) => { const t=o.tag; if(t&&((x.tags[t]||0)>=2||o.sicher===tru
 // Nächste Aufgabe in der Schleife: Zwilling zum Fehler, sonst das, was zum Nachweis noch fehlt
 N.naechste = (st,c,o={},r=Math.random) => { const x=N.von(st,c), alle=N.itemsVon(c).filter(i=>!(o.ohne||[]).includes(i.id)); const neu=i=>{const p=x.lz.indexOf(i.id);return p<0?0:6-p;};
  let k=alle.filter(i=>i.id!==x.lz[0]); if(!k.length)k=alle;
+ const mo=N.mussOffen(st,c).map(i=>i.id), satt=x.se>=1&&x.s2&&x.bg&&x.se+1>=N.noetig(x,c);
  const punkte=i=>{ let p=-3*neu(i)+r();
+  if(mo.includes(i.id)&&(x.se>=1||x.n>=3)&&!o.wdh) p+=satt?30:i.s===3?9:6; // Pflichtaufgaben kommen, sobald die Grundlagen sitzen
+  if(i.t==='merk'&&N.WARM.has(c)&&x.n===0) p+=20; // schon unterrichtet: gleich aus dem Kopf abfragen
   if(i.s===3) p-=N.fertig(x)||o.profi?0:7;
   if(o.tag&&N.tagsVon(i).has(o.tag)) p+=5;
   if(x.fr>=2) p+=i.s===1?6:0;
   else if(x.se===0&&x.n>0) p+=i.s===1?2:1;
   else if(x.se>=1){ if(!x.s2&&i.s===2)p+=4; if(!x.bg&&N.begruendet(i))p+=4; }
   if(o.check) p+=(i.s===2&&/^(wahl|korb|fehler)$/.test(i.t))?8:0;
-  if(o.wdh) p+=/^(sim|text|kalk)$/.test(i.t)||i.s===3?-20:i.s>=2?4:0; // die Wiederholung bleibt kurz
+  if(o.wdh) p+=/^(sim|text|kalk|tisch)$/.test(i.t)||i.s===3?-20:i.s>=2?4:0; // die Wiederholung bleibt kurz
   if(o.typ&&i.t===o.typ) p-=3;
   return p; };
  return k.map(i=>[punkte(i),i]).sort((a,b)=>b[0]-a[0])[0]?.[1]; };
@@ -251,7 +275,7 @@ N.szPlan = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d),erste=p.stationen
 // ---------- Prüfungstraining: gemischt, gewichtet nach Schwächen, ohne die echten Aufgaben
 N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=bereich||N.codes.filter(c=>!LP.kapitel[0].k.includes(c)).concat(['A8','A11','A13']).filter(c=>N.von(st,c).n>0); // nur, was schon geübt wurde
  const nach=cs.map(c=>{const x=N.von(st,c);return [r()+(x.s==='wackelt'?.6:x.s==='sicher'?-.3:x.s==='offen'?-.5:.1),c];}).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
- const aus=[]; const mussC=nach.filter(c=>c==='C4').concat(nach.filter(c=>c!=='C4')); for(const c of mussC){ if(aus.length>=n)break; const k=N.itemsVon(c).filter(i=>i.t!=='sim'&&(i.s>=2||LP.kapitel[0].k.includes(c))&&(i.t!=='text'||aus.filter(y=>y.t==='text').length<2)); if(k.length) aus.push(k[Math.floor(r()*k.length)]); }
+ const aus=[]; const mussC=nach.filter(c=>c==='C4').concat(nach.filter(c=>c!=='C4')); for(const c of mussC){ if(aus.length>=n)break; const k=N.itemsVon(c).filter(i=>!/^(sim|tisch)$/.test(i.t)&&(i.s>=2||LP.kapitel[0].k.includes(c))&&(i.t!=='text'||aus.filter(y=>y.t==='text').length<2)); if(k.length) aus.push(k[Math.floor(r()*k.length)]); }
  return N.misch(aus,r); };
 // Klassen-Check: alle bekommen dieselben Aufgaben
 N.klassenItems = (codes,seed,proSatz=1) => { const r=N.rng(seed), aus=[]; for(const c of codes){ let k=N.itemsVon(c).filter(i=>/^(wahl|duell|fehler)$/.test(i.t)); if(!k.length)k=N.itemsVon(c).filter(i=>/^(korb|multi|zahl)$/.test(i.t)); aus.push(...N.misch(k,r).slice(0,proSatz).map(i=>i.id)); } return aus; };
@@ -331,7 +355,7 @@ G0('A27',470,'Drei Arten von Ersatzteilen, geordnet nach Vorgabe und Qualität.'
  s(2,b(24,150,184,200,'gr','📦|Original|nach Vorgabe',{f:1,g:26})),
  s(3,b(228,112,184,238,'bl','📦|gleich-|wertig',{f:1,g:26})),
  s(4,b(432,230,184,120,'ro','📦 unter-|schiedlich',{f:1,g:26})),
- s(2,t(116,384,'Vorgaben des|Fahrzeug-|herstellers',{g:24})),s(3,t(320,384,'anderer Herstel-|ler, mindestens|so gut',{g:24})),s(4,t(524,384,'erreicht das|Original nicht',{g:24})));
+ s(2,t(116,384,'Vorgaben des|Fahrzeug-|herstellers',{g:24})),s(3,t(320,384,'anderer Herstel-|ler, mindestens|so gut',{g:24})),s(4,t(524,384,'passt zum Al-|ter des Autos',{g:24})));
 G0('A28',430,'Ein Zulieferer fertigt das gleiche Teil für zwei Schachteln. Beide enthalten ein Originalteil.',
  s(1,b(150,12,340,92,'','🏭 Zulieferer fertigt nach|Vorgabe der Automarke')),
  s(2,p(230,108,150,158),b(12,162,290,104,'bl','📦 Schachtel der|Automarke')),s(3,p(410,108,490,158),b(338,162,290,104,'ge','📦 Schachtel des|Zulieferers')),
@@ -384,7 +408,7 @@ G.bild = c => { const g=G[c]; if(!g)return null; const d=new DOMParser().parseFr
 })();
 
 // Erzeugt aus video/drehbuch.js und src/videos
-LP.filme={"kaufvertrag":{"t":"Kaufvertrag und Pflichten","d":"0:55","v":"ea36d1"},"wackeln":{"t":"Nichtig oder anfechtbar?","d":"1:11","v":"534b60"},"bestellung":{"t":"Die Bestellung","d":"0:56","v":"ec329e"},"freiheit":{"t":"Vertragsfreiheit und ihre Grenzen","d":"0:50","v":"e30f76"},"form":{"t":"Formvorschriften","d":"0:57","v":"540083"},"agb":{"t":"AGB: das Kleingedruckte","d":"0:59","v":"b28657"},"teile":{"t":"Original oder gleichwertig?","d":"0:50","v":"9d08f4"},"eigentum":{"t":"Besitz oder Eigentum?","d":"0:43","v":"e28f96"},"vorbehalt":{"t":"Der Eigentumsvorbehalt","d":"0:56","v":"107357"},"einkauf":{"t":"Lieferer finden und anfragen","d":"1:00","v":"33b3fa"},"bezugspreis":{"t":"Den Bezugspreis berechnen","d":"1:00","v":"bee2e9"},"scoring":{"t":"Angebote mit Punkten vergleichen","d":"0:52","v":"52dfae"}};
+LP.filme={"kaufvertrag":{"t":"Kaufvertrag und Pflichten","d":"0:54","v":"b3121e"},"wackeln":{"t":"Nichtig oder anfechtbar?","d":"1:11","v":"534b60"},"bestellung":{"t":"Die Bestellung","d":"0:56","v":"ec329e"},"freiheit":{"t":"Vertragsfreiheit und ihre Grenzen","d":"0:50","v":"e30f76"},"form":{"t":"Formvorschriften","d":"0:57","v":"540083"},"agb":{"t":"AGB: das Kleingedruckte","d":"0:59","v":"b28657"},"teile":{"t":"Original oder gleichwertig?","d":"0:50","v":"9d08f4"},"eigentum":{"t":"Besitz oder Eigentum?","d":"0:43","v":"e28f96"},"vorbehalt":{"t":"Der Eigentumsvorbehalt","d":"0:56","v":"311b80"},"einkauf":{"t":"Lieferer finden und anfragen","d":"1:00","v":"4dc1df"},"bezugspreis":{"t":"Den Bezugspreis berechnen","d":"1:00","v":"bee2e9"},"scoring":{"t":"Angebote mit Punkten vergleichen","d":"0:52","v":"52dfae"}};
 
 // Zeichnet die Input-Teile aus src/inhalt/07_input.js: auf der Lernseite, als Fenster über einer Aufgabe und groß für den Prowise.
 (function(){
@@ -487,7 +511,7 @@ document.addEventListener('visibilitychange',()=>{ if(!LP.app||!LP.app.d||!LP.ap
 (function(){
 const {h,leeren,$,toast,fenster,datum}=LP.ui,N=LP.kern,Z=LP.netz; const L={};
 const lies=(k,s)=>{try{return JSON.parse(localStorage.getItem('lp3L.'+k))??s}catch(e){return s}},merke=(k,v)=>{try{localStorage.setItem('lp3L.'+k,JSON.stringify(v))}catch(e){}};
-let tok='';try{tok=sessionStorage.getItem('lp3L.token')||''}catch(e){} let D=null,ort='uebersicht',demo=false,geladen=0,chk=null; let kid=lies('klasse',''); const namen=()=>demo?demoNamen:lies('namen.'+D?.cfg.id,null)||(D?.cfg.id==='1'?lies('namen',{}):{}); let demoNamen={};
+let tok='';try{tok=sessionStorage.getItem('lp3L.token')||''}catch(e){} let D=null,ort='uebersicht',demo=false,geladen=0,chk=null; let kid=lies('klasse',''); const namen=()=>demo?demoNamen:lies('namen.'+D?.cfg.id,null)||(D?.cfg.id==='1'?lies('namen',{}):{}); let demoNamen={},alle=[];
 const nm=k=>namen()[k]?`${namen()[k]} (${k})`:k; const IK={offen:'',arbeit:'…',wackelt:'!',fertig:'✓',sicher:'★'};
 const haupt=(t,f)=>h('button.haupt.kl2',{type:'button',klick:f},t),neben=(t,f,kl)=>h('button.neben',{type:'button',klick:f,kl},t);
 const ruf=async(a,x={})=>{ if(demo)return demoRuf(a,x); try{return await Z.ruf(a,{token:tok,klasse:kid,...x});}catch(e){ if(e.code==='login'){setTok('');anmeldung(e.fehler);} else toast(e.fehler||'Das hat nicht geklappt.'); throw e; } };
@@ -498,11 +522,12 @@ const seite=(n,...k)=>{ ort=n; const b=leeren($('#inhalt')); LP.ui.an(b,k); $('#
 const anmeldung=(hin)=>{ const setup=new URLSearchParams(location.hash.slice(1)).get('setup')||''; let neu=!!setup; const box=h('div.anmeld'); const mal=()=>{ leeren(box); const m=h('p.fehler',{role:'alert'},hin||''),a=h('input',{type:'password',autocomplete:neu?'new-password':'current-password',required:true,minlength:neu?4:1}),b=h('input',{type:'password',autocomplete:'new-password'}),c=h('input',{type:'text',value:setup,autocomplete:'off'}),k=h('button.haupt',{type:'submit'},neu?'Zugang einrichten':'Anmelden');
  box.append(h('div.held',{},h('p.ober',{},'Lehrkraft'),h('h1',{},'Lernpfad LF 3')),h('div.karte',{},h('form',{on:{submit:async e=>{e.preventDefault(); if(neu&&a.value!==b.value){m.textContent='Die Passwörter sind verschieden.';return;} k.disabled=true;m.textContent='Einen Moment …'; try{const r=await Z.ruf(neu?'lSetup':'lAnmelden',neu?{setup:c.value.trim(),pw:a.value}:{pw:a.value,geraet:lies('geraet','')}); merke('geraet',r.geraet); setTok(r.token); if(neu)history.replaceState(null,'',location.pathname); await laden(); uebersicht();}catch(x){m.textContent=x.fehler||'Das hat nicht geklappt.';k.disabled=false;}}}},
   neu&&h('label.feld',{},'Einrichtungscode',c),h('label.feld',{},neu?'Neues Passwort (mindestens 4 Zeichen)':'Dein Lehrkraft-Passwort',a),!neu&&h('p.klein',{},'Einen Benutzernamen brauchst du nicht. Die Klassencodes sind nur für die Lernenden. Deine Klasse wählst du nach der Anmeldung.'),neu&&h('label.feld',{},'Passwort wiederholen',b),m,k),h('p.mitte',{},h('button.link',{type:'button',klick:()=>{neu=!neu;hin='';mal();}},neu?'Ich habe schon ein Passwort':'Zum ersten Mal hier? Zugang einrichten'))),h('p.mitte',{},h('button.link',{type:'button',klick:demoStart},'Mit einer erfundenen Klasse ausprobieren'))); }; mal(); seite('anmeldung',box); };
-const laden=async()=>{ const fuer=kid,r=await ruf('lAlles'); if(fuer!==kid)return; r.klasse.forEach(s=>{s.stand=Object.assign(N.neu(),s.stand||{});N.eingriff(s.stand,s.lk);}); D=r; kid=r.cfg.id; N.setzeCfg(r.cfg); if(!demo)merke('klasse',kid); klassenwahl(); geladen=Date.now(); $('#frisch').textContent=(demo?'Erfundene Klasse · ':'')+'Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); };
+const laden=async()=>{ const fuer=kid,r=await ruf('lAlles'); if(fuer!==kid)return; r.klasse.forEach(s=>{s.stand=Object.assign(N.neu(),s.stand||{});N.eingriff(s.stand,s.lk);}); D=r; kid=r.cfg.id; N.setzeCfg(r.cfg); if(!demo){merke('klasse',kid);alle=r.klassen||[];} klassenwahl(); geladen=Date.now(); $('#frisch').textContent=(demo?'Erfundene Klasse · ':'')+'Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); };
 
 // Klasse wechseln: Auswahl oben, gilt für alle Bereiche
-const klassenwahl=()=>{ const w=leeren($('#kwahl')); (D.klassen||[]).forEach(k=>w.append(h('option',{value:k.id,selected:k.id===kid},`${k.name} (${k.n})`))); w.hidden=!(D.klassen||[]).length; };
-const wechsle=async id=>{ const alt=kid; kid=id; clearTimeout(tick); chk=null; wahlK.clear(); try{ await laden(); (SE[ort]||uebersicht)(); scrollTo(0,0); }catch(e){ if(kid===id)kid=alt; if(D)klassenwahl(); } };
+// Nach der Anmeldung stehen alle echten Klassen und die Beispielklasse in derselben Auswahl
+const klassenwahl=()=>{ const w=leeren($('#kwahl')); if(tok&&alle.length)[...alle.map(k=>[k.id,`${k.name} (${k.n})`]),['demo','Beispielklasse (erfunden)']].forEach(([id,t])=>w.append(h('option',{value:id,selected:id===kid},t))); w.hidden=!w.children.length; };
+const wechsle=async id=>{ const alt=kid; kid=id; demo=id==='demo'; clearTimeout(tick); chk=null; wahlK.clear(); try{ await laden(); (SE[ort]||uebersicht)(); scrollTo(0,0); }catch(e){ if(kid===id){kid=alt;demo=alt==='demo';} if(D)klassenwahl(); } };
 
 // ---------- Auswertung
 const fertigZ=s=>N.codes.filter(c=>N.fertig(N.von(s.stand,c))).length, letzter=s=>s.stand.tage[s.stand.tage.length-1]||'';
@@ -546,7 +571,7 @@ const einzel=async k=>{ const s=D.klasse.find(x=>x.kennung===k); if(!s)return ue
 let wahlK=new Set(),proS=1; const check=async()=>{ if(chk&&chk.an)return checkLive(); const vor=c=>D.klasse.filter(s=>N.fertig(N.von(s.stand,c))).length; const knopf=h('span'); const mal=()=>leeren(knopf).append(`${wahlK.size*proS} Fragen, etwa ${Math.max(1,Math.round(wahlK.size*proS*.7))} Minuten`);
  seite('check',h('h1',{},'Klassen-Check mit der '+D.cfg.name),h('p',{},'Alle beantworten gleichzeitig dieselben Fragen auf ihrem Gerät. Du siehst sofort, was sitzt und welche Verwechslung häufig ist. Ohne Noten.'),h('div.filter',{},neben('Größte Lücken wählen',()=>{const m={};D.klasse.forEach(s=>N.codes.forEach(c=>{const x=N.von(s.stand,c);if(x.n&&!N.fertig(x))m[c]=(m[c]||0)+1;}));wahlK=new Set(Object.keys(m).sort((a,b)=>m[b]-m[a]).slice(0,5));check();}),neben('Auswahl leeren',()=>{wahlK.clear();check();}),h('select',{'aria-label':'Fragen je Kann-Satz',on:{change:e=>{proS=+e.target.value;mal();}}},h('option',{value:1,selected:proS===1},'1 Frage je Kann-Satz'),h('option',{value:2,selected:proS===2},'2 Fragen je Kann-Satz'))),
  LP.kapitel.slice(0,7).map(k=>h('section',{},h('h3',{},k.n),h('div.wahlk',{},k.k.map(c=>h('button',{type:'button',title:LP.kann[c].t+` (${vor(c)} haben ihn erarbeitet)`,'aria-pressed':String(wahlK.has(c)),klick:e=>{wahlK.has(c)?wahlK.delete(c):wahlK.size<10?wahlK.add(c):toast('Höchstens 10 Kann-Sätze auf einmal.');e.currentTarget.setAttribute('aria-pressed',wahlK.has(c));mal();}},c))))),h('p',{},knopf),haupt('Check starten',async()=>{ if(!wahlK.size)return toast('Wähle mindestens einen Kann-Satz.'); try{const r=await ruf('lCheckStart',{items:N.klassenItems([...wahlK],Date.now()%1e9,proS)});chk={...r.check,an:true,a:[]};checkLive();}catch(e){} })); mal(); };
-let tick=null; const checkLive=()=>{ clearTimeout(tick); const zeig=()=>{ const n=new Set(chk.a.map(a=>a.k)).size; const offen=new Set([...document.querySelectorAll('.frageb[open]')].map(x=>x.dataset.i)); seite('check',h('h1',{},chk.an?'Klassen-Check läuft':'Ergebnis des Klassen-Checks'),h('p',{},h('span.gz',{},n),` von ${D.klasse.length} machen mit. `,chk.an&&'Auf der Startseite erscheint bei allen der Knopf „Mitmachen“, das dauert bis zu 25 Sekunden.'),h('section.karte',{},chk.items.map((id,i)=>{ const it=N.item(id),a=chk.a.filter(x=>x.i===id),r=a.filter(x=>x.r===1).length,p=a.length?Math.round(100*r/a.length):0,g={}; a.filter(x=>!x.r&&x.g).forEach(x=>g[x.g]=(g[x.g]||0)+1); const top=Object.keys(g).sort((x,y)=>g[y]-g[x])[0]; const aw={};a.forEach(x=>x.x&&(aw[x.x]=(aw[x.x]||0)+1)); return h('details.frageb',{'data-i':id,open:offen.has(id)},h('summary',{},h('b',{},`${i+1}. ${it.k}: `),it.t==='duell'?`Tim: „${it.tim}“`:(it.q),h('div.stapel',{role:'img','aria-label':`${r} richtig, ${a.length-r} nicht richtig`},a.length>0&&[h('i',{stil:{width:p+'%'}}),h('i.nf',{stil:{width:100-p+'%'}})]),h('span.klein',{},a.length?`${r} richtig (blau), ${a.length-r} noch nicht (gelb)`:'noch keine Antworten')),it.f&&h('p',{},it.f),h('ul',{},Object.entries(aw).sort((x,y)=>y[1]-x[1]).slice(0,6).map(([t,z])=>h('li',{},`${z}× ${t}`))),h('p',{},h('b',{},'Lösung: '),it.o?it.o[0]:it.g?(it.st?'Stimmt. ':'Stimmt nicht. ')+it.g[0]:it.seg?it.seg[it.x]:'',' ',it.e),top&&p<70&&h('p.hinweis',{},h('b',{},'Impuls: '),LP.tags[top].i)); })),chk.an?neben('Check beenden',async()=>{try{await ruf('lCheckStopp');chk.an=false;zeig();}catch(e){}}):h('div.knopfreihe',{},haupt('Neuer Check',()=>{chk=null;check();}))); };
+let tick=null; const checkLive=()=>{ clearTimeout(tick); const zeig=()=>{ const n=new Set(chk.a.map(a=>a.k)).size; const offen=new Set([...document.querySelectorAll('.frageb[open]')].map(x=>x.dataset.i)); seite('check',h('h1',{},chk.an?'Klassen-Check läuft':'Ergebnis des Klassen-Checks'),h('p',{},h('span.gz',{},n),` von ${D.klasse.length} machen mit. `,chk.an&&'Auf der Startseite erscheint bei allen der Knopf „Mitmachen“, das dauert bis zu 25 Sekunden.'),h('section.karte',{},chk.items.map((id,i)=>{ const it=N.item(id),a=chk.a.filter(x=>x.i===id),r=a.filter(x=>x.r===1).length,p=a.length?Math.round(100*r/a.length):0,g={}; a.filter(x=>!x.r&&x.g).forEach(x=>g[x.g]=(g[x.g]||0)+1); const top=Object.keys(g).sort((x,y)=>g[y]-g[x])[0]; const aw={};a.forEach(x=>x.x&&(aw[x.x]=(aw[x.x]||0)+1)); return h('details.frageb',{'data-i':id,open:offen.has(id)},h('summary',{},h('b',{},`${i+1}. ${it.k}: `),it.t==='duell'?`Jesko: „${it.tim}“`:(it.q),h('div.stapel',{role:'img','aria-label':`${r} richtig, ${a.length-r} nicht richtig`},a.length>0&&[h('i',{stil:{width:p+'%'}}),h('i.nf',{stil:{width:100-p+'%'}})]),h('span.klein',{},a.length?`${r} richtig (blau), ${a.length-r} noch nicht (gelb)`:'noch keine Antworten')),it.f&&h('p',{},it.f),h('ul',{},Object.entries(aw).sort((x,y)=>y[1]-x[1]).slice(0,6).map(([t,z])=>h('li',{},`${z}× ${t}`))),h('p',{},h('b',{},'Lösung: '),it.o?it.o[0]:it.g?(it.st?'Stimmt. ':'Stimmt nicht. ')+it.g[0]:it.seg?it.seg[it.x]:'',' ',it.e),top&&p<70&&h('p.hinweis',{},h('b',{},'Impuls: '),LP.tags[top].i)); })),chk.an?neben('Check beenden',async()=>{try{await ruf('lCheckStopp');chk.an=false;zeig();}catch(e){}}):h('div.knopfreihe',{},haupt('Neuer Check',()=>{chk=null;check();}))); };
  const hol=async()=>{ if(ort!=='check'||!chk||!chk.an)return; try{const r=await ruf('lCheckStand',{id:chk.id});if(ort!=='check'||!chk)return;chk.a=r.antworten;if(!r.check||r.check.id!==chk.id||r.check.bis<Date.now())chk.an=false;zeig();}catch(e){} if(chk&&chk.an)tick=setTimeout(hol,4000); }; zeig(); hol(); };
 
 // ---------- Input: alle 14 Teile ansehen und groß zeigen
@@ -560,7 +585,7 @@ const szenarien=()=>seite('szenarien',h('h1',{},'Lernszenarien der '+D.cfg.name)
  LP.szen.map(s=>{ const xs=D.klasse.map(p=>[p,N.szVon(p.stand,s.id)]),v=xs.filter(([,x])=>x.v1!==undefined).length,f=xs.filter(([,x])=>x.e); const zus=f.filter(([,x])=>x.m!=='a').length,alle=s.sch,feh=alle.map((it,i)=>[xs.filter(([,x])=>x.r?.[i]===0).length,i]).sort((a,b)=>b[0]-a[0])[0],tx=xs.filter(([,x])=>x.t);
   return h('details.karte.frageb2',{'data-s':s.id},h('summary',{},h('b',{},s.t+(s.ki?' 🤖':'')),h('small',{},` ${LP.kapitel[s.kap].n} · ${s.k.join(', ')} · etwa ${s.min} Minuten · ${v} abgestimmt, ${f.length} gelöst${f.length?`, davon ${zus} mit anderen oder der KI`:''}`)),h('p.klein',{},'Passt zu: '+s.zu),LP.ui.film(s.film),s.sit.map(y=>h('p',{},LP.ui.md(y))),h('p',{},h('b',{},s.frage)),
    h('div.spalten',{},h('div',{},h('h3',{},'Bauchgefühl'),stimmBild(s,'v1',true)),h('div',{},h('h3',{},'Nach dem Gespräch'),stimmBild(s,'v2',true))),feh[0]>0&&h('p.hinweis',{},h('b',{},`Häufigster Stolperstein (${feh[0]}×): `),alle[feh[1]].k+': '+(alle[feh[1]].q||'„'+alle[feh[1]].tim+'“')),
-   h('p',{},h('b',{},'Lösung: '),s.loes),h('p',{},h('b',{},'So kannst du ihn einsetzen: '),s.l),h('details',{},h('summary',{},'Rollen, Einwände und Wendung'),rollen(s),s.ein.map((e,i)=>h('div',{},h('p',{},h('b',{},`Runde ${i+1}: `),'„'+e.t+'“'),h('p.klein',{},'Mögliche Antwort: '+e.b))),h('p',{},h('b',{},'Wendung: '),s.wend[0]+' '+s.wend[1]),h('p.klein',{},'Überlegung: '+s.wend[2])),s.ki&&h('details',{},h('summary',{},'🤖 KI-Gespräch: Auftrag und Ziele'),h('p',{},h('b',{},s.ki.n+': '),s.ki.a),h('ul',{},[...s.ki.z,'Bleib höflich und sachlich.'].map(z=>h('li',{},z))),h('p.klein',{},'Erster Satz je Laune: '+Object.entries(LP.launen).map(([l,x])=>x[1]+' „'+s.ki.s[l]+'“').join(' · '))),h('details',{},h('summary',{},'Freiwillige Fragen zum Fall und Musterantwort'),h('ol',{},s.sch.map(it=>h('li',{},h('b',{},it.k+': '),it.f?[LP.ui.md(it.f),' ']:'',it.q||'Tim: „'+it.tim+'“ ',h('p.klein',{},'Lösung: '+szLoes(it)+' '+it.e))),h('li',{},h('b',{},s.text.k+': '),s.text.q,h('p.klein',{},'Muster: '+s.text.muster)))),tx.length>0&&h('details',{},h('summary',{},'Ergebnisse der Klasse ('+tx.length+')'),h('ul.zl',{},tx.map(([p,x])=>h('li',{},h('span.kt',{},h('button.name',{type:'button',klick:()=>einzel(p.kennung)},nm(p.kennung)),h('p',{},'„'+x.t+'“')))))),
+   h('p',{},h('b',{},'Lösung: '),s.loes),h('p',{},h('b',{},'So kannst du ihn einsetzen: '),s.l),h('details',{},h('summary',{},'Rollen, Einwände und Wendung'),rollen(s),s.ein.map((e,i)=>h('div',{},h('p',{},h('b',{},`Runde ${i+1}: `),'„'+e.t+'“'),h('p.klein',{},'Mögliche Antwort: '+e.b))),h('p',{},h('b',{},'Wendung: '),s.wend[0]+' '+s.wend[1]),h('p.klein',{},'Überlegung: '+s.wend[2])),s.ki&&h('details',{},h('summary',{},'🤖 KI-Gespräch: Auftrag und Ziele'),h('p',{},h('b',{},s.ki.n+': '),s.ki.a),h('ul',{},[...s.ki.z,'Bleib höflich und sachlich.'].map(z=>h('li',{},z))),h('p.klein',{},'Erster Satz je Laune: '+Object.entries(LP.launen).map(([l,x])=>x[1]+' „'+s.ki.s[l]+'“').join(' · '))),h('details',{},h('summary',{},'Freiwillige Fragen zum Fall und Musterantwort'),h('ol',{},s.sch.map(it=>h('li',{},h('b',{},it.k+': '),it.f?[LP.ui.md(it.f),' ']:'',it.q||'Jesko: „'+it.tim+'“ ',h('p.klein',{},'Lösung: '+szLoes(it)+' '+it.e))),h('li',{},h('b',{},s.text.k+': '),s.text.q,h('p.klein',{},'Muster: '+s.text.muster)))),tx.length>0&&h('details',{},h('summary',{},'Ergebnisse der Klasse ('+tx.length+')'),h('ul.zl',{},tx.map(([p,x])=>h('li',{},h('span.kt',{},h('button.name',{type:'button',klick:()=>einzel(p.kennung)},nm(p.kennung)),h('p',{},'„'+x.t+'“')))))),
    haupt('Auf dem Prowise zeigen',()=>gross(s))); }));
 const rollen=s=>h('ul.rollen',{},[['A',s.ro.a],['B',s.ro.b],['C',['Beobachtung',s.ro.c]]].map(([b,r])=>h('li',{},h('b',{},b+' · '+r[0]+': '),r[1])));
 const S0=x=>Array.isArray(x)?x[0]:x,szLoes=it=>it.t==='wahl'?it.o[0]:it.t==='multi'?it.o.filter(x=>!Array.isArray(x)).join('; ')+'.':it.t==='korb'?it.x.map(x=>x[0]+' = '+it.b[x[1]]).join('; ')+'.':it.t==='paare'?it.p.map(p=>p.join(' = ')).join('; ')+'.':it.t==='reihe'?it.r.join(', dann ')+'.':it.t==='zahl'?N.euro(Math.round(it.z*100))+' '+it.einheit+'.':it.t==='duell'?(it.st?'Stimmt. ':'Stimmt nicht. ')+S0(it.g[0]):'';
@@ -584,10 +609,10 @@ const steuerung=()=>{ const c=D.cfg; const nt=h('textarea',{rows:6,placeholder:'
 
 // ---------- Erfundene Klasse zum Ausprobieren
 const demoStart=async()=>{ demo=true; kid='demo'; await laden(); uebersicht(); };
-const demoKlasse=()=>{ const r=N.rng(26),V=['Ada','Bilal','Can','Dana','Emre','Finja','Goran','Hanna','Ilias','Jule','Kemal','Lara','Milo','Nele','Omar','Pia','Rico','Sena']; return V.map((v,i)=>{ const k=String(i+1).padStart(2,'0')+v.slice(0,2).toUpperCase(); demoNamen[k]=v+' (erfunden)'; let st=N.neu(); const kann=.45+r()*.5,fleiss=.3+r()*.7; for(let t=9;t>=0;t--){ if(r()>fleiss)continue; if(t<6&&kann<.62&&!st.weg)st.weg={a:'kern',seit:N.tag(new Date(Date.now()-t*864e5)),ts:1}; const j=new Date(Date.now()-t*864e5),d=N.tag(j); let c,n=0; while(n++<12+fleiss*25){ const p=N.plan(st,{},d); c=p.muss[0]||p.stationen[0]; if(!c)break; const it=N.naechste(st,c,{},r); const ok=r()<kann-(it.s-1)*.08; const tg=[...N.tagsVon(it)]; N.buche(st,it,ok?'ok':'nein',{tag:tg[Math.floor(r()*r()*tg.length)],sicher:r()<.4},j); if(p.muss.length)N.whPlus(st,40,d); } } st.sz={}; LP.szen.forEach((s,j)=>{ if(r()>fleiss*(1-j*.09))return; const x={v1:Math.floor(r()*r()*3+.5)%3,ts:st.ts}; if(r()<kann)Object.assign(x,{v2:r()<kann+.2?0:1,e:st.tage[st.tage.length-1]||N.tag(),...(s=>s.ki&&r()<.5?{m:'k',l:'nkm'[Math.floor(r()*3)],kz:[1,r()<.7?1:0,r()<.7?1:0,1],kf:'Das Wichtigste hast du richtig erklärt. Du bist ruhig geblieben.'}:{m:'ppga'[Math.floor(r()*4)]})(s),p:4,r:s.sch.map(()=>r()<kann+.1?1:0),t:r()<.5?s.text.muster:''}); st.sz[s.id]=x; }); return {kennung:k,zuletzt:st.ts,lk:{},stand:st}; }); };
+const demoKlasse=()=>{ const r=N.rng(26),V=['Arvo','Birk','Cosima','Dorin','Edda','Fjell','Gesa','Hjalmar','Ilvy','Jorunn','Kasimir','Liva','Marit','Nanouk','Oskari','Pelle','Rurik','Svenja']; return V.map((v,i)=>{ const k=String(i+1).padStart(2,'0')+v.slice(0,2).toUpperCase(); demoNamen[k]=v+' (erfunden)'; let st=N.neu(); const kann=.45+r()*.5,fleiss=.3+r()*.7; for(let t=9;t>=0;t--){ if(r()>fleiss)continue; if(t<6&&kann<.62&&!st.weg)st.weg={a:'kern',seit:N.tag(new Date(Date.now()-t*864e5)),ts:1}; const j=new Date(Date.now()-t*864e5),d=N.tag(j); let c,n=0; while(n++<12+fleiss*25){ const p=N.plan(st,{},d); c=p.muss[0]||p.stationen[0]; if(!c)break; const it=N.naechste(st,c,{},r); const ok=r()<kann-(it.s-1)*.08; const tg=[...N.tagsVon(it)]; N.buche(st,it,ok?'ok':'nein',{tag:tg[Math.floor(r()*r()*tg.length)],sicher:r()<.4},j); if(p.muss.length)N.whPlus(st,40,d); } } st.sz={}; LP.szen.forEach((s,j)=>{ if(r()>fleiss*(1-j*.09))return; const x={v1:Math.floor(r()*r()*3+.5)%3,ts:st.ts}; if(r()<kann)Object.assign(x,{v2:r()<kann+.2?0:1,e:st.tage[st.tage.length-1]||N.tag(),...(s=>s.ki&&r()<.5?{m:'k',l:'nkm'[Math.floor(r()*3)],kz:[1,r()<.7?1:0,r()<.7?1:0,1],kf:'Das Wichtigste hast du richtig erklärt. Du bist ruhig geblieben.'}:{m:'ppga'[Math.floor(r()*4)]})(s),p:4,r:s.sch.map(()=>r()<kann+.1?1:0),t:r()<.5?s.text.muster:''}); st.sz[s.id]=x; }); return {kennung:k,zuletzt:st.ts,lk:{},stand:st}; }); };
 let demoD=null; const demoRuf=async(a,x)=>{ demoD||={cfg:{id:'demo',name:'Beispielklasse',code:'LF3-BEISP',reg:true,ka:'2027-01-20',min:2,kap:{},check:null,ki:{an:false,key:false,modell:'claude-opus-5-6'}},klasse:demoKlasse()}; const C=demoD.cfg; switch(a){ case 'lAlles':return {cfg:C,klasse:demoD.klasse.map(s=>({...s}))}; case 'lEingriff':{const s=demoD.klasse.find(s=>s.kennung===x.kennung);s.lk={...s.lk,[x.k]:{a:x.a,ts:Date.now()}};return {lk:{[x.kennung]:s.lk}};} case 'lCfg':Object.assign(C,x.cfg.ki?{}:x.cfg);return {cfg:C}; case 'lDetail':return {ereignisse:[{t:Date.now()-864e5,i:'A14g',r:2,x:'Nein, er hat nur einen Vertrag. Die Felgen sind noch beim Autohaus.'}],checks:[]}; case 'lCheckStart':C.check={id:'demo',items:x.items,seed:1,bis:Date.now()+9e6};demoD.a=[];return {check:C.check}; case 'lCheckStopp':C.check=null;return {}; case 'lCheckStand':{demoD.klasse.forEach(s=>{const i=demoD.a.filter(y=>y.k===s.kennung).length;if(i<C.check?.items.length&&Math.random()<.6){const it=N.item(C.check.items[i]),ok=Math.random()<.6,o=(it.o||it.g||[]).filter(Array.isArray),w=o[Math.floor(Math.random()*o.length)];demoD.a.push({k:s.kennung,i:it.id,r:ok?1:0,g:ok?'':(w?.[1]||it.tag||''),x:ok?(it.o||it.g||[''])[0]:(w?.[0]||'')});}});return {check:C.check,antworten:demoD.a.slice()};} default:toast('Im Beispiel geht das nicht.');throw {fehler:'Beispiel'}; } };
 
-$('#kwahl').addEventListener('change',e=>wechsle(e.target.value)); const SE={uebersicht,klasse,check,inputs,szenarien,steuerung,gross:()=>gross(grossS,{})}; document.querySelectorAll('#kopf nav button').forEach(b=>b.addEventListener('click',()=>D&&SE[b.dataset.o]())); $('#neuladen').addEventListener('click',async()=>{try{await laden();if(SE[ort]&&ort!=='steuerung'&&!(ort==='check'))SE[ort]();toast('Aktualisiert.');}catch(e){}}); $('#ab').addEventListener('click',()=>{setTok('');D=null;demo=false;kid=lies('klasse','');demoD=null;demoNamen={};anmeldung();});
+$('#kwahl').addEventListener('change',e=>wechsle(e.target.value)); const SE={uebersicht,klasse,check,inputs,szenarien,steuerung,gross:()=>gross(grossS,{})}; document.querySelectorAll('#kopf nav button').forEach(b=>b.addEventListener('click',()=>D&&SE[b.dataset.o]())); $('#neuladen').addEventListener('click',async()=>{try{await laden();if(SE[ort]&&ort!=='steuerung'&&!(ort==='check'))SE[ort]();toast('Aktualisiert.');}catch(e){}}); $('#ab').addEventListener('click',()=>{setTok('');D=null;demo=false;kid=lies('klasse','');demoD=null;demoNamen={};alle=[];anmeldung();});
 setInterval(async()=>{ if(!D||demo||document.visibilityState!=='visible'||document.querySelector('dialog')||!['uebersicht','klasse'].includes(ort)||Date.now()-geladen<55e3)return; try{const o=ort;await laden();if(ort===o)o==='klasse'?klasseHalten():uebersicht();}catch(e){} },15000);
-if(tok)laden().then(uebersicht).catch(()=>{ if(!D&&tok)anmeldung('Keine Verbindung. Versuche es noch einmal.'); });else anmeldung(); if(location.hash==='#beispiel')demoStart();
+if(tok)laden().then(()=>location.hash==='#beispiel'?wechsle('demo'):uebersicht()).catch(()=>{ if(!D&&tok)anmeldung('Keine Verbindung. Versuche es noch einmal.'); });else if(location.hash==='#beispiel')demoStart(); else anmeldung();
 })();
