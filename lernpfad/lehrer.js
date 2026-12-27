@@ -210,14 +210,15 @@ N.kapFertig = (st,i) => LP.kapitel[i].k.every(c=>{const x=N.von(st,c);return N.f
 N.kapOffen = (st,i,cfg={},d=N.tag()) => { if(i===0) return true; const z=(cfg.kap||{})[i]; if(z==='auf')return true; if(z==='zu')return false; if(z&&/^\d{4}/.test(z)&&d>=z) return true;
  const w=N.warmBis(cfg.warm); if(LP.kapitel[i].k.some(c=>w.has(c))) return true;
  if(i===7) return [1,2,3,4,5,6].every(j=>N.kapFertig(st,j)); return N.kapFertig(st,i-1)&&N.kapOffen(st,i-1,cfg,d); };
-N.faellig = (st,d=N.tag()) => N.codes.filter(c=>{const x=st.k[c];return x&&x.wd&&x.wd<=d&&(N.fertig(x)||x.s==='wackelt'||x.hi);})
+// Wiederholt wird nur, was diese Person hier selbst schon geübt hat (x.n > 0), nie ein neuer Kann-Satz.
+N.faellig = (st,d=N.tag()) => N.codes.filter(c=>{const x=st.k[c];return x&&x.n>0&&x.wd&&x.wd<=d&&(N.fertig(x)||x.s==='wackelt'||x.hi);})
  .sort((a,b)=>{const p=c=>{const x=st.k[c],w=N.WARM.has(c)?4:0;return x.s==='wackelt'?(x.seit<d?0:2+w):x.hi?0:(x.s==='fertig'?1:3)+w;};return p(a)-p(b)||st.k[a].wd.localeCompare(st.k[b].wd);});
 // Kurze Wiederholung: höchstens etwa 5 Minuten am Tag. st.wh = {d Tag, n Aufgaben, s Sekunden}
 N.WDH = {n:8,s:270};
 N.whFrei = (st,d=N.tag()) => { const w=st.wh?.d===d?st.wh:{n:0,s:0}; return (w.s||0)>=N.WDH.s?0:Math.max(0,N.WDH.n-w.n); };
 N.whPlus = (st,sek,d=N.tag()) => { const w=st.wh?.d===d?st.wh:{n:0,s:0}; st.wh={d,n:w.n+1,s:Math.round((w.s||0)+Math.min(90,sek))}; };
 N.plan = (st,cfg={},d=N.tag()) => { N.setzeCfg(cfg); const f=N.faellig(st,d).filter(c=>!st.k[c].hi), muss=f.slice(0,N.whFrei(st,d)), stat=[], frei=[];
- for(let i=0;i<7;i++) if(N.kapOffen(st,i,cfg,d)) for(const c of LP.kapitel[i].k){const x=N.von(st,c); if(!N.fertig(x)&&x.s!=='wackelt'&&!(x.hi&&x.wd>d)) (N.frei(st,c)?frei:stat).push(c);}
+ for(let i=0;i<7;i++) if(N.kapOffen(st,i,cfg,d)) for(const c of LP.kapitel[i].k){const x=N.von(st,c); if(!N.fertig(x)&&(x.s!=='wackelt'||!x.n)&&!(x.hi&&x.wd>d)) (N.frei(st,c)?frei:stat).push(c);}
  stat.sort((a,b)=>N.WARM.has(b)-N.WARM.has(a)); // erst die kurzen Wiederholungen
  return {muss,rest:f.length-muss.length,stationen:stat,frei,heute:N.codes.filter(c=>st.k[c]?.fertigAm===d&&!N.WARM.has(c)).length}; };
 N.zaehle = st => { const z={offen:0,arbeit:0,wackelt:0,fertig:0,sicher:0}; N.codes.forEach(c=>z[N.von(st,c).s]++); return z; };
@@ -227,7 +228,7 @@ N.haengt = (x,d=N.tag()) => (x.s==='arbeit'||x.s==='wackelt')&&(x.hi===1||x.lo>=
 
 // ---------- Lehrkraft-Eingriffe übernehmen, Stände zusammenführen
 N.eingriff = (st,lk={}) => { let n=0; for(const c in lk){ const e=lk[c], x=st.k[c]=Object.assign(N.leer(),st.k[c]); if(!e||(x.lk||0)>=e.ts) continue; x.lk=e.ts; n++; x.ts=Math.max(x.ts,e.ts); const d=N.tag(new Date(e.ts));
-  if(e.a==='haken'){x.s='fertig';x.hi=0;x.lo=0;x.iv=0;x.wd=N.plus(d,3);x.fertigAm=d;x.hk=1;} if(e.a==='wdh'){x.s='wackelt';x.se=0;x.lo=0;x.hi=0;x.seit=d;x.wd=d;x.hk=0;} } return n; };
+  if(e.a==='haken'){x.s='fertig';x.hi=0;x.lo=0;x.iv=0;x.wd=x.n?N.plus(d,3):'';x.fertigAm=d;x.hk=1;} if(e.a==='wdh'){x.s=x.n?'wackelt':'offen';x.se=0;x.lo=0;x.hi=0;x.seit=x.n?d:'';x.wd=x.n?d:'';x.hk=0;} } return n; };
 N.vereine = (a,b) => { const z=N.neu(); for(const c of new Set([...Object.keys(a.k||{}),...Object.keys(b.k||{})])){ const x=a.k?.[c],y=b.k?.[c]; z.k[c]=!x?y:!y?x:(x.ts>=y.ts?x:y); }
  const ga=a.weg,gb=b.weg; if(ga||gb) z.weg=!ga?gb:!gb?ga:ga.ts>=gb.ts?ga:gb; const wa=a.wh,wb=b.wh; if(wa||wb) z.wh=!wa?wb:!wb?wa:wa.d===wb.d?(wa.n>=wb.n?wa:wb):(wa.d>wb.d?wa:wb); z.n=Math.max(a.n||0,b.n||0); z.ts=Math.max(a.ts||0,b.ts||0); z.tage=[...new Set([...(a.tage||[]),...(b.tage||[])])].sort().slice(-60);
  for(const f of ['er','sz','inp']){ const x=a[f]||{},y=b[f]||{}; if(a[f]||b[f]){ z[f]={}; for(const c of new Set([...Object.keys(x),...Object.keys(y)])) z[f][c]=!x[c]?y[c]:!y[c]?x[c]:(x[c].ts>=y[c].ts?x[c]:y[c]); } }
@@ -248,7 +249,8 @@ N.szPlan = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d),erste=p.stationen
  return alt; };
 
 // ---------- Prüfungstraining: gemischt, gewichtet nach Schwächen, ohne die echten Aufgaben
-N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=(bereich||N.codes.filter(c=>!LP.kapitel[0].k.includes(c)).concat(['A8','A11','A13'])).filter(c=>!(N.frei(st,c)&&N.von(st,c).s==='offen')); const nach=cs.map(c=>{const x=N.von(st,c);return [r()+(x.s==='wackelt'?.6:x.s==='sicher'?-.3:x.s==='offen'?-.5:.1),c];}).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+N.pruefung = (st,n=12,r=Math.random,bereich) => { const cs=bereich||N.codes.filter(c=>!LP.kapitel[0].k.includes(c)).concat(['A8','A11','A13']).filter(c=>N.von(st,c).n>0); // nur, was schon geübt wurde
+ const nach=cs.map(c=>{const x=N.von(st,c);return [r()+(x.s==='wackelt'?.6:x.s==='sicher'?-.3:x.s==='offen'?-.5:.1),c];}).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
  const aus=[]; const mussC=nach.filter(c=>c==='C4').concat(nach.filter(c=>c!=='C4')); for(const c of mussC){ if(aus.length>=n)break; const k=N.itemsVon(c).filter(i=>i.t!=='sim'&&(i.s>=2||LP.kapitel[0].k.includes(c))&&(i.t!=='text'||aus.filter(y=>y.t==='text').length<2)); if(k.length) aus.push(k[Math.floor(r()*k.length)]); }
  return N.misch(aus,r); };
 // Klassen-Check: alle bekommen dieselben Aufgaben
@@ -528,7 +530,7 @@ let fKap=-1,fSort='name'; const klasse=()=>{ const cs=fKap<0?N.codes:LP.kapitel[
  h('div.gitter',{},h('table',{},h('thead',{},h('tr',{},h('th',{scope:'col'},'Person'),cs.map(c=>h('th',{scope:'col',title:LP.kann[c].t},c,h('span.mini',{},n?Math.round(100*D.klasse.filter(s=>N.fertig(N.von(s.stand,c))).length/n)+' %':''))))),h('tbody',{},ss.map(s=>h('tr',{},h('th',{scope:'row'},h('button.name',{type:'button',klick:()=>einzel(s.kennung)},nm(s.kennung)),' ',h('span.klein',{},fertigZ(s)+'/'+N.codes.length+(N.kernweg(s.stand)?' · Kernweg':''))),cs.map(c=>zelle(s,c)))))))); };
 const zelle=(s,c)=>{ const x=N.von(s.stand,c),hg=N.haengt(x),fw=N.frei(s.stand,c)&&!N.fertig(x),t=`${nm(s.kennung)}, ${c}: ${N.STATUS[x.s]}${hg?', hängt fest':''}${fw?', auf dem Kernweg freiwillig':''}${x.hk?', von dir abgehakt':''}${x.n?`, ${x.r} von ${x.n} richtig`:''}`; return h('td',{},h('button.z',{type:'button',kl:x.s+(hg?' haengt':'')+(fw?' frei':''),title:t,'aria-label':t,klick:()=>eingriff(s,c,()=>ort==='klasse'?klasseHalten():einzel(s.kennung))},IK[x.s])); };
 const klasseHalten=()=>{const g=$('.gitter'),p=g&&[g.scrollLeft,g.scrollTop,scrollY];klasse();if(p){const q=$('.gitter');q.scrollLeft=p[0];q.scrollTop=p[1];scrollTo(0,p[2]);}};
-const eingriff=async(s,c,danach)=>{ const x=N.von(s.stand,c); const g=Object.keys(x.tags); const a=await fenster(`${nm(s.kennung)}: ${c}`,[h('p',{},'Ich kann '+LP.kann[c].t+'.'),h('p',{},`Status: ${N.STATUS[x.s]}${x.hk?' (von dir abgehakt)':''}. ${x.n} Aufgaben, ${x.r} richtig.`),x.tg.length>0&&h('p.klein',{},'Geübt am: '+x.tg.map(datum).join(', ')),g.length>0&&h('p.klein',{},'Verwechslungen: '+g.map(t=>LP.tags[t].n+' ('+x.tags[t]+'×)').join('; '))],[['Schließen'],['Wiederholung verlangen','wdh'],['Abhaken','haken','haupt']]); if(!a)return; try{const r=await ruf('lEingriff',{kennung:s.kennung,k:c,a}); s.lk=r.lk[s.kennung]; N.eingriff(s.stand,s.lk); toast(a==='haken'?`${c} ist abgehakt.`:`${c} steht bei der Person wieder als Wiederholung an.`); danach();}catch(e){} };
+const eingriff=async(s,c,danach)=>{ const x=N.von(s.stand,c); const g=Object.keys(x.tags); const a=await fenster(`${nm(s.kennung)}: ${c}`,[h('p',{},'Ich kann '+LP.kann[c].t+'.'),h('p',{},`Status: ${N.STATUS[x.s]}${x.hk?' (von dir abgehakt)':''}. ${x.n} Aufgaben, ${x.r} richtig.`),x.tg.length>0&&h('p.klein',{},'Geübt am: '+x.tg.map(datum).join(', ')),g.length>0&&h('p.klein',{},'Verwechslungen: '+g.map(t=>LP.tags[t].n+' ('+x.tags[t]+'×)').join('; '))],[['Schließen'],(x.n||x.hk)&&['Wiederholung verlangen','wdh'],['Abhaken','haken','haupt']].filter(Boolean)); if(!a)return; try{const r=await ruf('lEingriff',{kennung:s.kennung,k:c,a}); s.lk=r.lk[s.kennung]; N.eingriff(s.stand,s.lk); toast(a==='haken'?`${c} ist abgehakt.`:`${c} steht bei der Person wieder als Wiederholung an.`); danach();}catch(e){} };
 const csv=()=>{ const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}; const z=[['Kennung','Name','Weg','Zuletzt geübt','Erarbeitet','Hängt fest bei',...N.codes]]; D.klasse.forEach(s=>z.push([s.kennung,namen()[s.kennung]||'',weg(s),letzter(s),fertigZ(s),N.codes.filter(c=>N.haengt(N.von(s.stand,c))).join(' '),...N.codes.map(c=>N.STATUS[N.von(s.stand,c).s]+(N.frei(s.stand,c)&&!N.fertig(N.von(s.stand,c))?' (freiwillig)':''))])); const a=h('a',{href:URL.createObjectURL(new Blob(['\ufeff'+z.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'})),download:'lernpfad-lf3-'+D.cfg.name.replace(/[^\wäöüÄÖÜß-]+/g,'-')+'-'+N.tag()+'.csv'}); a.click(); };
 
 // ---------- Einzelne Person
