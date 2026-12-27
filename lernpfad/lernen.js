@@ -524,6 +524,58 @@ S.baum={gueltig:[
  {q:'Gab es einen Irrtum, eine Täuschung oder eine Drohung?',h:'Vertippt, falsch verstanden, belogen, bedroht. Motivirrtum zählt nicht.',ja:'anfechtbar',nein:'wirksam'}]};
 })();
 
+// Antworten einsprechen. Zwei Wege, damit es auf jedem Gerät geht:
+// 1. Spracherkennung des Browsers (Mac, Windows, Android, Chromebook), Text erscheint live im Feld.
+// 2. Diktat des Geräts über Tastatur oder Menü. Das nutzt die Seite auf iPhone und iPad immer (dort bleibt die Erkennung des Browsers
+//    nach dem ersten Mal oft stumm, WebKit-Fehler 321436) und sonst als Ersatz, etwa in Firefox oder wenn das Schulnetz den Sprachdienst sperrt.
+// Bewusst ohne SpeechRecognition.available()/install(): Fehlt der Dienst im Browser, kann der Aufruf den ganzen Tab abstürzen lassen (im Test passiert).
+(function(){
+const {h,leeren}=LP.ui; const S=LP.sprache={};
+const ua=navigator.userAgent; const G=S.geraet=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'ios':/Android/.test(ua)?'android':/CrOS/.test(ua)?'chromebook':/Mac/.test(ua)?'mac':/Win/.test(ua)?'windows':'andere';
+const safari=/Safari\//.test(ua)&&!/Chrom(e|ium)\/|Android/.test(ua);
+const DIKTAT={ios:'Tippe in das Feld und dann auf das Mikrofon auf der Bildschirmtastatur (unten rechts). Fehlt es: Einstellungen → Allgemein → Tastatur → „Diktierfunktion aktivieren“. Mit angeschlossener Tastatur drückst du die Mikrofon-Taste.',
+ mac:'Klicke in das Feld und wähle oben im Menü „Bearbeiten“ → „Diktat starten“ oder drücke die Mikrofon-Taste (F5). Beim ersten Mal fragt der Mac, ob du die Diktierfunktion einschalten willst.',
+ windows:'Klicke in das Feld und drücke die Windows-Taste und H. Dann öffnet sich die Spracheingabe.',
+ android:'Tippe in das Feld und dann auf das Mikrofon oben auf der Tastatur.',
+ chromebook:'Klicke in das Feld und drücke die Such-Taste und D. Die Diktierfunktion schaltest du in den Einstellungen unter „Bedienungshilfen“ ein.',
+ andere:'Nutze die Diktierfunktion deines Geräts oder schreibe die Antwort.'};
+const ERLAUBEN={mac:'Erlaube das Mikrofon in der Adresszeile links neben der Adresse. Hilft das nicht: Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon → deinen Browser einschalten und den Browser neu starten.',
+ windows:'Erlaube das Mikrofon in der Adresszeile links neben der Adresse. Hilft das nicht: Einstellungen → Datenschutz und Sicherheit → Mikrofon → Zugriff einschalten.'};
+const erlauben=()=>safari?'Erlaube das Mikrofon im Menü Safari → Einstellungen → Websites → Mikrofon.':ERLAUBEN[G]||'Erlaube das Mikrofon in der Adresszeile links neben der Adresse.';
+// Safari liefert den ganzen Satz manchmal doppelt
+S.einfach=t=>{ const w=t.trim().split(/\s+/),n=w.length; return n>=4&&n%2===0&&w.slice(0,n/2).join(' ').toLowerCase()===w.slice(n/2).join(' ').toLowerCase()?w.slice(0,n/2).join(' '):t.trim(); };
+let aktiv=null; S.stopp=()=>aktiv&&aktiv(); 
+/* Liefert {knopf,feld}: Knopf und Statuszeile zu einem Textfeld */
+S.zu=ta=>{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition; const feld=h('div.sprach',{role:'status'}); let an=false,s=null,basis='',fertig='',lauf='',stumm=0,neustart=0,wache=0,warte=0;
+ const sag=(...k)=>LP.ui.an(leeren(feld),k);
+ const diktat=(grund,mehr)=>{ sag(h('p.klein',{},grund&&h('b',{},grund+' '),mehr),h('p.klein',{},h('b',{},'So diktierst du mit deinem Gerät: '),DIKTAT[G])); };
+ const zeig=()=>{ ta.value=[basis,fertig,lauf].map(x=>x.trim()).filter(Boolean).join(' ').slice(0,ta.maxLength>0?ta.maxLength:1e4); ta.scrollTop=ta.scrollHeight; ta.dispatchEvent(new Event('input',{bubbles:true})); };
+ const uebernimm=()=>{ if(lauf){fertig=(fertig+' '+S.einfach(lauf)).trim();lauf='';zeig();} };
+ const zuhoeren=()=>sag(h('p.klein',{},h('b',{},'🔴 Ich höre zu. '),'Sprich einfach los. Der Text erscheint im Feld. Sag keine Namen.'));
+ const aus=(text)=>{ if(!an)return; an=false; aktiv=null; clearTimeout(wache);clearTimeout(warte); uebernimm(); ta.readOnly=false; knopf.classList.remove('an'); knopf.textContent='🎤 Weiter sprechen'; knopf.setAttribute('aria-pressed','false'); const alt=s;s=null; try{alt&&alt.stop();}catch(e){} if(text!==undefined)text&&text(); else sag(ta.value.trim()&&h('p.klein',{},'Lies den Text kurz durch und verbessere, was falsch verstanden wurde. Dann tippe auf „Prüfen“.')); };
+ const hoer=()=>{ const r=s=new SR(); r.lang='de-DE'; r.interimResults=true; r.maxAlternatives=1; r.continuous=G!=='android'; let gehoert=false,ende=''; const meins=()=>an&&s===r; const t0=Date.now();
+  r.onstart=()=>{ if(!meins())return; clearTimeout(warte); zuhoeren(); clearTimeout(wache); wache=setTimeout(()=>meins()&&!gehoert&&sag(h('p.klein',{},h('b',{},'Ich höre noch nichts. '),'Sprich lauter oder prüfe, ob das richtige Mikrofon eingestellt ist.'),h('p.klein',{},h('b',{},'Klappt es nicht? '),DIKTAT[G])),9000); };
+  r.onresult=e=>{ if(!meins())return; if(!gehoert){gehoert=true;stumm=0;neustart=0;clearTimeout(wache);zuhoeren();} lauf=[...e.results].map(x=>x[0].transcript.trim()).filter(Boolean).join(' '); zeig(); };
+  r.onerror=e=>{ if(meins())ende=e.error||'unbekannt'; };
+  r.onend=()=>{ if(!meins())return; uebernimm(); clearTimeout(wache);
+   if(ende==='not-allowed')return aus(()=>diktat('Das Mikrofon ist gesperrt.',erlauben()));
+   if(ende==='audio-capture')return aus(()=>diktat('Ich finde kein Mikrofon.','Schließe eins an oder wähle es in den Einstellungen deines Geräts aus.'));
+   if(ende==='service-not-allowed'||ende==='language-not-supported')return aus(()=>diktat('Die Spracherkennung ist in diesem Browser ausgeschaltet.',safari?'Schalte sie ein: Systemeinstellungen → Tastatur → Diktat.':''));
+   if(ende==='network')return aus(()=>diktat('Der Sprachdienst des Browsers ist nicht erreichbar.','Vielleicht sperrt ihn das Netz oder der Browser.'));
+   if(!gehoert&&++stumm>=3)return aus(()=>diktat('Ich habe nichts gehört.','Prüfe dein Mikrofon und versuche es noch einmal.'));
+   if(document.visibilityState!=='visible')return aus();
+   // Der Browser beendet das Zuhören nach Pausen von selbst. Bis zum Tipp auf „Fertig“ geht es weiter.
+   if(Date.now()-t0<400&&++neustart>=3)return aus(()=>diktat('Die Spracherkennung startet hier nicht.',''));
+   setTimeout(()=>{ if(meins())hoer(); },G==='android'?250:150); };
+  try{r.start();}catch(e){aus(()=>diktat('Die Spracherkennung startet hier nicht.',''));} };
+ const knopf=h('button.neben',{type:'button','aria-pressed':'false',klick:()=>{ if(an)return aus(); if(ta.disabled)return; LP.ui.stumm();
+  if(G==='ios'||!SR){ ta.focus(); return diktat('',''); }
+  an=true; aktiv=()=>aus(()=>leeren(feld)); basis=ta.value;fertig='';lauf='';stumm=0;neustart=0; ta.readOnly=true; knopf.classList.add('an'); knopf.textContent='⏹ Fertig gesprochen'; knopf.setAttribute('aria-pressed','true'); sag(h('p.klein',{},'Das Mikrofon startet …'));
+  warte=setTimeout(()=>an&&sag(h('p.klein',{},h('b',{},'Fragt dein Browser nach dem Mikrofon? '),'Tippe auf „Zulassen“.')),1800); hoer(); }},'🎤 Sprechen');
+ return {knopf,feld}; };
+const alt=LP.ui.stumm; LP.ui.stumm=()=>{S.stopp();alt();};
+})();
+
 // Zeichnet eine Aufgabe und liefert das Ergebnis: {erg:'ok'|'halb'|'nein', tag, fb, text, ms}
 (function(){
 const {h,md,leeren}=LP.ui,N=LP.kern,S=LP.sims; const A=LP.auf={};
@@ -571,15 +623,23 @@ A.zeige = (it,box,o={}) => new Promise(fertig=>{
  baum(){ const n=S.baum[it.baum]; let i=0,falsch=0; const b=h('div.baum'); bau(b); const schritt=()=>{ const q=n[i],z=h('div.bs',{},h('p',{},h('b',{},(i+1)+'. '+q.q),h('small',{},q.h)),h('div.zwei',{},['ja','nein'].map(a=>h('button.opt',{type:'button',klick:e=>{ const ok=a===it.pfad[i]; const el=e.currentTarget; if(!ok){falsch++;el.classList.add('f');el.disabled=true;z.append(h('p.klein',{role:'status'},'Schau noch einmal in den Fall. Hier passt „'+it.pfad[i]+'“.'));} else el.classList.add('r'); sperre(z); if(!ok)[...z.querySelectorAll('.opt')].find(x=>x!==el).classList.add('r'); const w=it.pfad[i]; if(w==='ja'||i===n.length-1){ urteil(); } else {i++;schritt();} }},a==='ja'?'Ja':'Nein')))); b.append(z); };
   const urteil=()=>{ const r=mix(['nichtig','anfechtbar','wirksam']); const w=auswahl(r,(x,el)=>{ const ok=x===it.erg; sperre(w); markiere(w,el,ok,it.erg); ende(ok&&!falsch?'ok':ok&&falsch===1?'halb':'nein',{tag:it.tag,antwort:x}); }); bau(h('p',{},h('b',{},'Also ist das Rechtsgeschäft …')),w); }; schritt(); },
  text(){ let modus=o.einfach?'wahl':'text'; const f=h('div'); const mal=()=>{ leeren(f); if(modus==='wahl'){ f.append(h('p.klein',{},`Wähle die ${it.altr} Sätze, die in eine gute Antwort gehören.`)); const an=new Set(),b=h('div.opts'); mix(it.alt).forEach(x=>{const e=h('button.opt.haken',{type:'button','aria-pressed':'false',klick:()=>{an.has(x)?an.delete(x):an.add(x);e.setAttribute('aria-pressed',an.has(x));k.disabled=an.size!==it.altr;}},txt(x));e._x=x;b.append(e);}); const k=knopf('Prüfen',()=>{ sperre(f);k.remove(); const fa=[...an].filter(Array.isArray); if(!o.still)[...b.children].forEach(e=>{const ri=!Array.isArray(e._x);if(an.has(e._x)||ri)e.classList.add(ri?'r':'f');}); ende(fa.length?'nein':'ok',{...(fa.length?grund(fa[0]):{}),auswahl:true}); }); k.disabled=true; f.append(b,k,h('button.link',{type:'button',klick:()=>{modus='text';mal();}},'Lieber selbst schreiben')); return; }
-   const ta=h('textarea',{rows:5,maxlength:900,'aria-label':'Deine Antwort',placeholder:'Schreibe in ganzen Sätzen. Rechtschreibung wird nicht bewertet.'}); const m=h('div',{role:'status'}); let runde=0; const k=knopf('Prüfen',los); const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-   const sp=SR&&h('button.neben',{type:'button',klick:()=>{ if(!sp._ok){sp._ok=1;LP.ui.toast('Dein Browser wandelt Sprache oft bei Google oder Apple in Text um. Sag keine Namen. Tippe noch einmal, um zu starten.');return;} const s=new SR(); s.lang='de-DE'; s.onresult=e=>{ta.value=(ta.value+' '+e.results[0][0].transcript).trim();}; s.onend=()=>sp.classList.remove('an'); s.onerror=()=>LP.ui.toast('Das Mikrofon hat nicht funktioniert.'); sp.classList.add('an'); s.start(); }},'🎤 Sprechen');
-   async function los(){ const p=N.pruefText(it,ta.value); if(p.kurz){leeren(m).append(h('p.klein',{},'Schreibe bitte mindestens einen ganzen Satz mit Begründung.'));return;} if(o.still){sperre(f);ende(p.ok?'ok':p.halb?'halb':'nein',{text:ta.value,treffer:p.treffer,tag:it.tag});return;}
-    runde++; let tr=p.treffer,ki=null; if(o.ki){ k.disabled=true; leeren(m).append(h('p.klein',{},'Deine Antwort wird gelesen …')); try{ki=await o.ki(it,ta.value,runde);}catch(e){ki=null;} k.disabled=false; if(ki&&ki.kriterien)tr=ki.kriterien; }
+   const ta=h('textarea',{rows:5,maxlength:900,'aria-label':'Deine Antwort',placeholder:'Schreibe in ganzen Sätzen. Rechtschreibung wird nicht bewertet.'}); const m=h('div',{role:'status'}); let runde=0,geprueft=null; const k=knopf('Prüfen',los);
+   const sp=LP.sprache.zu(ta);
+   async function los(){ LP.sprache.stopp(); const p=N.pruefText(it,ta.value); if(p.kurz){leeren(m).append(h('p.klein',{},'Schreibe bitte mindestens einen ganzen Satz mit Begründung.'));return;} if(o.still){sperre(f);ende(p.ok?'ok':p.halb?'halb':'nein',{text:ta.value,treffer:p.treffer,tag:it.tag});return;}
+    if(ta.value.trim()===geprueft){ LP.ui.toast('Ändere zuerst deine Antwort im Feld.'); ta.focus(); return; }
+    runde++; let tr=p.treffer,ki=null; if(o.ki){ k.disabled=true; ta.readOnly=true; leeren(m).append(h('p.klein',{},'Deine Antwort wird gelesen …')); try{ki=await o.ki(it,ta.value,runde);}catch(e){ki=null;} k.disabled=false; ta.readOnly=false; if(ki&&ki.kriterien)tr=ki.kriterien; }
     const n=tr.filter(Boolean).length,ok=n===tr.length; leeren(m).append(h('ul.krit',{},it.krit.map((c,i)=>h('li',{kl:tr[i]?'r':'o'},(tr[i]?'✓ ':'○ ')+c.t))),ki?.rueckmeldung&&h('p.kibox',{},h('b',{},'KI-Rückmeldung: '),ki.rueckmeldung));
-    const abgabe=(erg,x)=>{sperre(f);k.remove();sp&&sp.remove();m.append(h('details.muster',{open:erg!=='ok'},h('summary',{},'Musterlösung'),h('p',{},it.muster)));ende(erg,{text:ta.value,treffer:tr,tag:erg==='ok'?'':it.tag,ki:!!ki,...x});};
-    if(ok)return abgabe('ok'); if(runde===1){ k.textContent='Verbesserte Antwort prüfen'; m.append(h('p',{},ki?.nachfrage||'Ergänze die Punkte mit ○. Dann prüfe noch einmal.')); return; }
-    k.disabled=true; m.append(h('details.muster',{open:true},h('summary',{},'Musterlösung'),h('p',{},it.muster)),h('p',{},'Vergleiche ehrlich: Stehen die Punkte mit ○ sinngemäß in deiner Antwort?'),h('div.zwei',{},h('button.opt',{type:'button',klick:e=>{e.currentTarget.parentNode.remove();sperre(f);ende(n>=tr.length/2?'ok':'halb',{text:ta.value,treffer:tr,selbst:1});}},'Ja, nur anders gesagt'),h('button.opt',{type:'button',klick:e=>{e.currentTarget.parentNode.remove();sperre(f);ende(n>=tr.length/2?'halb':'nein',{text:ta.value,treffer:tr,tag:it.tag});}},'Nein, das fehlt noch'))); }
-   f.append(ta,h('p.klein',{},'Schreibe keine echten Namen in deine Antwort.'),m,h('div.knopfreihe',{},k,sp),h('button.link',{type:'button',klick:()=>{modus='wahl';mal();}},'Lieber Sätze auswählen')); }; bau(f); mal(); }
+    const abgabe=(erg,x)=>{sperre(f);k.remove();sp.knopf.remove();leeren(sp.feld);satz.remove();m.append(h('details.muster',{open:erg!=='ok'},h('summary',{},'Musterlösung'),h('p',{},it.muster)));ende(erg,{text:ta.value,treffer:tr,tag:erg==='ok'?'':it.tag,ki:!!ki,...x});};
+    if(ok)return abgabe('ok'); geprueft=ta.value.trim();
+    // Verbessern geht, bis alles stimmt oder die lernende Person selbst die Musterlösung aufdeckt. Nach fünf Prüfungen kommt sie von allein.
+    if(runde>=5)return vergleich(tr,n); k.textContent='Verbesserte Antwort prüfen';
+    LP.ui.an(m,[h('p',{},h('b',{},'Verbessere deine Antwort oben im Feld. '),ki?.nachfrage||'Ergänze die Punkte mit ○.',' Dann prüfe noch einmal.'),h('div.knopfreihe',{},h('button.neben',{type:'button',klick:()=>{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);ta.scrollIntoView({block:'center'});}},'✏️ Antwort verbessern'),runde>1&&h('button.link',{type:'button',klick:()=>vergleich(tr,n)},'Musterlösung zeigen und abschließen'))]); }
+   function vergleich(tr,n){ LP.sprache.stopp(); ta.readOnly=true; k.remove();sp.knopf.remove();leeren(sp.feld);satz.remove(); m.querySelector('.knopfreihe')?.previousElementSibling?.remove(); m.querySelector('.knopfreihe')?.remove();
+    const wahl=(t,erg,x)=>h('button.opt',{type:'button',klick:()=>{ v.replaceChildren(h('p',{},'Deine Einschätzung: '+t+'.')); sperre(f); ende(erg,{text:ta.value,treffer:tr,...x}); }},t);
+    const v=h('div',{},h('p',{},h('b',{},'Vergleiche ehrlich: '),'Stehen die Punkte mit ○ sinngemäß in deiner Antwort? Ändern kannst du sie jetzt nicht mehr.'),h('div.zwei',{},wahl('Ja, nur anders gesagt',n>=tr.length/2?'ok':'halb',{selbst:1}),wahl('Nein, das fehlt noch',n>=tr.length/2?'halb':'nein',{tag:it.tag})));
+    m.append(h('details.muster',{open:true},h('summary',{},'Musterlösung'),h('p',{},it.muster)),v); v.scrollIntoView({block:'nearest'}); }
+   const satz=h('button.link',{type:'button',klick:()=>{LP.sprache.stopp();modus='wahl';mal();}},'Lieber Sätze auswählen');
+   f.append(ta,h('p.klein',{},'Nenne keine echten Namen in deiner Antwort. Beim Sprechen wandelt oft Google, Microsoft oder Apple deine Stimme in Text um.'),sp.feld,m,h('div.knopfreihe',{},k,sp.knopf),satz); }; bau(f); mal(); }
  };
  T[it.t]();
 });

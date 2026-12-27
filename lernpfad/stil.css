@@ -99,3 +99,4 @@ textarea{resize:vertical}.krit{list-style:none;padding:0}.krit .r{color:var(--ok
 @media(min-width:760px){main{padding-left:0;padding-right:0;max-width:min(92vw,max(720px,900*var(--p)))}}
 .zurueckf{flex:none;min-height:calc(44*var(--p));padding:0 calc(12*var(--p));border-radius:calc(12*var(--p));border:1px solid var(--linie);background:var(--karte);color:var(--akzent);font-weight:700;font-size:.9rem;white-space:nowrap}
 .rueckblick button:disabled{opacity:1;cursor:default}.fenster:has(.rueckblick){max-width:calc(700*var(--p))}.rueckblick .karte{margin:calc(10*var(--p)) 0}
+.sprach p{margin:calc(6*var(--p)) 0}.sprach:not(:empty){background:var(--feld);border:1px solid var(--linie);border-radius:calc(12*var(--p));padding:calc(6*var(--p)) calc(14*var(--p));margin:calc(8*var(--p)) 0}
