@@ -239,13 +239,19 @@ N.kapFertig = (st,i) => LP.kapitel[i].k.every(c=>{const x=N.von(st,c);return N.f
 N.kapOffen = (st,i,cfg={},d=N.tag()) => { if(i===0) return true; const z=(cfg.kap||{})[i]; if(z==='auf')return true; if(z==='zu')return false; if(z&&/^\d{4}/.test(z)&&d>=z) return true;
  const w=N.warmBis(cfg.warm); if(LP.kapitel[i].k.some(c=>w.has(c))) return true;
  if(i===7) return [1,2,3,4,5,6].every(j=>N.kapFertig(st,j)); return N.kapFertig(st,i-1)&&N.kapOffen(st,i-1,cfg,d); };
-// Wo steht jemand gerade? Ein angefangenes Kapitel geht vor, auch wenn das nächste schon offen ist.
-// vor: es bleibt in einem früheren Kapitel; frei: dort ist nur noch Freiwilliges vom Kernweg offen und das neue Kapitel noch unberührt
-N.dran = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d),n=p.stationen[0]; if(!n) return null; const kn=LP.kapVon(n); let nurFrei=null;
- if(!N.WARM.has(n)) for(let i=1;i<kn;i++){ const k=LP.kapitel[i].k; if(!N.kapOffen(st,i,cfg,d)||!k.some(c=>st.k[c]?.n>0&&!N.WARM.has(c))) continue;
-  const off=k.filter(c=>!N.fertig(N.von(st,c))),muss=off.filter(c=>!N.frei(st,c)); if(muss.length) return {c:muss.find(c=>!N.von(st,c).hi)||muss[0],i,off,vor:true,neu:n}; if(off.length) nurFrei={i,off}; }
- const k=LP.kapitel[kn].k; if(nurFrei&&!k.some(c=>st.k[c]?.n>0)) return {c:nurFrei.off.find(c=>!N.von(st,c).hi)||nurFrei.off[0],...nurFrei,vor:true,frei:true,neu:n};
+// Wo steht jemand gerade? Regel: Solange in einem früheren Kapitel etwas offen ist, auch Freiwilliges vom Kernweg, geht es nie von selbst ins nächste.
+// Alle Wege im Ablauf fragen hier nach. Weiter kommt nur, wer Freiwilliges ausdrücklich überspringt (st.ue[Kapitel]).
+// vor: früheres Kapitel, neu: nächster neuer Kann-Satz danach; frei: dort ist nur Freiwilliges offen; hilfe: dort ist nur offen, was heute schon Hilfe brauchte
+N.dran = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d),n=p.stationen[0]; if(!n) return null; const kn=LP.kapVon(n),k=LP.kapitel[kn].k,zu=c=>{const x=N.von(st,c);return x.hi&&x.wd>d;}; let wartet=null;
+ if(!N.WARM.has(n)) for(let i=1;i<kn;i++){ const l=LP.kapitel[i].k; if(!N.kapOffen(st,i,cfg,d)) continue;
+  const off=l.filter(c=>!N.fertig(N.von(st,c))),fw=off.filter(c=>N.frei(st,c)),muss=l.some(c=>st.k[c]?.n>0&&!N.WARM.has(c))?off.filter(c=>!N.frei(st,c)):[];
+  const m=muss.find(c=>!zu(c)); if(m) return {c:m,i,off,vor:true,neu:n};
+  const f=!st.ue?.[i]&&fw.find(c=>!zu(c)); if(f) return {c:f,i,off,vor:true,frei:!muss.length,neu:n};
+  if(!wartet&&(muss.length||(fw.length&&!st.ue?.[i]))) wartet={c:muss[0]||fw[0],i,off,vor:true,frei:!muss.length,hilfe:true,neu:n}; }
+ if(wartet&&!k.some(c=>st.k[c]?.n>0)) return wartet; // etwas Neues beginnt dann nur auf eigenen Wunsch
  return {c:!N.WARM.has(n)&&p.stationen.find(c=>k.includes(c)&&!N.WARM.has(c)&&st.k[c]?.n>0)||n,i:kn,off:k.filter(c=>!N.fertig(N.von(st,c)))}; };
+// Freiwilliges ausdrücklich überspringen: gilt für alle Kapitel vor dem Kann-Satz neu
+N.ueberspringe = (st,neu) => { st.ue=st.ue||{}; for(let i=1;i<LP.kapVon(neu);i++) if(LP.kapitel[i].k.some(c=>N.frei(st,c)&&!N.fertig(N.von(st,c)))) st.ue[i]=1; };
 // Wiederholt wird nur, was diese Person hier selbst schon geübt hat (x.n > 0), nie ein neuer Kann-Satz.
 N.faellig = (st,d=N.tag()) => N.codes.filter(c=>{const x=st.k[c];return x&&x.n>0&&x.wd&&x.wd<=d&&(N.fertig(x)||x.s==='wackelt'||x.hi);})
  .sort((a,b)=>{const p=c=>{const x=st.k[c],w=N.WARM.has(c)?4:0;return x.s==='wackelt'?(x.seit<d?0:2+w):x.hi?0:(x.s==='fertig'?1:3)+w;};return p(a)-p(b)||st.k[a].wd.localeCompare(st.k[b].wd);});
@@ -274,6 +280,7 @@ N.vereine = (a,b) => { const z=N.neu(); for(const c of new Set([...Object.keys(a
  const ga=a.weg,gb=b.weg; if(ga||gb) z.weg=!ga?gb:!gb?ga:ga.ts>=gb.ts?ga:gb; const wa=a.wh,wb=b.wh; if(wa||wb) z.wh=!wa?wb:!wb?wa:wa.d===wb.d?(wa.n>=wb.n?wa:wb):(wa.d>wb.d?wa:wb); z.n=Math.max(a.n||0,b.n||0); z.ts=Math.max(a.ts||0,b.ts||0); z.tage=[...new Set([...(a.tage||[]),...(b.tage||[])])].sort().slice(-60);
  for(const f of ['er','sz','inp']){ const x=a[f]||{},y=b[f]||{}; if(a[f]||b[f]){ z[f]={}; for(const c of new Set([...Object.keys(x),...Object.keys(y)])) z[f][c]=!x[c]?y[c]:!y[c]?x[c]:(x[c].ts>=y[c].ts?x[c]:y[c]); } }
  if(a.tz||b.tz){ z.tz={}; for(const t of [...new Set([...Object.keys(a.tz||{}),...Object.keys(b.tz||{})])].sort().slice(-40)){ const x=a.tz?.[t]||[0,0],y=b.tz?.[t]||[0,0]; z.tz[t]=x[0]>=y[0]?x:y; } }
+ if(a.ue||b.ue) z.ue={...a.ue,...b.ue};
  const p={}; [...(a.ps||[]),...(b.ps||[])].forEach(e=>p[e.ts]=e); z.ps=Object.values(p).sort((x,y)=>x.ts-y.ts).slice(-10); return z; };
 
 // ---------- Lernszenarien: st.sz[id] = {v1,v2 (Abstimmung vorher/nachher), m ('p' zu zweit, 'g' zu dritt, 'a' allein), p (erreichter Schritt), g (Antworten im Gespräch), t (Ergebnis), tr (Bewertung), r (freiwillige Fragen), e (Tag gelöst), sp (verschoben: Tag, Anzahl)}
