@@ -401,7 +401,9 @@ const TEILE={
  merke:(i,x)=>h('p.merke',{},'💡 '+x),
  // Auf schmalen Bildschirmen steht der Spaltenkopf vor jedem Wert
  tab:(i,kopf,zeilen,fuss)=>[h('table.itab',{kl:kopf.length>3?'eng':''},h('thead',{},zeile(kopf.map(k=>h('th',{scope:'col'},k)))),h('tbody',{},zeilen.map(z=>zeile(z.map((w,j)=>j?h('td',{'data-k':kopf[j]},md(w)):h('th',{scope:'row'},md(w))))))),fuss&&h('p.klein',{},fuss)],
- brief:(i,u,saetze)=>h('div.brief',{},h('p.bkopf',{},u),saetze.map(([a,b],n)=>h('div.bsatz',{},h('p.btext',{},a),h('p.brand',{},h('span.bnr',{'aria-hidden':'true'},'✎ '),md(b))))),
+ // Ein Blatt Papier mit Briefkopf, daneben je Absatz ein gelber Zettel. „Überschrift|Text“ ergibt einen Absatz mit Überschrift.
+ brief:(i,u,saetze,o)=>[u&&h('h3',{},u),h('div.brief',{},h('div.blatt',{'aria-hidden':'true'}),h('div.bkopf',{},h('p.bfirma',{},o.firma),h('p.btitel',{},o.titel),h('p.bunter',{},o.unter)),
+  saetze.map(([a,b])=>{ const [k,s]=a.includes('|')?a.split('|'):['',a]; return h('div.bsatz',{},h('div.btext',{},k&&h('b',{},k),h('p',{},s)),h('p.zettel',{},md(b))); }),h('p.bfuss',{},o.fuss||''))],
  loesung:(i,u,fall,schritte)=>h('div.mloes',{},h('h3',{},u),absatz(fall),h('ol',{},schritte.map(([a,b])=>h('li',{},h('b',{},a),absatz(b))))),
  rechnung:(i,u,zeilen,fuss)=>h('div.rechn',{},h('h3',{},u),zeilen.map(([a,b,c,d])=>h('div.rz',{kl:/^[−+]/.test(a)?'ab':''},h('span.ra',{},a,b&&h('small',{},b)),h('b.rb',{},c),d&&h('p.klein',{},md(d)))),fuss&&h('p.klein',{},fuss)),
  fuell:(i,u,auftrag,gruende,faelle)=>{ const m=merk[i.id+'f']||=faelle.map(()=>-1),box=h('div.fuell',{}); const mal=(pruef)=>{ leeren(box); let r=0;
@@ -442,7 +444,7 @@ const bewegt=()=>{ let a=0,n=0,uhr=null; const buehne=h('div.ebuehne',{role:'img
  bau(); mal(); return h('div',{},wahl,buehne,text,knoepfe); };
 Q.teile=i=>i.b.map(([art,...x])=>TEILE[art](i,...x)).flat(3).filter(Boolean);
 // Text zum Vorlesen: alles, was Fließtext ist
-Q.text=i=>i.t+'. '+i.b.filter(b=>/^(fall|t|gesetz|zwei|brief|loesung|merke)$/.test(b[0])).map(b=>JSON.stringify(b.slice(1)).replace(/[[\]"→]+,?/g,' ')).join(' ').replace(/[📦🖐📜⚖🏢🌍👍👎⚠✗✎]/gu,'');
+Q.text=i=>i.t+'. '+i.b.filter(b=>/^(fall|t|gesetz|zwei|brief|loesung|merke)$/.test(b[0])).map(b=>JSON.stringify(b[0]==='brief'?[b[3].titel,b[2]]:b.slice(1)).replace(/[[\]"→|]+,?/g,' ')).join(' ').replace(/[📦🖐📜⚖🏢🌍👍👎⚠✗✎]/gu,'');
 Q.kopf=i=>[h('p.ober',{},`📖 Input · etwa ${i.min} Minuten · für ${i.k.join(', ')}`),h('h1',{tabindex:'-1',kl:'kleiner'},i.t)];
 Q.voll=(i,o={})=>[...Q.kopf(i),!o.gross&&h('button.link',{type:'button',klick:()=>LP.ui.lies(Q.text(i))},'🔊 Vorlesen'),...Q.teile(i),i.buch&&h('p.klein',{},'📘 Zum Nachlesen im Arbeitsheft: '+i.buch)];
 // Als Fenster über der laufenden Aufgabe. Die Aufgabe dahinter bleibt, wie sie ist.
