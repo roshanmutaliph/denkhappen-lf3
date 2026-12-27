@@ -89,3 +89,5 @@ textarea{resize:vertical}.krit{list-style:none;padding:0}.krit .r{color:var(--ok
 .anim .segm button{padding:6px 6px;hyphens:none;font-size:.92rem}
 
 .fw{display:inline-block;margin-left:6px;border:1.5px dashed var(--leise);border-radius:99px;padding:0 9px;font-size:.86rem;font-weight:600}.wegk{border:2px solid var(--akzent)}.zweiwege{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.zweiwege .karte{margin:0}.zweiwege .gewaehlt{border:2px solid var(--akzent)}
+
+.fertigk{border-left:6px solid var(--ok)}.neuk{border:2px solid var(--akzent)}
