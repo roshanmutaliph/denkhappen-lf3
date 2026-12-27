@@ -119,3 +119,26 @@ textarea{resize:vertical}.krit{list-style:none;padding:0}.krit .r{color:var(--ok
 .mzeile{display:flex;gap:calc(10*var(--p));align-items:center}.mzeile input{flex:1;min-width:0}.mzeile .haupt{width:auto;margin:0;padding-left:calc(20*var(--p));padding-right:calc(20*var(--p))}
 .schema .sname{display:flex;align-items:center;gap:calc(8*var(--p));flex:1 1 calc(220*var(--p))}.schema .sname input{flex:1;width:auto!important;text-align:left}.schema .summe{border-bottom-width:2px;border-bottom-color:var(--leise)}.schema .kr>b{min-width:calc(92*var(--p));text-align:right}
 .mbild svg{width:100%;height:auto;display:block;max-width:calc(720*var(--p))}.mbild text{fill:var(--leise);font:15px Atkinson,sans-serif}.ml{fill:none;stroke:var(--akzent);stroke-width:3}.mp{fill:var(--gelb);stroke:var(--ink);stroke-width:2}.mg{stroke:var(--leise);stroke-dasharray:4 5}.ma{stroke:var(--leise)}
+
+/* Lernsituation: Unterlagen sehen aus wie echte Unterlagen und bleiben auch im Dunkelmodus hell */
+.dok{--ink:#1b1b1b;--leise:#555;--linie:#d5d5cf;--karte:#fff;--akzent:#1d6a94;--feld:#f7f7f3;--pill:#e8eef2;background:#fffefb;color:var(--ink);border:1px solid #cfcabd;border-radius:3px;box-shadow:0 calc(4*var(--p)) calc(14*var(--p)) #0000001a;padding:calc(16*var(--p)) calc(18*var(--p));margin:calc(12*var(--p)) 0}
+.dkopf{display:grid;gap:2px;border-bottom:1px solid var(--linie);padding-bottom:calc(8*var(--p));margin:0 0 calc(10*var(--p))}.dkopf span{font-size:.86rem;color:var(--leise)}
+.dok.notiz{background:#ffec8f;border-color:#e2cb5c;border-radius:2px 2px calc(16*var(--p)) 2px}.dok.notiz .dkopf{border-color:#d3b944}.dok.notiz .dkopf span{color:#4d4310}
+.dok.prospekt{background:linear-gradient(160deg,#103f5d,#1d6a94);color:#fff;text-align:center;border:0}.prospekt p{margin:.2em 0}.prospekt .pt{font-size:1.5rem;font-weight:700}.prospekt .pp{display:inline-block;background:#f2a900;color:#2a1d00;font-size:1.9rem;font-weight:700;padding:0 calc(18*var(--p));border-radius:calc(8*var(--p));transform:rotate(-2deg)}.prospekt .pf{font-size:.8rem;margin-top:1.2em;color:#dcebf5}
+.lsweg button{border:0;background:none;padding:0;color:inherit;text-decoration:underline;min-height:calc(24*var(--p))}
+.lswerk{display:flex;flex-wrap:wrap;gap:calc(8*var(--p));margin-bottom:calc(10*var(--p))}.lstun{margin-top:0}
+.lspost{display:grid;grid-template-columns:minmax(0,1fr);gap:calc(14*var(--p));margin:calc(12*var(--p)) 0}.lsliste{display:grid;gap:calc(6*var(--p));align-content:start}
+.lsz{display:flex;gap:calc(10*var(--p));align-items:flex-start;text-align:left;background:var(--karte);border:1px solid var(--linie);border-radius:calc(12*var(--p));padding:calc(8*var(--p)) calc(12*var(--p));min-height:calc(48*var(--p))}.lsz small{display:block}.lsz[aria-pressed=true]{border:2px solid var(--akzent);background:var(--pill)}
+@media(min-width:700px){.lspost{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.lsblatt .dok{margin-top:0}}
+.lsblatt .segm{margin-bottom:calc(12*var(--p))}.segm button[disabled]{opacity:.6}
+.lsantw .blase{margin:.2em 0}.lshilfen{margin:calc(14*var(--p)) 0}.lshilfe{background:var(--midbg);color:var(--mid);border-radius:calc(12*var(--p));padding:calc(9*var(--p)) calc(13*var(--p))}
+.lsvgl{border-left:4px solid var(--ok);background:var(--feld);border-radius:0 calc(12*var(--p)) calc(12*var(--p)) 0;padding:calc(10*var(--p)) calc(14*var(--p));margin:calc(12*var(--p)) 0}.lsvgl ul{padding-left:1.2em}
+.lszeit{list-style:none;padding:0 0 0 calc(18*var(--p));margin:calc(16*var(--p)) 0;border-left:3px solid var(--akzent)}.lszeit>li{position:relative;background:var(--karte);border:1px solid var(--linie);border-radius:calc(14*var(--p));padding:calc(12*var(--p)) calc(14*var(--p));margin:0 0 calc(12*var(--p))}.lszeit>li::before{content:'';position:absolute;left:calc(-26*var(--p));top:calc(18*var(--p));width:calc(13*var(--p));height:calc(13*var(--p));border-radius:50%;background:var(--gelb);border:2px solid var(--grund)}.lszeit .zu2{opacity:.6}.lsd2{font-weight:700;color:var(--akzent)}.lszeit p{margin:.3em 0 .5em}
+select.r{border-color:var(--ok);background:var(--okbg);color:var(--ok);opacity:1}select.ff{border-color:var(--mid);background:var(--midbg);color:var(--mid);opacity:1}.lszit{font-style:italic;white-space:pre-line}
+.lszwei{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(220*var(--p))),1fr));gap:calc(10*var(--p))}.lsfw{font-weight:700}.lsfw textarea{font-weight:400;margin-top:4px}
+.lsfeld .knopfreihe{margin-top:calc(6*var(--p))}.baustein{border:1px dashed var(--akzent);background:none;color:var(--akzent);border-radius:calc(99*var(--p));min-height:calc(38*var(--p));padding:calc(4*var(--p)) calc(12*var(--p));font-size:.9rem;text-align:left}
+.lsblattform h3{margin-top:1em}.dok textarea{color-scheme:light}.lsprod{display:grid;gap:calc(4*var(--p)) calc(14*var(--p));grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(300*var(--p))),1fr))}.lsprod .dok p{white-space:pre-line}
+.lszeile{border-left:4px solid var(--akzent)}.lskarte{margin:calc(14*var(--p)) 0}.lsd{border-top:1px solid var(--linie);padding:calc(8*var(--p)) 0}
+.lsphasen td:nth-child(2){white-space:nowrap}
+@media print{.lswerk,.lshilfen,.weg,.akopf,.baustein{display:none!important}.dok{box-shadow:none;break-inside:avoid}}
+.lsfeld+h3{margin-top:calc(18*var(--p))}.korb>.haupt{margin-bottom:0}
