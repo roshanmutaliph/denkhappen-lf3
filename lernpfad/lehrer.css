@@ -1,4 +1,4 @@
-.lehrer{font-size:16px}.lehrer main{max-width:1280px;padding-bottom:60px}
+:root{--p:1px}.lehrer{font-size:16px}.lehrer main{max-width:1280px;padding-bottom:60px}
 #kopf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;background:var(--karte);border-bottom:1px solid var(--linie);padding:8px 16px;position:sticky;top:0;z-index:6}#kopf nav{display:flex;flex-wrap:wrap;gap:4px;margin-right:auto}#kopf nav button{border:0;background:none;padding:8px 13px;min-height:44px;border-radius:11px}#kopf nav [aria-current=page]{background:var(--pill);font-weight:700}#kopf .neben{min-height:40px}
 .anmeld{max-width:460px;margin:6vh auto}.spalten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:0 16px;align-items:start}
 .lehrer .haupt.kl2{width:auto;display:inline-block;margin:6px 0;min-height:46px}
