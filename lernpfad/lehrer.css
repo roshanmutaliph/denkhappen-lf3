@@ -25,3 +25,4 @@
 .inputg .anim .segm button{font-size:.85em}.inputg .itab thead th{font-size:.8em}#kopf nav button{padding-left:9px;padding-right:9px}
 
 .z.frei{outline:2px dashed var(--leise);outline-offset:-3px}
+.tagl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin:8px 0}.tagl>div{background:var(--feld);border-radius:12px;padding:8px 12px;display:grid;gap:2px}.tagl small,.tagt small{color:var(--leise)}.tagt td,.gitter .tagt td,.gitter .tagt th{padding:6px 12px;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}.tagt td:last-child{white-space:normal}.karte.breit{margin-bottom:14px}

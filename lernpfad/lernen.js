@@ -181,11 +181,15 @@ N.mussOffen = (st,c) => N.muss(st,c).filter(i=>!(N.von(st,c).mu||[]).includes(i.
 N.fortschritt = (x,c) => { if(N.fertig(x)) return 1; const z=N.noetig(x,c); const teile=[Math.min(x.se,z)/z]; if(!N.WARM.has(c)){teile.push(x.s2?1:0,x.bg?1:0); return Math.min(.95,teile[0]*.6+teile[1]*.2+teile[2]*.2);} return Math.min(.9,teile[0]); };
 N.noetig = (x,c) => N.WARM.has(c)?(x.f?2:1):x.s==='wackelt'?2:x.sch?2:3;
 
+// Tageszähler für die Lehrkraft: st.tz[Tag] = [Aufgaben, davon richtig]
+N.zaehleTag = (st,d,gut) => { const z=st.tz||={},t=z[d]||[0,0]; z[d]=[t[0]+1,t[1]+(gut?1:0)]; const k=Object.keys(z).sort(); if(k.length>40) delete z[k[0]]; };
+// Was hat jemand an einem Tag geschafft? n=null heißt: geübt, aber damals wurden die Aufgaben noch nicht gezählt
+N.tagwerk = (st,d) => { const t=st.tz?.[d],da=N.codes.filter(c=>st.k[c]?.tg?.includes(d)); return {n:t?t[0]:da.length||(st.tage||[]).includes(d)?null:0,r:t?t[1]:0,k:N.codes.filter(c=>{const x=st.k[c];return x&&x.fertigAm===d&&!x.hk&&N.fertig(x);}),da}; };
 /* Verbucht eine Antwort.
    erg: 'ok' | 'halb' | 'nein'; o:{sicher:true|false|undefined, tag, schnell:bool (geraten?), modus:'check'|'loop'|'wdh'|'pruef'|'klasse'} */
 N.buche = (st,it,erg,o={},jetzt=new Date()) => {
  const c=it.k, x=st.k[c]=Object.assign(N.leer(),st.k[c]), d=N.tag(jetzt), warm=N.WARM.has(c); const vorher=x.s;
- x.n++; st.n++; x.ts=st.ts=+jetzt; if(!x.seit) x.seit=d;
+ x.n++; st.n++; x.ts=st.ts=+jetzt; N.zaehleTag(st,d,erg==='ok'); if(!x.seit) x.seit=d;
  if(!x.tg.includes(d)){x.tg.push(d); if(x.tg.length>12)x.tg.shift();}
  if(!st.tage.includes(d)){st.tage.push(d); if(st.tage.length>60)st.tage.shift();}
  x.lz=[it.id,...x.lz.filter(i=>i!==it.id)].slice(0,6);
@@ -234,6 +238,12 @@ N.kapFertig = (st,i) => LP.kapitel[i].k.every(c=>{const x=N.von(st,c);return N.f
 N.kapOffen = (st,i,cfg={},d=N.tag()) => { if(i===0) return true; const z=(cfg.kap||{})[i]; if(z==='auf')return true; if(z==='zu')return false; if(z&&/^\d{4}/.test(z)&&d>=z) return true;
  const w=N.warmBis(cfg.warm); if(LP.kapitel[i].k.some(c=>w.has(c))) return true;
  if(i===7) return [1,2,3,4,5,6].every(j=>N.kapFertig(st,j)); return N.kapFertig(st,i-1)&&N.kapOffen(st,i-1,cfg,d); };
+// Wo steht jemand gerade? Ein angefangenes Kapitel geht vor, auch wenn das nächste schon offen ist.
+// vor: es bleibt in einem früheren Kapitel; nurFrei: dort ist nur noch Freiwilliges vom Kernweg offen
+N.dran = (st,cfg={},d=N.tag()) => { const p=N.plan(st,cfg,d),n=p.stationen[0]; if(!n) return null; const kn=LP.kapVon(n); let nurFrei=null;
+ if(!N.WARM.has(n)) for(let i=1;i<kn;i++){ const k=LP.kapitel[i].k; if(!N.kapOffen(st,i,cfg,d)||!k.some(c=>st.k[c]?.n>0&&!N.WARM.has(c))) continue;
+  const off=k.filter(c=>!N.fertig(N.von(st,c))),muss=off.filter(c=>!N.frei(st,c)); if(muss.length) return {c:muss.find(c=>!N.von(st,c).hi)||muss[0],i,off,vor:true,neu:n}; if(off.length) nurFrei={i,off}; }
+ const k=LP.kapitel[kn].k; return {c:!N.WARM.has(n)&&p.stationen.find(c=>k.includes(c)&&!N.WARM.has(c)&&st.k[c]?.n>0)||n,i:kn,off:k.filter(c=>!N.fertig(N.von(st,c))),nurFrei}; };
 // Wiederholt wird nur, was diese Person hier selbst schon geübt hat (x.n > 0), nie ein neuer Kann-Satz.
 N.faellig = (st,d=N.tag()) => N.codes.filter(c=>{const x=st.k[c];return x&&x.n>0&&x.wd&&x.wd<=d&&(N.fertig(x)||x.s==='wackelt'||x.hi);})
  .sort((a,b)=>{const p=c=>{const x=st.k[c],w=N.WARM.has(c)?4:0;return x.s==='wackelt'?(x.seit<d?0:2+w):x.hi?0:(x.s==='fertig'?1:3)+w;};return p(a)-p(b)||st.k[a].wd.localeCompare(st.k[b].wd);});
@@ -256,6 +266,7 @@ N.eingriff = (st,lk={}) => { let n=0; for(const c in lk){ const e=lk[c], x=st.k[
 N.vereine = (a,b) => { const z=N.neu(); for(const c of new Set([...Object.keys(a.k||{}),...Object.keys(b.k||{})])){ const x=a.k?.[c],y=b.k?.[c]; z.k[c]=!x?y:!y?x:(x.ts>=y.ts?x:y); }
  const ga=a.weg,gb=b.weg; if(ga||gb) z.weg=!ga?gb:!gb?ga:ga.ts>=gb.ts?ga:gb; const wa=a.wh,wb=b.wh; if(wa||wb) z.wh=!wa?wb:!wb?wa:wa.d===wb.d?(wa.n>=wb.n?wa:wb):(wa.d>wb.d?wa:wb); z.n=Math.max(a.n||0,b.n||0); z.ts=Math.max(a.ts||0,b.ts||0); z.tage=[...new Set([...(a.tage||[]),...(b.tage||[])])].sort().slice(-60);
  for(const f of ['er','sz','inp']){ const x=a[f]||{},y=b[f]||{}; if(a[f]||b[f]){ z[f]={}; for(const c of new Set([...Object.keys(x),...Object.keys(y)])) z[f][c]=!x[c]?y[c]:!y[c]?x[c]:(x[c].ts>=y[c].ts?x[c]:y[c]); } }
+ if(a.tz||b.tz){ z.tz={}; for(const t of [...new Set([...Object.keys(a.tz||{}),...Object.keys(b.tz||{})])].sort().slice(-40)){ const x=a.tz?.[t]||[0,0],y=b.tz?.[t]||[0,0]; z.tz[t]=x[0]>=y[0]?x:y; } }
  const p={}; [...(a.ps||[]),...(b.ps||[])].forEach(e=>p[e.ts]=e); z.ps=Object.values(p).sort((x,y)=>x.ts-y.ts).slice(-10); return z; };
 
 // ---------- Lernszenarien: st.sz[id] = {v1,v2 (Abstimmung vorher/nachher), m ('p' zu zweit, 'g' zu dritt, 'a' allein), p (erreichter Schritt), g (Antworten im Gespräch), t (Ergebnis), tr (Bewertung), r (freiwillige Fragen), e (Tag gelöst), sp (verschoben: Tag, Anzahl)}
@@ -906,17 +917,20 @@ const W=LP.lernweg({neu:(...a)=>neu(...a),kopf:(...a)=>kopf(...a),haupt,neben,li
 // ---------- Start
 const kurzText=(k,i)=>{ if(i===0)return k.u; const w=k.k.filter(c=>N.WARM.has(c)); return !w.length?k.u:w.length===k.k.length?'Kurze Wiederholung '+w[0]+' bis '+w[w.length-1]:k.u+' ('+w.join(', ')+' nur kurz)'; };
 app.start=()=>{ davor=null; const p=N.plan(d.st,d.cfg),sz=N.szPlan(d.st,d.cfg),z=N.zaehle(d.st),t=tageBis(),ziel=zielHeute(p),neuTag=!d.st.n; const warmOffen=[...N.WARM].filter(c=>!N.fertig(N.von(d.st,c)));
- const next=p.muss[0]||p.stationen[0]; let titel,text,knopf;
- if(p.muss.length){titel='Kurze Wiederholung';text=`Höchstens 5 Minuten zu Kann-Sätzen, die du schon geübt hast: ${p.muss.join(', ')}. Danach geht es mit den neuen Stationen weiter.`;knopf='Wiederholung starten';}
+ const next=p.muss[0]||p.stationen[0],dr=N.dran(d.st,d.cfg); let titel,text,knopf,mehr=[],los=weiter;
+ if(p.muss.length){titel='Kurze Wiederholung';text=`Höchstens 5 Minuten zu Kann-Sätzen, die du schon geübt hast: ${p.muss.join(', ')}. `+(dr?`Danach geht es bei ${dr.c} weiter.`:'Danach bist du für heute fertig.');knopf='Wiederholung starten';if(dr?.vor)los=()=>weiter(dr.c);}
  else if(warmOffen.length&&p.stationen[0]&&N.WARM.has(p.stationen[0])){titel=neuTag?'Starte mit dem Warm-up':'Warm-up fortsetzen';text='Eine Aufgabe je Kann-Satz. Was sitzt, ist sofort erledigt.';knopf=neuTag?'Warm-up starten':'Weiter';}
- else if(sz){titel='Lernszenario: '+sz.s.t;text=sz.art==='start'?'Ein neuer Fall aus dem Autohaus. Was sagt dein Bauchgefühl?':'Du weißt jetzt genug, um den Fall im Gespräch zu lösen. Am besten zu zweit.';knopf=sz.art==='start'?'Zum Fall':'Fall im Gespräch lösen';}
+ else if(sz&&!(dr?.vor&&sz.s.kap>dr.i)){titel='Lernszenario: '+sz.s.t;text=sz.art==='start'?'Ein neuer Fall aus dem Autohaus. Was sagt dein Bauchgefühl?':'Du weißt jetzt genug, um den Fall im Gespräch zu lösen. Am besten zu zweit.';knopf=sz.art==='start'?'Zum Fall':'Fall im Gespräch lösen';}
  else if(!next&&N.kernweg(d.st)&&!N.neuOffen(d.st)&&freiOffen().length){titel='Kernweg geschafft';text=`Alles vom Kernweg ist erarbeitet. Freiwillig offen: ${freiOffen().join(', ')}. Auch das kann in der Klassenarbeit vorkommen.`;}
- else if(next){titel='Nächste Station: '+next;text=kSatz(next);knopf='Station starten';}
+ else if(dr){const kp=LP.kapitel[dr.i],x=N.von(d.st,dr.c); titel=(dr.off.length<kp.k.length||x.n?'Weiter in: ':'Neues Kapitel: ')+kp.n; text=dr.c+': '+kSatz(dr.c); knopf='Beim aktuellen Stand weitermachen'; if(dr.c!==p.stationen[0])los=()=>weiter(dr.c);
+  mehr=[h('p.klein',{},`${kp.k.length-dr.off.length} von ${kp.k.length} Kann-Sätzen in diesem Kapitel sind geschafft.`+(x.hi?` Bei ${dr.c} hast du zuletzt Hilfe gebraucht. Lies vorher noch einmal den Input oder frag nach.`:x.s==='wackelt'?` ${dr.c} saß schon einmal und wackelt gerade.`:''))];
+  if(dr.vor)mehr.push(h('p',{},link('Lieber etwas Neues anfangen: '+dr.neu,()=>weiter(dr.neu))));
+  if(dr.nurFrei)mehr.push(h('p.klein',{},`Im Kapitel „${LP.kapitel[dr.nurFrei.i].n}“ sind auf deinem Kernweg nur noch freiwillige Kann-Sätze offen: ${dr.nurFrei.off.join(', ')}.`),h('p',{},link('Zuerst dort weitermachen: '+dr.nurFrei.off[0],()=>weiter(dr.nurFrei.off[0]))));}
  else {titel='Für heute ist alles geschafft';text=N.codes.every(c=>N.fertig(N.von(d.st,c)))?'Alle Kann-Sätze sind erarbeitet. Nutze das Prüfungstraining.':(inStunde()||'Beim nächsten Mal')+' geht es mit einer kurzen Wiederholung weiter.';}
  neu('start',h('div.held',{},h('p.ober',{},(d.probe?'Probemodus, nichts wird gespeichert':'Kennung '+d.kennung+(d.cfg.klasse?' · '+d.cfg.klasse:''))),h('h1',{tabindex:'-1'},t>1?(stdBis()?`Noch ${N.hStd(stdBis())} bis zur Klassenarbeit`:'Bald ist die Klassenarbeit'):t===1?'Morgen ist die Klassenarbeit':t===0?'Heute ist die Klassenarbeit':'Weiter im Lernfeld 3'),balken(N.prozent(d.st),'Gesamtfortschritt'),t>1&&h('p',{},'Termin: '+datum(d.cfg.ka||'2027-01-20')),h('p',{},`${z.fertig+z.sicher} von ${N.codes.length} Kann-Sätzen erarbeitet, davon ${z.sicher} gesichert`),N.kernweg(d.st)&&h('p',{},kernZeile())),
  frageKarte(),
  h('div',{id:'ckb'}),
- h('section.karte.heute',{},h('h2',{},titel),h('p',{},text),h('p.klein',{},`Ziel für heute: ${Math.min(p.heute,ziel)} von ${ziel} Kann-Sätzen neu erarbeitet`+(p.heute>=ziel?' ✓':'')),knopf&&haupt(knopf,weiter),!knopf&&p.frei[0]&&haupt('Freiwillig weiter mit '+p.frei[0],()=>station(p.frei[0])),!p.muss.length&&p.rest>0&&h('p',{},link('Freiwillig: noch 5 Minuten wiederholen',nochmal)),!knopf&&N.kapOffen(d.st,7,d.cfg)&&haupt('Prüfungstraining',pruefStart)),
+ h('section.karte.heute',{},h('h2',{},titel),h('p',{},text),h('p.klein',{},`Ziel für heute: ${Math.min(p.heute,ziel)} von ${ziel} Kann-Sätzen neu erarbeitet`+(p.heute>=ziel?' ✓':'')),knopf&&haupt(knopf,()=>los()),mehr,!knopf&&p.frei[0]&&haupt('Freiwillig weiter mit '+p.frei[0],()=>station(p.frei[0])),!p.muss.length&&p.rest>0&&h('p',{},link('Freiwillig: noch 5 Minuten wiederholen',nochmal)),!knopf&&N.kapOffen(d.st,7,d.cfg)&&haupt('Prüfungstraining',pruefStart)),
  h('h2',{},'Deine Kapitel'),h('div.kaps',{},LP.kapitel.map((k,i)=>{ const o=N.kapOffen(d.st,i,d.cfg),f=k.k.filter(c=>N.fertig(N.von(d.st,c))).length; const zu=d.cfg.kap?.[i]; return h('button.kap',{type:'button',kl:o?(k.k.length&&f===k.k.length?'ganz':''):'zu',klick:()=>o?(i===7?pruefStart():kapitel(i)):toast(zu==='zu'?'Dieses Kapitel hat deine Lehrkraft noch geschlossen.':'Schließe zuerst das Kapitel davor ab.'+(/^\d/.test(zu||'')?' Spätestens am '+datum(zu)+' öffnet es sich.':''))},h('span.ki',{'aria-hidden':'true'},o?k.i:'🔒'),h('span.kt',{},h('b',{},k.n),h('small',{},kurzText(k,i)+(n=>n?` · ${n===k.k.length?'alles':n} freiwillig`:'')(k.k.filter(c=>N.frei(d.st,c)).length)),k.k.length>0&&balken(100*f/k.k.length,k.n)),k.k.length>0&&h('span.kz2',{},f+'/'+k.k.length)); })),
  N.freiListe().length>0&&h('p.mitte',{},link(`Dein Weg: ${N.WEGE[N.kernweg(d.st)?'kern':'voll']}. Ansehen oder wechseln`,app.weg)),
  h('p.mitte',{},link('So funktioniert der Lernpfad',app.erklaerung))); checkBanner(); };
@@ -982,7 +996,7 @@ const station=async(c,o={})=>{ const ich=++lauf,noch=()=>ich===lauf&&ort==='aufg
  if(erste&&!warm&&inp){ if(!d.st.inp?.[inp.id]&&!await lesen())return; if(d.st.inp[inp.id].ab)sicher=true; }
  let tag='',vor=false;
  for(let n=0;n<14;n++){ x=N.von(d.st,c); if(N.fertig(x)&&!(frei&&n<3))break; const check=x.n===0&&sicher!==undefined; const it=N.naechste(d.st,c,{tag,check:check||(warm&&x.n===0)}); const r=await runde(it,{modus:check?'check':'loop',sicher:check?sicher:undefined}); if(ich!==lauf)return; tag=r.erg==='nein'?r.tag:'';
-  if(r.res.art==='hilfe'){ neu('aufgabe',kopf(c),h('section.karte',{},h('h2',{tabindex:'-1'},'Zeit für Hilfe'),h('p',{},'Du hast dich angestrengt, aber dieser Kann-Satz will noch nicht. Das ist normal.'),h('ul',{},h('li',{},'Frag jemanden aus der Klasse, der ihn schon hat.'),h('li',{},'Deine Lehrkraft sieht in ihrer Übersicht, dass du hier Hilfe brauchst.'),h('li',{},(inStunde()||'Beim nächsten Üben')+' legt dir die Seite den Kann-Satz noch einmal vor.')),h('p.merke',{},'💡 ',LP.kann[c].merke)),haupt('Weiter mit etwas anderem',app.start)); return; }
+  if(r.res.art==='hilfe'){ neu('aufgabe',kopf(c),h('section.karte',{},h('h2',{tabindex:'-1'},'Zeit für Hilfe'),h('p',{},'Du hast dich angestrengt, aber dieser Kann-Satz will noch nicht. Das ist normal.'),h('ul',{},h('li',{},'Frag jemanden aus der Klasse, der ihn schon hat.'),h('li',{},'Deine Lehrkraft sieht in ihrer Übersicht, dass du hier Hilfe brauchst.'),h('li',{},(inStunde()||'Beim nächsten Üben')+' legt dir die Seite den Kann-Satz noch einmal vor.')),h('p.merke',{},'💡 ',LP.kann[c].merke)),haupt('Weiter mit etwas anderem',()=>weiter())); return; }
   if(N.fertig(r.res.x)&&r.res.art)return geschafft(c,r.res.art);
   x=r.res.x; if(r.erg==='nein'&&!warm&&(x.fr===2)&&LP.kann[c].anders){await karte(c,true);if(ich!==lauf)return;} else if(!warm&&check&&r.erg!=='ok'&&!vor){vor=true;if(!await lesen(true))return;} else if(r.erg==='nein'&&!vor&&(check||warm)){vor=true;await karte(c);if(ich!==lauf)return;} }
  if(N.fertig(N.von(d.st,c)))geschafft(c,'geuebt'); else app.start(); };
