@@ -272,6 +272,24 @@ N.plan = (st,cfg={},d=N.tag()) => { N.setzeCfg(cfg); const f=N.faellig(st,d).fil
  for(let i=0;i<7;i++) if(N.kapOffen(st,i,cfg,d)) for(const c of LP.kapitel[i].k){const x=N.von(st,c); if(!N.fertig(x)&&(x.s!=='wackelt'||!x.n)&&!(x.hi&&x.wd>d)) (N.frei(st,c)?frei:stat).push(c);}
  stat.sort((a,b)=>N.WARM.has(b)-N.WARM.has(a)); // erst die kurzen Wiederholungen
  return {muss,rest:f.length-muss.length,stationen:stat,frei,heute:N.codes.filter(c=>st.k[c]?.fertigAm===d&&!N.WARM.has(c)).length}; };
+// ---------- Zeitplan: Wie weit muss man wann sein? Gerechnet wird in Minuten Übungszeit. Annahmen: 30 Minuten je Unterrichtsstunde (der Rest geht für Anfang,
+// Wiederholung und Gespräche weg), 7 Minuten je neuem Kann-Satz (C4: 12), 1 bis 2 Minuten je kurz wiederholtem, dazu die Zeit für den Input.
+// „Spätestens“ heißt: Wer an dieser Marke steht, schafft den Rest noch in den Stunden vor der Klassenarbeit. Die Stunden am Tag selbst bleiben Reserve.
+N.ZEIT = {std:30,neu:7,c4:12,warm:1,warm2:2,kern:1.1}; // kern: Wer den Kernweg wählt, bekommt mehr Zeit je Kann-Satz
+// Ungefähre Uhrzeiten der Stunden, damit der Plan während des Unterrichts mitläuft
+N.UHR = {AKT26A:{1:[680,785],3:[580,785]},AKT26B:{2:[480,570],5:[580,785]}};
+N.dauerK = c => N.WARM.has(c)?(N.itemsVon(c).some(i=>i.zw)?N.ZEIT.warm2:N.ZEIT.warm):c==='C4'?N.ZEIT.c4:N.ZEIT.neu;
+const rest14=(d,name,jetzt)=>{ if(N.tag(jetzt)!==d)return 1; const m=jetzt.getHours()*60+jetzt.getMinutes(),u=(N.stunden(name)===N.STUNDEN.AKT26B?N.UHR.AKT26B:N.UHR.AKT26A)[jetzt.getDay()]; return u?Math.max(0,Math.min(1,(u[1]-m)/(u[1]-u[0]))):0; };
+N.zeit = (st,cfg={},jetzt=new Date()) => { N.setzeCfg(cfg); const ka=cfg.ka||'2027-01-20',name=cfg.klasse,d=N.tag(jetzt); if(d>=ka) return null;
+ const folge=[...N.WARM,...N.codes.filter(c=>!N.WARM.has(c)&&!N.frei(st,c))],gel=new Set(); let ges=0,ist=0; const bis=[];
+ const fk=N.kernweg(st)?N.ZEIT.kern:1; for(const c of folge){ const w=N.dauerK(c)*fk,x=N.von(st,c),i=!N.WARM.has(c)&&LP.inputVon?.(c); ges+=w; ist+=w*(N.fertig(x)?1:N.fortschritt(x,c)); if(i&&!gel.has(i.id)){ gel.add(i.id); ges+=i.min*fk; if(st.inp?.[i.id]||N.fertig(x))ist+=i.min*fk; } bis.push([c,ges]); }
+ const tage=[]; for(let t=d;t<ka;t=N.plus(t,1)){ const n=N.stundenAm(t,name)*rest14(t,name,jetzt); if(n>0)tage.push([t,n*N.ZEIT.std]); }
+ let v=tage.reduce((s,x)=>s+x[1],0); const frei=v; if(!frei) return null;
+ // Marke je Unterrichtstag: Bis wohin muss man an dessen Ende spätestens sein?
+ const marken=tage.map(([t,m])=>{ v-=m; const pos=Math.max(0,ges-v); return {d:t,pos,c:bis.filter(b=>b[1]<=pos+2).pop()?.[0]||''}; });
+ return {ges,ist,frei,soll:Math.max(0,ges-frei),puffer:Math.round(frei-(ges-ist)),marken,fertig:ges-ist<.5}; };
+// Passt ein Fall mit so vielen Minuten noch hinein? 'gut' = danach noch im Plan, 'eng' = bis eine Stunde Rückstand, sonst 'spaeter'
+N.passt = (z,min) => !z?'':z.puffer>=min?'gut':z.puffer>=min-60?'eng':'spaeter';
 N.zaehle = st => { const z={offen:0,arbeit:0,wackelt:0,fertig:0,sicher:0}; N.codes.forEach(c=>z[N.von(st,c).s]++); return z; };
 N.prozent = st => Math.round(100*N.codes.reduce((s,c)=>s+N.fortschritt(N.von(st,c),c),0)/N.codes.length);
 // Hängt fest: an zwei Tagen geübt und nicht geschafft, seit über einer Woche offen, oder drei Fehlversuche ohne Erfolg
@@ -723,7 +741,7 @@ const aufgaben=(s,i,titel,fall,A,nach,ziel)=>{ const b=h('div'); const alt=()=>X
 // ---------- Einstieg von außen
 L.oeffne=s=>{ const x=X(s); stoppuhr=[s.id,Date.now()]; gehe(s,x.e?ende(s):x.m?L.schritt(s,x):0); };
 // Angebot im Lernweg: Die Situation passt jetzt, aber sie braucht Zeit. Deshalb entscheidet, wer davor sitzt.
-L.angebot=s=>{ const e=G?.offen(s.id)[0]; if(e)return G.frage(e); t.anlauf(); t.neu('aufgabe',t.kopf(null,h('span.zaehler',{},'Lernsituation')),h('section.karte.neuk',{},h('p.ober',{},'Lernsituation · '+s.k.length+' Kann-Sätze in einem Fall'),h('h1.kleiner',{tabindex:'-1'},s.t),h('p.gross',{},s.kurz),h('p',{},'Das schreibst du: '+s.w.ziel+'.'),h('p.klein',{},`Etwa ${s.min} Minuten, am besten zu zweit. Du kannst jederzeit unterbrechen.`)),t.haupt('Fall übernehmen',()=>L.oeffne(s)),h('p.mitte',{},t.link('Später machen, erst mit dem Lernweg weiter',()=>{ setz(s,{sp:[N.tag(),(X(s).sp?.[1]||0)+1]}); t.weiter(); }))); };
+L.angebot=s=>{ const e=G?.offen(s.id)[0]; if(e)return G.frage(e); t.anlauf(); t.neu('aufgabe',t.kopf(null,h('span.zaehler',{},'Lernsituation')),h('section.karte.neuk',{},h('p.ober',{},'Lernsituation · '+s.k.length+' Kann-Sätze in einem Fall'),h('h1.kleiner',{tabindex:'-1'},s.t),h('p.gross',{},s.kurz),h('p',{},'Das schreibst du: '+s.w.ziel+'.'),h('p.klein',{},`Etwa ${s.min} Minuten, am besten zu zweit. Du kannst jederzeit unterbrechen.`),LP.app.zeitHinweis(s.min)),t.haupt('Fall übernehmen',()=>L.oeffne(s)),h('p.mitte',{},t.link('Später machen, erst mit dem Lernweg weiter',()=>{ setz(s,{sp:[N.tag(),(X(s).sp?.[1]||0)+1]}); t.weiter(); }))); };
 const lage=s=>{ const x=X(s); return x.e?'✓ abgeschlossen am '+LP.ui.datum(x.e):x.m?`angefangen, bei „${L.phase(s,x)}“`:`ein großer Fall zu ${s.k.length} Kann-Sätzen, etwa ${s.min} Minuten`; };
 L.zeile=s=>h('button.kzeile.lszeile',{type:'button',klick:()=>L.oeffne(s)},h('span.code',{'aria-hidden':'true'},'📂'),h('span.kt',{},'Lernsituation: '+s.t,h('small',{},lage(s)+(N.kernweg(st())&&!X(s).m?', freiwillig':''))));
 // Zeile auf der Startseite: nur für einen begonnenen Fall. Das Angebot selbst steht auf dem Hauptknopf.
