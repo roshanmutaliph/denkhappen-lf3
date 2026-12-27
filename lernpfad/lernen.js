@@ -183,10 +183,11 @@ N.fertig = x => x.s==='fertig'||x.s==='sicher';
 N.ziel = c => N.WARM.has(c)?1:3;
 // Wie viele richtige Antworten in Folge fehlen noch?
 // Pflichtaufgaben: m:1 immer, m:2 nur auf dem vollen Weg. Ohne sie ist ein neuer Kann-Satz nicht erarbeitet. x.mu merkt sich, was davon geschafft ist.
-N.muss = (st,c) => N.WARM.has(c)?[]:N.itemsVon(c).filter(i=>i.m===1||i.m===2&&!N.kernweg(st));
+// zw:1 = feste zweite Aufgabe in der kurzen Wiederholung schon unterrichteter Kann-Sätze
+N.muss = (st,c) => N.WARM.has(c)?N.itemsVon(c).filter(i=>i.zw):N.itemsVon(c).filter(i=>i.m===1||i.m===2&&!N.kernweg(st));
 N.mussOffen = (st,c) => N.muss(st,c).filter(i=>!(N.von(st,c).mu||[]).includes(i.id));
 N.fortschritt = (x,c) => { if(N.fertig(x)) return 1; const z=N.noetig(x,c); const teile=[Math.min(x.se,z)/z]; if(!N.WARM.has(c)){teile.push(x.s2?1:0,x.bg?1:0); return Math.min(.95,teile[0]*.6+teile[1]*.2+teile[2]*.2);} return Math.min(.9,teile[0]); };
-N.noetig = (x,c) => N.WARM.has(c)?(x.f?2:1):x.s==='wackelt'?2:x.sch?2:3;
+N.noetig = (x,c) => N.WARM.has(c)?(x.f||N.itemsVon(c).some(i=>i.zw)?2:1):x.s==='wackelt'?2:x.sch?2:3;
 
 // Tageszähler für die Lehrkraft: st.tz[Tag] = [Aufgaben, davon richtig]
 N.zaehleTag = (st,d,gut) => { const z=st.tz||={},t=z[d]||[0,0]; z[d]=[t[0]+1,t[1]+(gut?1:0)]; const k=Object.keys(z).sort(); if(k.length>40) delete z[k[0]]; };
@@ -200,7 +201,7 @@ N.buche = (st,it,erg,o={},jetzt=new Date()) => {
  if(!x.tg.includes(d)){x.tg.push(d); if(x.tg.length>12)x.tg.shift();}
  if(!st.tage.includes(d)){st.tage.push(d); if(st.tage.length>60)st.tage.shift();}
  x.lz=[it.id,...x.lz.filter(i=>i!==it.id)].slice(0,6);
- if(it.m&&erg!=='nein'&&!(x.mu||[]).includes(it.id)) x.mu=[...(x.mu||[]),it.id];
+ if((it.m||it.zw)&&erg!=='nein'&&!(x.mu||[]).includes(it.id)) x.mu=[...(x.mu||[]),it.id];
  if(o.modus!=='profi') x.v=((x.v||'')+(o.schnell?{ok:'R',halb:'H',nein:'F'}:{ok:'r',halb:'h',nein:'f'})[erg]).slice(-8); // letzte 8 Antworten, groß = sehr schnell
  let art='';
  if(o.schnell&&erg==='ok') erg='halb'; // zu schnell für Lesen und Denken: zählt nicht als Beweis
@@ -210,7 +211,7 @@ N.buche = (st,it,erg,o={},jetzt=new Date()) => {
   if(x.n===1&&o.sicher===true) x.sch=1;
   if(N.fertig(x)){ if(x.wd&&d>=x.wd){ x.iv=Math.min(x.iv+1,IV.length-1); x.s='sicher'; x.wd=N.plus(d,IV[x.iv]); art='gesichert'; } }
   else { if(x.s==='offen') x.s='arbeit';
-   const passt=warm||x.s==='wackelt'||(x.s2&&x.bg&&!N.mussOffen(st,c).length);
+   const passt=x.s==='wackelt'||((warm||x.s2&&x.bg)&&!N.mussOffen(st,c).length);
    if(x.se>=N.noetig(x,c)&&passt&&!(warm&&x.n===1&&o.sicher===false)){ x.s='fertig'; x.iv=0; x.wd=N.plus(d,warm?3:IV[0]); x.hi=0; x.lo=0; x.fertigAm=d; art=vorher==='wackelt'?'repariert':'erarbeitet'; } }
  } else if(erg==='halb'){ if(x.s==='offen')x.s='arbeit'; }
  else {
@@ -227,7 +228,7 @@ N.fehlerArt = (x,o) => { const t=o.tag; if(t&&((x.tags[t]||0)>=2||o.sicher===tru
 // Nächste Aufgabe in der Schleife: Zwilling zum Fehler, sonst das, was zum Nachweis noch fehlt
 N.naechste = (st,c,o={},r=Math.random) => { const x=N.von(st,c), alle=N.itemsVon(c).filter(i=>!(o.ohne||[]).includes(i.id)); const neu=i=>{const p=x.lz.indexOf(i.id);return p<0?0:6-p;};
  let k=alle.filter(i=>i.id!==x.lz[0]); if(!k.length)k=alle;
- const mo=N.mussOffen(st,c).map(i=>i.id), satt=x.se>=1&&x.s2&&x.bg&&x.se+1>=N.noetig(x,c);
+ const mo=N.mussOffen(st,c).map(i=>i.id), satt=x.se>=1&&(N.WARM.has(c)||x.s2&&x.bg)&&x.se+1>=N.noetig(x,c);
  const punkte=i=>{ let p=-3*neu(i)+r();
   if(mo.includes(i.id)&&(x.se>=1||x.n>=3)&&!o.wdh) p+=satt?30:i.s===3?9:6; // Pflichtaufgaben kommen, sobald die Grundlagen sitzen
   if(i.t==='merk'&&N.WARM.has(c)&&x.n===0) p+=20; // schon unterrichtet: gleich aus dem Kopf abfragen
@@ -454,7 +455,7 @@ G.bild = c => { const g=G[c]; if(!g)return null; const d=new DOMParser().parseFr
 })();
 
 // Erzeugt aus video/drehbuch.js und src/videos
-LP.filme={"kaufvertrag":{"t":"Kaufvertrag und Pflichten","d":"0:54","v":"b3121e"},"wackeln":{"t":"Nichtig oder anfechtbar?","d":"1:11","v":"534b60"},"bestellung":{"t":"Die Bestellung","d":"0:56","v":"ec329e"},"freiheit":{"t":"Vertragsfreiheit und ihre Grenzen","d":"0:50","v":"e30f76"},"form":{"t":"Formvorschriften","d":"0:57","v":"540083"},"agb":{"t":"AGB: das Kleingedruckte","d":"0:59","v":"b28657"},"teile":{"t":"Original oder gleichwertig?","d":"0:50","v":"9d08f4"},"eigentum":{"t":"Besitz oder Eigentum?","d":"0:43","v":"e28f96"},"vorbehalt":{"t":"Der Eigentumsvorbehalt","d":"0:56","v":"311b80"},"einkauf":{"t":"Lieferer finden und anfragen","d":"1:00","v":"4dc1df"},"bezugspreis":{"t":"Den Bezugspreis berechnen","d":"1:00","v":"bee2e9"},"scoring":{"t":"Angebote mit Punkten vergleichen","d":"0:52","v":"52dfae"}};
+LP.filme={"kaufvertrag":{"t":"Kaufvertrag und Pflichten","d":"0:54","v":"b3121e"},"wackeln":{"t":"Nichtig oder anfechtbar?","d":"1:11","v":"534b60"},"bestellung":{"t":"Die Bestellung","d":"0:56","v":"ec329e"},"freiheit":{"t":"Vertragsfreiheit und ihre Grenzen","d":"0:50","v":"e30f76"},"form":{"t":"Formvorschriften","d":"0:57","v":"540083"},"agb":{"t":"AGB: das Kleingedruckte","d":"0:59","v":"b28657"},"teile":{"t":"Original oder gleichwertig?","d":"0:52","v":"bdec21"},"eigentum":{"t":"Besitz oder Eigentum?","d":"0:43","v":"e28f96"},"vorbehalt":{"t":"Der Eigentumsvorbehalt","d":"0:56","v":"311b80"},"einkauf":{"t":"Lieferer finden und anfragen","d":"1:00","v":"4dc1df"},"bezugspreis":{"t":"Den Bezugspreis berechnen","d":"1:00","v":"bee2e9"},"scoring":{"t":"Angebote mit Punkten vergleichen","d":"0:52","v":"52dfae"}};
 
 // Zeichnet die Input-Teile aus src/inhalt/07_input.js: auf der Lernseite, als Fenster über einer Aufgabe und groß für den Prowise.
 (function(){
@@ -552,7 +553,7 @@ S.eigentum={titel:'Eigentums-Tracker',start:()=>({ev:'einfach',w:'lager',z:'nein
  rechne:s=>{ const offen=s.z==='nein', alles=!offen&&s.x==='nein'; let sich=[],eig,bes,grund='';
   const nochLief=s.ev==='ohne'?false:s.ev==='erweitert'?!alles:offen;
   if(s.w==='lager'){bes='Händler';eig=nochLief?'Lieferer':'Händler'; if(nochLief)sich.push('Eigentum an der Ware'); grund=s.ev==='ohne'?'Ohne Vorbehalt geht das Eigentum mit der Übergabe über.':nochLief?(offen?'Diese Rechnung ist noch offen.':'Diese Rechnung ist bezahlt, aber eine andere noch nicht.'):'Die Bedingung ist erfüllt: Es ist bezahlt.';}
-  if(s.w==='verkauft'){bes='Endkunde';eig='Endkunde'; if(s.ev==='verl'&&offen)sich.push('Forderung gegen den Endkunden'); grund='Der Endkunde hat die Ware gutgläubig vom Händler erworben.';}
+  if(s.w==='verkauft'){bes='Endkunde';eig='Endkunde'; if(s.ev==='verl'&&offen)sich.push('Forderung gegen den Endkunden'); grund='Der Händler hat die Ware verkauft und übergeben. Jetzt gehört sie dem Endkunden.';}
   if(s.w==='verarbeitet'){bes='Händler';eig=s.ev==='verl'&&offen?'Lieferer und Händler (neue Sache)':'Händler (neue Sache)'; if(s.ev==='verl'&&offen)sich.push('Miteigentum an der neuen Sache'); grund='Aus der Ware ist eine neue Sache geworden.';}
   return {eig,bes,sich,grund,offen}; },
  bau:(box,s,neu)=>{ const r=S.eigentum.rechne(s); const p=(n,i)=>h('div.wer',{kl:(r.bes===n?'hat ':'')+(r.eig.includes(n)?'gehoert':'')},h('span.ico',{'aria-hidden':'true'},i),h('b',{},n),h('small',{},[r.bes===n&&'Besitzer',r.eig.includes(n)&&(r.eig.includes('und')?'Miteigentümer':'Eigentümer')].filter(Boolean).join(' und ')||'–'));
