@@ -343,7 +343,7 @@ N.lsTexte = s => { const b=s.bsp[0],t=(id,f,q,m)=>({id:s.id+id,t:'text',f:s.kurz
 // Punktetabelle: Summe je Angebot bei den gewählten Gewichten, das beste zuerst
 N.lsPunkte = (s,gw) => s.nutz.a.map(a=>[a[0],a[2].reduce((x,p,i)=>x+p*gw[i],0)/100]).sort((a,b)=>b[1]-a[1]);
 // Woran man sieht, ob ein Schritt gelungen ist: ph Schritt, t für die Klasse, k kurz für eine Person, tipp für die nächste Stunde, f(x) ja, nein oder undefined (noch nicht so weit)
-N.lsMess = s => { const D=s.dok.filter(d=>d.r!=='-'); return [
+N.lsMess = s => { if(s.zug)return s.zug.filter(T=>T.krit?.length||T.art).map(T=>({ph:T.ph,k:T.n,t:T.n+': auf Anhieb vollständig',tipp:T.muster,f:x=>{ const e=x.mf?.[T.id]?.e; return e===undefined?undefined:e===1; }})); const D=s.dok.filter(d=>d.r!=='-'); return [
  {ph:1,k:'Mails zuordnen',t:'Mails richtig zugeordnet',tipp:'Zeigt zwei Unterlagen groß und fragt: Wobei hilft uns das?',f:x=>{ if(D.some(d=>x.o?.[d.id]===undefined))return; return D.reduce((a,d)=>a+(x.o[d.id]===d.r?1:[...d.r].some(q=>x.o[d.id].includes(q))?.5:0),0)/D.length>=.7; }},
  ...s.zeit.filter(v=>v.brauch).map(v=>{ const n=s.fra.find(f=>f.id===v.brauch); return {ph:1,k:'Nachfrage bei '+n.n,t:'Die wichtigste Nachfrage gestellt ('+n.n+')',tipp:v.fehlt+' Gemeinsam überlegen: Wen kann man das fragen?',f:x=>x.z||(x.n||[]).length>2?(x.n||[]).slice(0,3).includes(v.brauch):undefined}; }),
  {ph:1,k:'Womit anfangen?',t:'Sofort gewusst, was zuerst zu klären ist',tipp:s.zuerst.e[0].replace(/^Genau\. /,''),f:x=>x.pl?.length?x.pl[0]===0:undefined},
@@ -1050,6 +1050,86 @@ G.frage=e=>{ const s=sit(e.id),x=X(s),eigen=!!x.ab&&!x.von,andere=e.gr.filter(k=
   h('p.mitte',{},neinK),h('p.mitte',{},t.link('Später',t.start))); };
 return G; };
 
+// Lernsituation als durchgehender Mailwechsel (s.zug, Inhalt in inhalt/18_ladekabel.js). Eine Mail kommt an, man antwortet, und die Antwort führt zur nächsten Mail.
+// Fehlt etwas, fragt die Person einmal nach. Danach geht es immer weiter: Die nächste Mail nennt dann die richtige Lösung.
+// Stand in st.ls[id]: mf {Zug:{t:[Texte], f:[fehlende Kriterien nach der ersten Mail], e:1 sofort, 2 nach der Rückfrage, 0 offen geblieben, a:[Anhänge]}}, en Entwurf, wl Anhänge des Entwurfs, gl geöffnete Mails.
+// v1 v2 ma r e1 pr tx kt rf0 werden mitgeführt, damit Lehrerbereich, Gruppe und KI wie bei den anderen Fällen arbeiten.
+// L = Lernsituation aus situation.js, w = Helfer von dort, t = Helfer der Seite
+LP.mailfall=(L,w,t)=>{
+const {h,md,leeren,toast,fenster}=LP.ui,N=LP.kern,{X,setz,sichern,feld,kurz,worte,wer,post,zeitp}=w,P={}; let frisch=0;
+const zug=(s,j)=>s.zug[j]||s.zugz,erg=(s,x,j)=>j<0?1:x.mf?.[zug(s,j).id]?.e??1;
+const art=x=>x.e1==='neu'&&N.zahl(x.pr)>210?'hoch':x.e1||'an',je=(v,x)=>v&&typeof v==='object'&&!Array.isArray(v)?v[x.e1||'an']:v;
+const aw=b=>'AW: '+b.replace(/^((AW|WG): )+/,''); const plus=(d,m)=>d.replace(/(\d+):(\d+)/,(_,a,b)=>{const z=+a*60+ +b+m;return Math.floor(z/60)+':'+String(z%60).padStart(2,'0');});
+// Bildschirme: [Name, Schritt, Hilfe]
+P.liste=s=>[['Auftrag',0],['Arbeitsform',0],...s.zug.map(T=>[T.n,T.ph,T.id]),['Zusatzaufgabe',5]];
+const kr=(s,T)=>(T.krit||[]).map(k=>k.kr!==undefined?{...s.krit[k.kr],...k}:k.wk!==undefined?{...s.wend.a[0].krit[k.wk],...k}:k.tk!==undefined?{...s.trans.a.krit[k.tk],...k}:k); P.krit=kr;
+// Absätze, die von der letzten Antwort oder von der Entscheidung abhängen
+const absatz=(y,x,e)=>typeof y==='string'?y:y.ok?(e===0?y.nein:y.ok):y[art(x)]??y[x.e1];
+const einM=(s,x,j)=>{ const T=zug(s,j),e=j<s.zug.length?erg(s,x,j-1):1; return T.ein.filter(m=>!m.nur||m.nur.includes(art(x))).map((m,n)=>m.dok?s.dok.find(d=>d.id===m.dok):{...m,id:T.id+n,wg:typeof m.wg==='string'?s.dok.find(d=>d.id===m.wg):m.wg,anh:(m.anh||[]).map(i=>s.dok.find(d=>d.id===i)),x:m.x.map(y=>absatz(y,x,e))}); };
+P.ein=einM;
+const eigen=(s,x,T,n)=>{ const m=x.mf[T.id],um=T.ein[T.ein.length-1].dat||s.dok[0].dat,wahl=T.wahl?.[x.e1]; return {id:T.id+'g'+n,ich:1,von:'Du',an:T.an+(T.kopie?', '+T.kopie:''),dat:plus(um,n?13:6),betr:(n?aw(T.betr):T.betr)+(wahl?': '+wahl:''),roh:1,anh:!n||T.art==='wei'?(n?m.a2:m.a)?.map(i=>s.dok.find(d=>d.id===i)):[],x:[T.gr,...String(m.t[n]).split('\n').filter(Boolean),T.gr&&'Viele Grüße'].filter(Boolean)}; };
+const rueck=(s,x,T)=>{ const m=x.mf[T.id],K=kr(s,T),um=T.ein[T.ein.length-1].dat||s.dok[0].dat; let txt,von=T.von; if(T.art==='wei')txt=[m.f.some(i=>T.muss[i])&&'Da fehlt mir noch etwas: '+m.f.filter(i=>T.muss[i]).map(i=>T.muss[i]).join(' '),...m.f.filter(i=>T.stoert[i]).slice(0,2).map(i=>T.stoert[i]),'Schick mir die richtigen Mails bitte noch einmal.'].filter(Boolean); else if(T.art==='rec')txt=['Hallo,','bei deiner Rechnung kommen wir auf etwas anderes:',...m.f.map(i=>{const q=s.rech.find(y=>y.id===i),v=x.r?.[i]?.[2],z=N.wert(String(v||''));return T.felder.find(y=>y[0]===i)[1]+': '+(q.f.find(y=>Math.abs(y[0]-z)<.011)?.[1]||(i==='ek'?'Rechne die Kabel aus dem Lager und die neuen Kabel getrennt.':'Rechne zuerst 12 × 174 € und zieh dann den Einkauf ab.'));}),'Schau bitte noch einmal darüber.'];
+  else { const F=m.f.map(i=>K[i]),nehm=F.filter(k=>k.von===F[0].von).slice(0,F[0].allein?1:2),gross=y=>y[0].toUpperCase()+y.slice(1); von=F[0].von||T.von; const fremd=/Vesterholt|Kabelwerk/.test(von); txt=[fremd&&'Guten Tag,',...nehm.map((k,q)=>fremd&&!q?je(k.nach,x):gross(je(k.nach,x)))].filter(Boolean); }
+  const n=von.split(',')[0]; return {id:T.id+'r',von,an:'dich',dat:plus(um,9),betr:aw(T.betr),x:[...txt,n.replace(/^(Frau|Herr) /,'')]}; };
+const auslese=(s,x,T)=>T.aus&&{...T.aus,id:T.id+'z',x:T.aus.x.map(y=>absatz(y,x,x.mf?.[T.id]?.e??1))};
+// Alles, was bis jetzt im Postfach liegt, in der Reihenfolge des Eingangs. gelesen = wie viele der neuen Mails schon da sind
+const verlauf=(s,x,j,gelesen)=>{ const A=[...s.dok].filter(d=>d.r!=='-').sort((a,b)=>zeitp(a)-zeitp(b)); for(let q=0;q<=j;q++){ const T=zug(s,q),m=x.mf?.[T.id],E=einM(s,x,q); A.push(...(q===j&&!m?E.slice(0,gelesen+1):E)); if(m){ A.push(eigen(s,x,T,0)); if(m.f?.length)A.push(rueck(s,x,T)); if(m.t[1]!==undefined)A.push(eigen(s,x,T,1)); if(m.e!==undefined&&T.aus)A.push(auslese(s,x,T)); } } return A; };
+
+// ---------- Prüfen und Senden
+const fehlt=(s,x,T,txt,a)=>T.art==='wei'?[...Object.keys(T.muss).filter(i=>!a.includes(i)),...a.filter(i=>T.stoert[i])]:kr(s,T).map((k,n)=>k.nicht&&k.nicht===x.e1||N.szPasst(txt,je(k.rx,x))?-1:n).filter(n=>n>=0);
+const preis=txt=>{ const a=[...txt.matchAll(/(\d{3})(?:[.,](\d{1,2}))?\s*(?:€|euro)/gi)].map(m=>+(m[1]+'.'+(m[2]||0))).filter(v=>v>174); return a.length?String(a[0]):''; };
+const senden=(s,T,j,txt,extra={})=>{ const x=X(s),alt=x.mf?.[T.id],t2=!!alt,neu={...alt,t:[...(alt?.t||[]),kurz(txt,900)]},o={en:'',...extra.o}; let f;
+ if(T.art==='wei'){ f=fehlt(s,x,T,'',x.wl||[]); neu[t2?'a2':'a']=x.wl||[]; } else if(T.art==='rec')f=extra.f; else { if(T.feld==='ma')o.pr=x.e1==='neu'?preis(neu.t.join(' ')):''; f=fehlt(s,{...x,...o},T,neu.t.join('\n')); }
+ if(t2||!f.length)neu.e=f.length?0:t2?2:1; else neu.f=f;
+ const alles=neu.t.join('\n'); if(T.feld)o[T.feld]=kurz(alles,T.feld==='ma'?1200:T.feld==='rf0'?300:800);
+ if(T.id==='anf'||T.id==='kon'){ const a=T.id==='anf'?s.wend.a[0]:s.trans.a; if(neu.e!==undefined)o.tx={...(x.tx||{}),[a.id]:[neu.e===1?1:neu.e===2?2:0,kurz(alles,500)]}; }
+ o.mf={...(x.mf||{}),[T.id]:neu}; if(neu.e!==undefined)o.wl=[];
+ // Mit der Mail an die Kundin ist das gemeinsame Ergebnis fertig
+ if(T.feld==='ma'&&neu.e!==undefined){ const y={...x,...o}; o.ab=1; o.kt=s.krit.map(q=>q.nicht===y.e1||N.szPasst(q.f==='v'?[y.v1,y.v2].join('\n'):y.ma,q.rx)?1:0); }
+ setz(s,o); if(o.ab&&(X(s).gr||[]).length&&!X(s).von)LP.netz.sync(); return neu.e!==undefined; };
+
+// ---------- Bildschirm: Postfach mit der Mail, die gerade dran ist, und dem Antwortfenster
+P.zeig=(s,i)=>{ const j=i-2,T=zug(s,j),zusatz=j>=s.zug.length; let l=0,auf=null,raus=frisch; frisch=0; const x0=X(s); if(!x0.mf)setz(s,{mf:{}});
+ const liste=h('div.lsliste'),blatt=h('div.lsblatt',{tabindex:'-1'}),z=h('span.mzahl',{role:'status'}),box=h('section.mbox.mfall.lesen',{'aria-label':'Postfach'},h('div.mtitel',{},h('h1',{tabindex:'-1'},'📥 Posteingang'),z,h('span.mkonto',{},s.w.konto)),h('div.lspost',{},liste,blatt));
+ t.neu('aufgabe',t.kopf(null,h('div.lswerk',{},h('button.neben',{type:'button',klick:()=>w.hilfeFenster(s,T.id,ki(s,T))},'💡 Hilfe'))),w.leiste(s,i),box);
+ const M=()=>X(s).mf?.[T.id],ein=()=>einM(s,X(s),j),dran=()=>{ const m=M(),x=X(s); return m?.e!==undefined?(T.aus?auslese(s,x,T):null):m?rueck(s,x,T):ein()[l]; };
+ const schreiben=()=>{ const m=M(); return m?.e===undefined&&(!!m||l===ein().length-1); };
+ const oben=()=>{ box.scrollIntoView({block:'start'}); blatt.focus({preventScroll:true}); };
+ const zeige=d=>{ auf=d; box.classList.add('lesen'); if(d&&!(X(s).gl||[]).includes(d.id)&&s.dok.some(q=>q.id===d.id))setz(s,{gl:[...(X(s).gl||[]),d.id]}); raus=0; mal(); oben(); };
+ const anh=d=>(X(s).wl||[]).includes(d.id),haeng=d=>{ const a=X(s).wl||[]; setz(s,{wl:a.includes(d.id)?a.filter(q=>q!==d.id):[...a,d.id]}); };
+ const ungelesen=d=>T.art==='wei'&&s.dok.some(q=>q.id===d.id&&q.r!=='-')&&!(X(s).gl||[]).includes(d.id);
+ const mal=()=>{ sichern(); const x=X(s),A=verlauf(s,x,j,l),jetzt=dran()||A[A.length-1],zeigt=auf||jetzt,neu=A.filter(ungelesen).length+(T.art==='wei'||M()?.e!==undefined?0:1); z.textContent=neu?neu+' ungelesen':'alles gelesen'; z.classList.toggle('leer',!neu);
+  leeren(liste); let tag=''; const heute=post(jetzt).dat.split(', ').slice(0,2).join(', '); for(const d of [...A].reverse()){ const g=post(d).dat.startsWith(heute)?'Heute':s.w.frueher; if(g!==tag){tag=g;liste.append(h('p.mgr',{},g));} const k=w.kurzdat(d).split(', '),n=ungelesen(d)||d.id===jetzt.id&&schreiben(); liste.append(h('button.lsz',{type:'button','data-d':d.id,kl:n?'neu':'','aria-pressed':String(d.id===zeigt.id),klick:()=>zeige(d.id===jetzt.id?null:d)},w.zeile(d,n,T.art==='wei'&&anh(d)&&h('span.mtags',{},h('span.mr',{},'📎 angehängt'))),h('span.mzeit',{},g==='Heute'?k[1]:k[0]))); }
+  leeren(blatt).append(h('button.link.mzur',{type:'button',klick:()=>{box.classList.remove('lesen');box.scrollIntoView({block:'start'});}},'‹ Posteingang'));
+  if(raus)blatt.append(h('p.mraus',{role:'status'},'✓ Deine Mail ist raus. ',h('b',{},raus>1?raus+' neue Mails sind da.':'Eine neue Mail ist da.')));
+  blatt.append(L.mail(zeigt));
+  if(auf){ const D=T.art==='wei'&&M()?.e===undefined&&s.dok.some(q=>q.id===auf.id&&q.r!=='-'); if(D){ const nx=A.filter(ungelesen).pop(); blatt.append(h('div.knopfreihe',{},t.neben(anh(auf)?'📎 Anhang entfernen':'📎 An die Mail anhängen',()=>{haeng(auf);mal();}),nx&&t.neben('Nächste ungelesene Mail',()=>zeige(nx)))); }
+   blatt.append(t.haupt(schreiben()?(D?`Zur Weiterleitung (${(x.wl||[]).length})`:'Zurück zu meiner Antwort'):'Zurück zur neuen Mail',()=>zeige(null))); return; }
+  if(M()?.e!==undefined)return fertig(blatt); if(!schreiben())return void blatt.append(t.haupt('Nächste neue Mail',()=>{l++;raus=0;mal();oben();})); fenster2(blatt); };
+ const los=async(kn,f)=>{ kn.disabled=true; kn.textContent='Wird gesendet …'; await new Promise(r=>setTimeout(r,450)); if(!kn.isConnected)return; f(); };
+ const danach=ende=>{ if(ende&&!T.aus){ frisch=einM(s,X(s),j+1).length; return w.gehe(s,i+1); } raus=1; auf=null; mal(); liste.scrollTop=0; oben(); };
+ const fenster2=b=>{ const m=M(),x=X(s),kopf={t:T.art==='wei'?'Weiterleiten':m||T.ein.length&&/^AW/.test(T.betr)?'Antworten':'Neue Mail',z:[['An',T.an],T.kopie&&['Kopie',T.kopie],['Betreff',(m?aw(T.betr):T.betr)+(m&&T.wahl?': '+T.wahl[x.e1]:'')]].filter(Boolean),gr:T.gr};
+  if(m)b.append(h('details.kl.lsd',{},h('summary',{},'Deine Mail von eben'),L.shot(eigen(s,x,T,0))));
+  if(T.art==='wei'){ const D=(x.wl||[]).map(i=>s.dok.find(d=>d.id===i)); b.append(LP.auf.neuemail(kopf,h('div.mntext',{},h('p',{},T.text),D.length?h('ul.manl',{},D.map(d=>h('li',{},'📎 ',h('span',{},wer(d)+': '+post(d).betr),h('button.link',{type:'button','aria-label':'Entfernen: '+post(d).betr,klick:()=>{haeng(d);mal();}},'✕')))):h('p.klein',{},'Noch hängt nichts an. Öffne die Mails im Posteingang und hänge an, was Herr Quernheim braucht.')))); const zu=t.neben('📥 Mails ansehen',()=>{ const nx=verlauf(s,X(s),j,l).filter(ungelesen).pop(); if(matchMedia('(max-width:699px)').matches){box.classList.remove('lesen');box.scrollIntoView({block:'start'});} else if(nx)zeige(nx); else toast('Tippe links auf eine Mail.'); }),kn=t.haupt('Senden',()=>{ if(!(X(s).wl||[]).length)return toast('Hänge mindestens eine Mail an.'); if(m&&JSON.stringify([...X(s).wl].sort())===JSON.stringify([...m.a].sort()))return toast('Ändere zuerst die Anhänge.'); los(kn,()=>danach(senden(s,T,j,T.text))); }); b.append(h('div.knopfreihe',{},zu),kn); return; }
+  if(T.art==='rec'){ const alt=x.r||{},vor=(x.en||'').split('|'),I=T.felder.map(([id,n],q)=>{ const e=h('input',{type:'text',autocomplete:'off','aria-label':n,placeholder:'mit Einheit'}),gut=m&&!m.f.includes(id); e.value=gut?N.euro(s.rech.find(y=>y.id===id).z*100)+' €':vor[q]||''; e.disabled=!!gut; e.addEventListener('input',()=>{e.classList.remove('f');w.spaeter(s,{en:I.map(y=>y.value).join('|')});}); return e; }),me=h('p.antw',{role:'status',hidden:true}),kn=t.haupt('Senden',()=>{ const melde=(e,y)=>{me.hidden=false;me.textContent=y;e.classList.add('f');e.focus();}; for(const e of I){ if(isNaN(N.wert(e.value)))return melde(e,'Trage hier noch eine Zahl oder einen Rechenweg ein, zum Beispiel '+s.w.rech[3]+'.'); if(N.einheit(e.value)!=='€')return melde(e,N.einheit(e.value)?'Diese Einheit passt hier nicht.':'Es fehlt die Einheit: €, %, Stück oder Punkte?'); }
+    const r={...alt},f=[]; T.felder.forEach(([id],q)=>{ if(m&&!m.f.includes(id))return; const y=s.rech.find(v=>v.id===id),gut=Math.abs(N.wert(I[q].value)-y.z)<.011,a=alt[id]; r[id]=gut?(a?[1,a[1],a[2]]:[1,0]):[0,(a?.[1]||0)+1,a?.[2]||kurz(I[q].value.trim(),40)]; if(!gut)f.push(id); });
+    los(kn,()=>danach(senden(s,T,j,T.felder.map(([,n],q)=>n+': '+N.euro(Math.round(N.wert(I[q].value)*100))+' €').join('\n'),{f,o:{r}}))); });
+   b.append(LP.auf.neuemail(kopf,h('div.mntext',{},T.felder.map(([,n],q)=>h('label.mrech',{},n+':',h('span.zahl',{},I[q]),!I[q].disabled&&LP.auf.einh(I[q],['€','%','Stück','Punkte']))))),h('p.klein',{},'Du kannst auch den ganzen Rechenweg eintippen, zum Beispiel '+s.w.rech[3]+'.'),me,kn); return; }
+  const f=feld(s,'en','Deine Mail',{rows:m?4:T.rows||5,max:900,start:je(T.start,x),zeile:T.id==='ant',ph:'Schreibe hier deine Mail.',fen:kopf}); if(t.opt().einfach)f.ui.querySelector('details')?.setAttribute('open','');
+  if(T.wahl&&!m){ const wz=h('div.mnz.mnwahl',{},h('span',{},'Betreff'),h('div.segm',{role:'group','aria-label':'Meine Empfehlung'},Object.entries(T.wahl).map(([k,n])=>h('button',{type:'button','data-o':k,'aria-pressed':String(X(s).e1===k),klick:e=>{setz(s,{e1:k});[...e.currentTarget.parentNode.children].forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.o===k)));}},n)))); const zl=f.ui.querySelectorAll('.mnz'); zl[zl.length-1].replaceWith(wz); wz.firstChild.textContent='Ich empfehle'; }
+  const kn=t.haupt('Senden',()=>{ f.stopp(); sichern(); const txt=(X(s).en||'').trim(); if(T.wahl&&!X(s).e1)return toast('Wähle zuerst aus, was du empfiehlst.'); if(worte(txt)<(m?2:4))return toast('Schreibe mindestens einen ganzen Satz.'); los(kn,()=>danach(senden(s,T,j,txt))); }); b.append(f.ui,kn); };
+ // Nach der letzten Mail: Rückblick auf das Ergebnis
+ const fertig=b=>{ if(zusatz){ b.append(t.haupt('Weiter',()=>w.gehe(s,w.ende(s)))); return; } b.append(abschluss(s)); };
+ if(j===s.zug.length-1&&x0.rf0&&!M())setz(s,{mf:{...X(s).mf,[T.id]:{t:[x0.rf0],e:1}}});
+ mal(); };
+const abschluss=s=>{ const x=X(s),b=Math.max(0,s.bsp.findIndex(q=>q.fuer.includes(x.e1))),B=q=>h('details.kl.lsd',{},h('summary',{},q.t),L.produkt({v1:q.v1,v2:q.v2,v3:q.v3,ma:q.m},s)),G=L.gruppe;
+ return h('div.mende',{},h('h2',{},'Fall gelöst'),h('p',{},'Vergleiche deine Mails mit den Beispielen. Alle drei Entscheidungen sind möglich, wichtig ist die Begründung.'),h('details.kl.lsd',{open:!!x.von&&!x.e},h('summary',{},x.von?'Euer Ergebnis':'Dein Vermerk und deine Mail'),L.produkt(x,s)),B(s.bsp[b]),B(s.bsp[1-b]),G&&G.zeile(s),t.haupt(x.e?'Fertig':'Lernsituation abschließen',()=>{ if(!X(s).e){ setz(s,{e:N.tag()}); if((X(s).gr||[]).length&&!X(s).von)LP.netz.sync(); toast('Geschafft. Du hast einen ganzen Fall von Anfang bis Ende gelöst.'); } t.start(); }),
+  h('p.mitte',{},t.link('Noch Zeit? Eine private Mail wartet auf dich.',()=>{ if(X(s).mf?.kon){ const {kon,...r}=X(s).mf; setz(s,{mf:r}); } frisch=0; w.gehe(s,w.ende(s)+1); })),
+  !x.von&&h('p.mitte',{},t.link('Den Fall noch einmal von vorn spielen',async()=>{ if(await fenster('Noch einmal von vorn?',h('p',{},'Deine bisherigen Mails werden dabei gelöscht.'),[['Abbrechen',0],['Von vorn anfangen',1,'haupt']])){ setz(s,{mf:{},en:'',wl:[],gl:[],rf0:'',v1:'',v2:'',ma:'',r:{},e1:undefined,pr:''}); w.gehe(s,2); } }))); };
+// KI-Rückmeldung zum Entwurf, nur im Hilfefenster und nur, wenn die Klasse sie benutzen darf
+const ki=(s,T)=>{ const id={ver:'-V',emp:'-V',ant:'-M',anf:'-W1'}[T.id]; if(!id||!LP.app.d.cfg?.ki||!LP.app.d.token)return ''; const aus=h('div',{role:'status'}); return h('div',{},t.neben('🤖 KI liest deinen Entwurf',async e=>{ sichern(); const x=X(s),txt=[...(x.mf?.[T.id]?.t||[]),x.en].filter(Boolean).join('\n'); if(worte(txt)<8)return toast('Schreibe zuerst einen ganzen Satz.'); const kn=e.currentTarget; kn.disabled=true; leeren(aus).append(h('p.klein',{},'Dein Text wird gelesen …')); try{ const r=await LP.netz.ruf('ki',{token:LP.app.d.token,i:s.id+id,text:kurz(T.id==='emp'?[x.v1,txt].join('\n'):txt,900),runde:1},60000); leeren(aus).append(h('p.kibox',{},r.rueckmeldung,r.nachfrage?' '+r.nachfrage:'')); }catch(q){ leeren(aus).append(h('p.klein',{},'Die KI kann diesen Text gerade nicht lesen.')); } kn.disabled=false; }),h('p.klein',{},'Dein Text geht dafür ohne Kennung an die KI. Schreibe keine echten Namen.'),aus); };
+return P; };
+
 // Lernsituation: ein Auftrag nach der vollständigen Handlung. Inhalte in inhalt/12 bis 15, die Texte der Bildschirme stehen dort unter w. t = dieselben Helfer wie in lernweg.js.
 // Stand in st.ls[id]: s aktueller Bildschirm (v 2 = Fassung mit einer Aufgabe je Bildschirm), m Arbeitsform, o Zuordnung der Unterlagen, n Nachfragen (die ersten drei zählen als geplant),
 // pl Antworten auf „Was klärst du zuerst?“, z Zeitstrahl {Vorgang:[gewählt, Versuche, Begründung]}, u Urteil, r Rechnung {id:[richtig, Fehlversuche, erste falsche Eingabe]}, gw Gewichte der Punktetabelle, e1 Entscheidung, pr Preis,
@@ -1075,7 +1155,7 @@ L.dok=d=>{ const art=d.art; if(art==='prospekt')return h('article.dok.prospekt',
 // Jede Unterlage kommt als Nachricht ins Postfach. Prospekt, Notiz und Liste hängen an einer kurzen Begleitmail.
 const post=d=>d.post||d,wer=d=>post(d).von.split(',')[0];
 const bild=n=>{ const w=n.replace(/^(Frau|Herr) /,'').split(' '); return h('span.mbild',{'aria-hidden':'true','data-f':N.hash(n)%5},(w[0][0]+(w[1]?.[0]||'')).toUpperCase()); };
-L.mail=d=>{ const m=post(d); return h('article.mail',{},h('h3.mbetr',{},m.betr),h('div.mkopf',{},bild(wer(d)),h('div',{},h('b',{},m.von),h('span',{},'An: '+m.an)),h('span.mdat',{},m.dat)),m.x.map(p=>h('p',{},m.roh?p:md(p))),m.wg&&(m.wg.post?h('details.mwg',{},h('summary',{},'📎 '+m.wg.post.an2),L.dok(m.wg)):h('div.mwg',{},h('p.klein',{},'Weitergeleitete Nachricht'),L.shot(m.wg))),d.post&&h('div.manh',{},h('p.klein',{},'📎 '+m.an2),L.dok(d))); };
+L.mail=d=>{ const m=post(d); return h('article.mail',{},h('h3.mbetr',{},m.betr),h('div.mkopf',{},bild(wer(d)),h('div',{},h('b',{},m.von),h('span',{},'An: '+m.an)),h('span.mdat',{},m.dat)),m.x.map(p=>h('p',{},m.roh?p:md(p))),m.wg&&(m.wg.post?h('details.mwg',{},h('summary',{},'📎 '+m.wg.post.an2),L.dok(m.wg)):h('div.mwg',{},h('p.klein',{},'Weitergeleitete Nachricht'),L.shot(m.wg))),m.anh?.map(a=>h('details.mwg',{},h('summary',{},'📎 '+(a.post?a.post.an2:'Mail: '+a.betr)),a.post?L.dok(a):L.shot(a))),d.post&&h('div.manh',{},h('p.klein',{},'📎 '+m.an2),L.dok(d))); };
 // Dieselbe Mail noch einmal in der Frage, wie ein Bildschirmfoto. Bei Anhängen reicht der Anhang, die Begleitmail bleibt weg.
 L.shot=d=>{ const e=L.mail(d.post?{...post(d),x:[]}:d); if(d.post)e.append(L.dok(d)); e.classList.add('mshot'); return e; };
 const dokV=(s,i)=>s.dok.find(d=>d.id===i),aw=b=>'AW: '+b.replace(/^(AW|WG): /,'');
@@ -1086,7 +1166,7 @@ L.absatz=y=>typeof y==='string'?h('p',{},md(y)):L.shot(y);
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const zeitp=d=>{ const [,t,m,st,mi]=post(d).dat.match(/(\d+)\. ([^\s,]+), (\d+):(\d+)/)||[0,0,'Januar',0,0]; return ((d.jahr||0)*372+MON.indexOf(m)*31+ +t)*1440+st*60+ +mi; };
 const kurzdat=d=>post(d).dat.replace(/^\S+ /,'').replace(' Uhr','');
-const zeile=(d,neu,info)=>{ const m=post(d); return [h('span.mpkt',{'aria-hidden':'true'},neu?'●':''),bild(wer(d)),h('span.mtxt',{},h('span.mvon',{},h('span',{},wer(d)),d.post&&h('span',{'aria-hidden':'true'},'📎')),h('span.mbz',{},m.betr),h('span.mvor',{'aria-hidden':'true'},(m.x.length>1?m.x.slice(1):m.x).join(' ').replace(/\*\*/g,'')),info)]; };
+const zeile=(d,neu,info)=>{ const m=post(d); return [h('span.mpkt',{'aria-hidden':'true'},neu?'●':''),bild(wer(d)),h('span.mtxt',{},h('span.mvon',{},h('span',{},d.ich?'↩ An '+d.an.split(',')[0]:wer(d)),(d.post||d.anh?.length>0)&&h('span',{'aria-hidden':'true'},'📎')),h('span.mbz',{},m.betr),h('span.mvor',{'aria-hidden':'true'},(m.x.length>1?m.x.slice(1):m.x).join(' ').replace(/\*\*/g,'')),info)]; };
 const antwort=f=>h('div.lsantw',{},h('p.klein',{},f.i+' '+f.n+' antwortet:'),h('p.blase',{},'„'+f.a+'“'));
 const postkorb=s=>{ const x=X(s); fenster('Postfach',[h('p.klein',{},'Alle Mails zum Nachlesen.'),[...s.dok].sort((a,b)=>zeitp(b)-zeitp(a)).map(d=>h('details.kl.lsd',{},h('summary',{},h('b',{},wer(d)),': '+post(d).betr+(d.post?' 📎 ':' '),h('small',{},kurzdat(d))),L.mail(d))),(x.n||[]).map(i=>s.fra.find(f=>f.id===i)).map(f=>h('details.kl.lsd',{},h('summary',{},f.i+' Nachfrage: '+f.n),h('p',{},f.q),antwort(f)))],[['Zurück zur Aufgabe',1,'haupt']]); };
 // Gestufte Hilfen: Frage, Hinweis, Teil der Lösung. Gezählt wird nur für die Übersicht der Lehrkraft.
@@ -1096,17 +1176,17 @@ const hilfe=(s,wo)=>{ const da=()=>(X(s).h||{})[wo]||0,l=h('div',{role:'status'}
 // ---------- Bildschirme: immer nur eine Aufgabe, ein kurzer Auftrag und ein Hauptknopf. Gezeigt werden die sechs Schritte, nicht die einzelnen Bildschirme.
 // [Name, Schritt, Hilfe]. Die Punktetabelle gibt es nur, wenn der Fall eine hat (s.nutz). Die Zusatzaufgabe steht hinter dem Ende und ist nur von dort aus zu erreichen.
 const S=[['Auftrag',0],['Arbeitsform',0],['Postfach',1,'post'],['Nachfragen',1,'frag'],['Erster Schritt',1],['Prüfen',2,'recht'],['Rechnen',3,'rech'],['Punktetabelle',3,'nutz'],['Entscheidung',3,'wahl'],['Vermerk: Ergebnis',4,'prod'],['Vermerk: Empfehlung',4,'prod'],['Nachricht',4,'prod'],['Wendung',5],['Rückblick',5],['Zusatzaufgabe',5]];
-const F=L.schirme=s=>S.map((e,j)=>[e[0],e[1],e[2],SCHR[j]]).filter(e=>e[2]!=='nutz'||s.nutz);
+const F=L.schirme=s=>s.zug?MF.liste(s).map((e,j)=>[...e,j<2?SCHR[j]:MF.zeig]).map(e=>e.length===3?[e[0],e[1],undefined,e[2]]:e):S.map((e,j)=>[e[0],e[1],e[2],SCHR[j]]).filter(e=>e[2]!=='nutz'||s.nutz);
 const ende=L.ende=s=>F(s).length-2; L.FORM=1;
 // Stände aus der ersten Fassung mit zwölf Schritten (ohne v) landen an der passenden Stelle
 const ALT=[0,2,3,4,5,6,7,8,8,11,11,12];
-L.schritt=(s,x)=>Math.min(x.v===2?x.s||0:ALT[x.s||0]??0,ende(s)+1);
+L.schritt=(s,x)=>s.zug?Math.min(x.v===3?x.s||0:x.e||x.von?ende(s):x.m?2:0,ende(s)+1):Math.min(x.v===2?x.s||0:ALT[x.s||0]??0,ende(s)+1);
 L.phase=(s,x)=>s.w.ph[F(s)[L.schritt(s,x)][1]];
 const ihr=s=>['z','g'].includes(X(s).m);
-const hilfeFenster=(s,wo)=>{ sichern(); const l=[...new Set(s.k.map(LP.inputVon))].filter(Boolean),k=s.k.filter(c=>!LP.inputVon(c)); fenster('Hilfe',[wo&&hilfe(s,wo),h('details.kl.lsd',{open:!wo},h('summary',{},'📖 Im Input nachschlagen'),h('ul.tipps',{},k.map(c=>h('li',{},h('b',{},c+' '+LP.kann[c].t),h('span',{},LP.kann[c].kurz)))),l.map(i=>h('details.kl.lsd',{},h('summary',{},i.k.join(', ')+' '+i.t),LP.input.voll(i))))],[['Zurück zur Aufgabe',1,'haupt']]); };
+const hilfeFenster=(s,wo,mehr)=>{ sichern(); const l=[...new Set(s.k.map(LP.inputVon))].filter(Boolean),k=s.k.filter(c=>!LP.inputVon(c)); fenster('Hilfe',[wo&&s.hilf[wo]&&hilfe(s,wo),mehr,h('details.kl.lsd',{open:!wo},h('summary',{},'📖 Im Input nachschlagen'),h('ul.tipps',{},k.map(c=>h('li',{},h('b',{},c+' '+LP.kann[c].t),h('span',{},LP.kann[c].kurz)))),l.map(i=>h('details.kl.lsd',{},h('summary',{},i.k.join(', ')+' '+i.t),LP.input.voll(i))))],[['Zurück zur Aufgabe',1,'haupt']]); };
 const leiste=(s,i)=>{ const PH=s.w.ph,E=ende(s),ph=F(s)[i][1],in_=F(s).slice(0,E+1).map((y,j)=>[y[1],j]).filter(([y])=>y===ph).map(([,j])=>j); return h('div.lsort',{},h('div.lsbalken',{'aria-hidden':'true'},PH.map((_,j)=>h('span',{},h('i',{stil:{width:(j<ph?100:j>ph?0:100*(i>E?1:(in_.indexOf(i)+1)/in_.length))+'%'}})))),h('p',{},h('b',{},`Schritt ${ph+1} von ${PH.length}: ${PH[ph]}`),h('span',{},'🎯 Ziel: '+s.w.ziel))); };
 const seite=(s,i,titel,auftrag,...k)=>{ t.neu('aufgabe',t.kopf(null,h('div.lswerk',{},i>2&&h('button.neben',{type:'button',klick:()=>postkorb(s)},'📥 Mails'),h('button.neben',{type:'button',klick:()=>hilfeFenster(s,F(s)[i][2])},'💡 Hilfe'))),leiste(s,i),h('h1.kleiner',{tabindex:'-1'},titel),auftrag&&h('p.gross.lstun',{},auftrag),...k,i>0&&h('p.mitte',{},t.link('‹ Zurück',()=>gehe(s,i-1)))); };
-const gehe=(s,i)=>{ sichern(); LP.sprache.stopp(); t.anlauf(); if(X(s).s!==i||X(s).v!==2)setz(s,{s:i,v:2}); F(s)[i][3](s,i); };
+const gehe=(s,i)=>{ sichern(); LP.sprache.stopp(); t.anlauf(); const v=s.zug?3:2; if(X(s).s!==i||X(s).v!==v)setz(s,{s:i,v}); F(s)[i][3](s,i); };
 const weiter=(s,i,name='Weiter')=>t.haupt(name,()=>gehe(s,i+1));
 const knoepfe=(namen,wert,f,label)=>{ const b=h('div.segm',{role:'group','aria-label':label}); const mal=()=>[...b.children].forEach((c,j)=>c.setAttribute('aria-pressed',String(namen[j][0]===wert()))); namen.forEach(([w,n])=>b.append(h('button',{type:'button',klick:()=>{f(w);mal();}},n))); mal(); return b; };
 const vergleich=(titel,...k)=>h('div.lsvgl',{role:'status'},h('h3',{},titel),...k);
@@ -1222,6 +1302,8 @@ L.zeile=s=>h('button.kzeile.lszeile',{type:'button',klick:()=>L.oeffne(s)},h('sp
 L.karte=()=>{ const s=(LP.lsit||[]).find(q=>X(q).m&&!X(q).e); const ein=G?G.zeilen():[]; return (s||ein.length>0)&&h('div.liste.lskarte',{},ein,s&&L.zeile(s)); };
 // Im Lehrerbereich gibt es keine Gruppeneingabe
 const G=L.gruppe=LP.gruppe&&LP.gruppe(L,{X,setz,gehe,sichern},t);
+// Fälle, die ganz als Mailwechsel laufen (mailfall.js)
+const MF=L.mailfall=LP.mailfall(L,{X,setz,gehe,sichern,spaeter,feld,kurz,worte,wer,post,zeitp,kurzdat,zeile,leiste,hilfeFenster,ende},t);
 return L; };
 
 // Schüleransicht
